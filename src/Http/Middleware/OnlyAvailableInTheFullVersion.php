@@ -10,15 +10,9 @@ class OnlyAvailableInTheFullVersion
 {
     /**
      * Handle an incoming request.
-     *
-     * @throws \JsonException
      */
     public function handle(Request $request, Closure $next): mixed
     {
-        if ($request->has('for_test') || $request->filled('for_test')) {
-            return $next($request);
-        }
-
         // $dir = __DIR__ . '/../../../generator.cache';
         $dir = storage_path('generator.cache');
 
@@ -26,9 +20,11 @@ class OnlyAvailableInTheFullVersion
 
         $cache = file_get_contents($dir);
 
-        $selectedVersion = collect(json_decode($cache, false, 512, JSON_THROW_ON_ERROR))->toArray();
+        $selectedVersion = json_decode($cache, true);
 
-        if ($selectedVersion['full_version_publish_count'] === null || $selectedVersion['full_version_publish_count'] < 1) {
+        abort_if(! is_array($selectedVersion), Response::HTTP_FORBIDDEN, 'The generator cache is invalid, run "php artisan generator:install full" to fix it.');
+
+        if (($selectedVersion['full_version_publish_count'] ?? 0) < 1) {
             abort(Response::HTTP_FORBIDDEN, 'You are using the simple version, to use this feature, you must be running the artisan command: "php artisan generator:install full", and then you can use the full version.');
         }
 

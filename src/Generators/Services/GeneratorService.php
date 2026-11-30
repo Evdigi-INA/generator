@@ -26,6 +26,7 @@ use EvdigiIna\Generator\Generators\Views\FormViewGenerator;
 use EvdigiIna\Generator\Generators\Views\IndexViewGenerator;
 use EvdigiIna\Generator\Generators\Views\ShowViewGenerator;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -43,14 +44,17 @@ class GeneratorService implements GeneratorServiceInterface
         }
 
         $createdFiles = [];
+        $migrationPath = null;
+        $tableName = GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($request['model'], 'default'));
+        $tableExistedBefore = Schema::hasTable($tableName);
 
         try {
             (new PermissionGenerator)->generate($request);
             (new ModelGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('model', $request));
 
-            (new MigrationGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('migration', $request));
+            $migrationPath = (new MigrationGenerator)->generate($request);
+            $createdFiles[] = $migrationPath;
 
             (new ControllerGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('controller', $request));
@@ -99,8 +103,14 @@ class GeneratorService implements GeneratorServiceInterface
             (new TestGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('test', $request));
 
-            Artisan::call('migrate');
+            $this->runMigration($migrationPath);
         } catch (Throwable $e) {
+            $this->rollbackMigration($migrationPath);
+
+            if (! $tableExistedBefore) {
+                Schema::dropIfExists($tableName);
+            }
+
             $this->cleanupCreatedFiles($createdFiles);
 
             throw new GeneratorRollbackException(
@@ -122,8 +132,7 @@ class GeneratorService implements GeneratorServiceInterface
             (new ModelGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('model', $request));
 
-            (new MigrationGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('migration', $request));
+            $createdFiles[] = (new MigrationGenerator)->generate($request);
 
             (new SeederGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('seeder', $request));
@@ -148,7 +157,11 @@ class GeneratorService implements GeneratorServiceInterface
     {
         abort_if(! request()->ajax(), Response::HTTP_FORBIDDEN);
 
-        return config('generator.sidebars')[$index];
+        $sidebars = config('generator.sidebars');
+
+        abort_unless(is_array($sidebars) && array_key_exists($index, $sidebars), Response::HTTP_NOT_FOUND, 'Sidebar menu not found');
+
+        return $sidebars[$index];
     }
 
     /**
@@ -156,7 +169,13 @@ class GeneratorService implements GeneratorServiceInterface
      */
     public function checkSidebarType(): void
     {
-        $sidebar = file_get_contents(resource_path('views/layouts/sidebar.blade.php'));
+        $sidebarPath = resource_path('views/layouts/sidebar.blade.php');
+
+        if (! file_exists($sidebarPath)) {
+            return;
+        }
+
+        $sidebar = file_get_contents($sidebarPath);
 
         /** if the sidebar is static, then must be regenerated to update new menus */
         if (! str($sidebar)->contains("\$permissions = empty(\$menu['permission'])")) {
@@ -226,28 +245,7 @@ class GeneratorService implements GeneratorServiceInterface
      */
     public function columnTypes(): array
     {
-        return [
-            'string',
-            'text',
-            'char',
-            'tinyText',
-            'mediumText',
-            'longText',
-            'integer',
-            'tinyInteger',
-            'mediumInteger',
-            'bigInteger',
-            'decimal',
-            'double',
-            'float',
-            'boolean',
-            'date',
-            'time',
-            'year',
-            'dateTime',
-            'enum',
-            'foreignId',
-        ];
+        return GeneratorUtils::columnTypes();
     }
 
     /**
@@ -270,10 +268,6 @@ class GeneratorService implements GeneratorServiceInterface
                 }
                 break;
             case 'migration':
-                $tableName = GeneratorUtils::pluralSnakeCase($model);
-                foreach (glob(database_path("/migrations/*_create_{$tableName}_table.php")) as $file) {
-                    $files[] = $file;
-                }
                 break;
             case 'controller':
                 if ($path) {
@@ -350,6 +344,40 @@ class GeneratorService implements GeneratorServiceInterface
             if ($file && file_exists($file)) {
                 unlink($file);
             }
+        }
+    }
+
+    /**
+     * Run only the generated migration, leaving unrelated pending migrations untouched.
+     */
+    private function runMigration(?string $migrationPath): void
+    {
+        if (! $migrationPath) {
+            return;
+        }
+
+        Artisan::call('migrate', [
+            '--path' => 'database/migrations/'.basename($migrationPath),
+            '--force' => true,
+        ]);
+    }
+
+    /**
+     * Roll back the generated migration before its file is removed.
+     */
+    private function rollbackMigration(?string $migrationPath): void
+    {
+        if (! $migrationPath || ! file_exists($migrationPath)) {
+            return;
+        }
+
+        try {
+            Artisan::call('migrate:rollback', [
+                '--path' => 'database/migrations/'.basename($migrationPath),
+                '--force' => true,
+            ]);
+        } catch (Throwable) {
+            // best effort: the migration file is still removed by cleanupCreatedFiles()
         }
     }
 }

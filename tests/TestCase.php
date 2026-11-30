@@ -4,6 +4,7 @@ namespace Tests;
 
 use EvdigiIna\Generator\Providers\GeneratorServiceProvider;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithViews;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\ServiceProvider;
@@ -31,6 +32,10 @@ class TestCase extends \Orchestra\Testbench\TestCase
         });
 
         parent::setUp();
+
+        // The app runs as "local" here (see defineEnvironment), so the CSRF bypass
+        // that Laravel enables for the "testing" environment does not apply.
+        $this->withoutMiddleware(ValidateCsrfToken::class);
     }
 
     /**
@@ -55,6 +60,10 @@ class TestCase extends \Orchestra\Testbench\TestCase
      */
     protected function defineEnvironment($app)
     {
+        // The generator routes are guarded by the local environment middleware.
+        $app['env'] = 'local';
+
+        $app['config']->set('app.env', 'local');
         $app['config']->set('view.paths', [
             __DIR__.'/views',
             resource_path('views'),

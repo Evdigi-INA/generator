@@ -106,7 +106,7 @@ class PublishAllFiles extends Command
         $this->info(string: 'This may take a few moments. Please wait...');
 
         $this->executeWithProgress(commands: [
-            'vendor:publish --tag=generator-config-simple',
+            'vendor:publish --tag=generator-simple-config',
             'vendor:publish --tag=generator-simple-provider',
             'vendor:publish --provider="Intervention\Image\Laravel\ServiceProvider"',
             'vendor:publish --tag=datatables',

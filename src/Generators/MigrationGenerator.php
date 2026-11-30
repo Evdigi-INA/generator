@@ -3,13 +3,14 @@
 namespace EvdigiIna\Generator\Generators;
 
 use EvdigiIna\Generator\Enums\ActionForeign;
+use InvalidArgumentException;
 
 class MigrationGenerator
 {
     /**
      * Generate a migration file.
      */
-    public function generate(array $request): void
+    public function generate(array $request): string
     {
         $model = GeneratorUtils::setModelName($request['model'], 'default');
         $tableNamePluralLowercase = GeneratorUtils::pluralSnakeCase($model);
@@ -18,35 +19,37 @@ class MigrationGenerator
         $totalFields = count($request['fields']);
 
         foreach ($request['fields'] as $i => $field) {
-            /**
-             * will generate something like:
-             * $table->string('name
-             */
-            $setFields .= '$table->'.$request['column_types'][$i]."('".str()->snake($field);
+            $columnType = $request['column_types'][$i] ?? 'string';
+
+            if (! in_array($columnType, GeneratorUtils::columnTypes(), true)) {
+                throw new InvalidArgumentException("Unsupported column type: {$columnType}");
+            }
+
+            $fieldName = var_export(str()->snake($field), true);
 
             /**
              * will generate something like:
              * $table->string('name
              */
-            if ($request['column_types'][$i] == 'enum') {
-                $options = explode('|', $request['select_options'][$i]);
-                $totalOptions = count($options);
+            $setFields .= '$table->'.$columnType.'('.$fieldName;
 
-                $enum = '[';
+            /**
+             * will generate something like:
+             * $table->string('name
+             */
+            if ($columnType == 'enum') {
+                $options = explode('|', (string) ($request['select_options'][$i] ?? ''));
 
-                foreach ($options as $key => $value) {
-                    if ($key + 1 != $totalOptions) {
-                        $enum .= "'$value', ";
-                    } else {
-                        $enum .= "'$value']";
-                    }
-                }
+                $enum = '['.implode(', ', array_map(
+                    fn (string $option): string => var_export($option, true),
+                    $options
+                )).']';
 
                 /**
                  * will generate something like:
                  * $table->string('name', ['water', 'fire']
                  */
-                $setFields .= "', ".$enum;
+                $setFields .= ', '.$enum;
             }
 
             if (isset($request['max_lengths'][$i]) && $request['max_lengths'][$i] >= 0) {
@@ -65,8 +68,8 @@ class MigrationGenerator
                          * $table->string('name', 30)
                          */
                         $setFields .= match ($request['input_types'][$i]) {
-                            'range' => "')",
-                            default => "', ".$request['max_lengths'][$i].')',
+                            'range' => ')',
+                            default => ', '.(int) $request['max_lengths'][$i].')',
                         };
                         break;
                 }
@@ -85,12 +88,12 @@ class MigrationGenerator
                          * will generate something like:
                          * $table->string('name')
                          */
-                        $setFields .= "')";
+                        $setFields .= ')';
                         break;
                 }
             }
 
-            if ($request['requireds'][$i] != 'yes') {
+            if (($request['requireds'][$i] ?? null) != 'yes') {
                 /**
                  * will generate something like:
                  * $table->string('name', 30)->nullable() or $table->string('name')->nullable()
@@ -98,18 +101,20 @@ class MigrationGenerator
                 $setFields .= '->nullable()';
             }
 
-            if ($request['default_values'][$i]) {
+            $defaultValue = $request['default_values'][$i] ?? null;
+
+            if ($defaultValue) {
                 /**
                  * will generate something like:
-                 * $table->string('name', 30)->nullable() or $table->string('name')->nullable()
+                 * $table->string('name', 30)->default('value') or $table->string('name')->default('value')
                  */
-                $defaultValue = "'".$request['default_values'][$i]."'";
+                $exportedDefaultValue = var_export((string) $defaultValue, true);
 
                 if ($request['input_types'][$i] == 'month') {
-                    $defaultValue = "\Carbon\Carbon::createFromFormat('Y-m', '".$request['default_values'][$i]."')";
+                    $exportedDefaultValue = "\Carbon\Carbon::createFromFormat('Y-m', ".$exportedDefaultValue.')';
                 }
 
-                $setFields .= "->default($defaultValue)";
+                $setFields .= '->default('.$exportedDefaultValue.')';
             }
 
             if ($request['input_types'][$i] === 'email') {
@@ -121,27 +126,31 @@ class MigrationGenerator
             }
 
             $constrainName = '';
-            if ($request['column_types'][$i] == 'foreignId') {
+            $onUpdateForeign = $request['on_update_foreign'][$i] ?? null;
+            $onDeleteForeign = $request['on_delete_foreign'][$i] ?? null;
+
+            if ($columnType == 'foreignId') {
                 // remove path or '/' if exists
-                $constrainName = GeneratorUtils::setModelName($request['constrains'][$i]);
+                $constrainName = GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($request['constrains'][$i] ?? ''));
+
+                // a nullable foreign key must declare ->nullable() wherever it is positioned
+                if ((int) $onDeleteForeign === ActionForeign::NULL->value) {
+                    $setFields .= '->nullable()';
+                }
             }
 
             if ($i + 1 != $totalFields) {
-                switch ($request['column_types'][$i]) {
+                switch ($columnType) {
                     case 'foreignId':
-                        if ($request['on_delete_foreign'][$i] == ActionForeign::NULL->value) {
-                            $setFields .= '->nullable()';
-                        }
+                        $setFields .= '->constrained('.var_export($constrainName, true).')';
 
-                        $setFields .= "->constrained('".GeneratorUtils::pluralSnakeCase($constrainName)."')";
-
-                        $setFields .= match ($request['on_update_foreign'][$i]) {
+                        $setFields .= match ((int) $onUpdateForeign) {
                             ActionForeign::CASCADE->value => '->cascadeOnUpdate()',
                             ActionForeign::RESTRICT->value => '->restrictOnUpdate()',
                             default => '',
                         };
 
-                        $setFields .= match ($request['on_delete_foreign'][$i]) {
+                        $setFields .= match ((int) $onDeleteForeign) {
                             ActionForeign::CASCADE->value => "->cascadeOnDelete();\n\t\t\t",
                             ActionForeign::RESTRICT->value => "->restrictOnDelete();\n\t\t\t",
                             ActionForeign::NULL->value => "->nullOnDelete();\n\t\t\t",
@@ -154,17 +163,17 @@ class MigrationGenerator
                         break;
                 }
             } else {
-                switch ($request['column_types'][$i]) {
+                switch ($columnType) {
                     case 'foreignId':
-                        $setFields .= "->constrained('".GeneratorUtils::pluralSnakeCase($constrainName)."')";
+                        $setFields .= '->constrained('.var_export($constrainName, true).')';
 
-                        $setFields .= match ($request['on_update_foreign'][$i]) {
+                        $setFields .= match ((int) $onUpdateForeign) {
                             ActionForeign::CASCADE->value => '->cascadeOnUpdate()',
                             ActionForeign::RESTRICT->value => '->restrictOnUpdate()',
                             default => '',
                         };
 
-                        $setFields .= match ($request['on_delete_foreign'][$i]) {
+                        $setFields .= match ((int) $onDeleteForeign) {
                             ActionForeign::CASCADE->value => '->cascadeOnDelete();',
                             ActionForeign::RESTRICT->value => '->restrictOnDelete();',
                             ActionForeign::NULL->value => '->nullOnDelete();',
@@ -188,7 +197,10 @@ class MigrationGenerator
         ], stubName: 'migration');
 
         $migrationName = date('Y_m_d_His').'_create_'.$tableNamePluralLowercase.'_table.php';
+        $migrationPath = database_path("/migrations/$migrationName");
 
-        file_put_contents(filename: database_path("/migrations/$migrationName"), data: $template);
+        file_put_contents(filename: $migrationPath, data: $template);
+
+        return $migrationPath;
     }
 }

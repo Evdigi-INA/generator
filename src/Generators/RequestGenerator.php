@@ -205,13 +205,9 @@ class RequestGenerator
      */
     protected function addForeignKeyValidation(string $validation, array $request, int $index): string
     {
-        $constrainModel = GeneratorUtils::setModelName($request['constrains'][$index]);
-        $constrainsPath = GeneratorUtils::getModelLocation($request['constrains'][$index]);
-        $replacedModel = str_replace('/', '\\', $constrainsPath);
+        $constrainModel = GeneratorUtils::setModelName($request['constrains'][$index] ?? '');
 
-        $table = $replacedModel ?: $constrainModel;
-
-        return $validation.RequestGeneratorEnum::exists($table);
+        return $validation.RequestGeneratorEnum::exists($constrainModel);
     }
 
     /**

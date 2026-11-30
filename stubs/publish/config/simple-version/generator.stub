@@ -22,6 +22,11 @@ return [
         'default' => 'https://placehold.co/300?text=No+Image+Available',
 
         /**
+         * Maximum uploaded image size in kilobytes.
+         */
+        'size_max' => 1024,
+
+        /**
          * Crop the uploaded image using intervention image.
          */
         'crop' => true,

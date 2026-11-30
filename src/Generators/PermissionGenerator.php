@@ -33,10 +33,19 @@ class PermissionGenerator
 
             $path = config_path('permission.php');
 
+            if (! file_exists($path)) {
+                return;
+            }
+
             $content = file_get_contents(filename: $path);
             $closingPattern = "\n    ],\n];";
             $pos = strrpos(haystack: $content, needle: $closingPattern);
-            $replacement = ",\n        " . $stringPermissions . "\n    ],\n];";
+
+            if ($pos === false) {
+                return;
+            }
+
+            $replacement = ",\n        ".$stringPermissions."\n    ],\n];";
             $newPermissionFile = substr_replace(string: $content, replace: $replacement, offset: $pos, length: strlen(string: $closingPattern));
 
             file_put_contents(filename: $path, data: $newPermissionFile);
@@ -50,6 +59,10 @@ class PermissionGenerator
      */
     protected function insertRoleAndPermissions(string $model): void
     {
+        if (! class_exists(Permission::class) || ! class_exists(Role::class)) {
+            return;
+        }
+
         $role = Role::where('name', 'admin')->first();
 
         if (! $role) {

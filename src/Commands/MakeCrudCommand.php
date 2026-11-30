@@ -13,12 +13,9 @@ class MakeCrudCommand extends Command
     protected $signature = 'make:crud
         {model? : The model name (e.g. Product)}
         {--fields= : Comma-separated field definitions. Format: name:type:params:validation}
-        {--target=blade : Output target: blade, livewire, inertia-vue, inertia-react}
         {--variant=default : Generator variant: default, api, single-form}
         {--soft-deletes : Add SoftDeletes trait to the model}
         {--tests : Generate Pest feature tests}
-        {--events : Generate event classes}
-        {--dry-run : Preview generated files without writing}
     ';
 
     protected $description = 'Generate a complete CRUD module';
@@ -32,12 +29,6 @@ class MakeCrudCommand extends Command
         }
 
         $request = $this->buildRequest($model);
-
-        if ($this->option('dry-run')) {
-            $this->info('Dry-run mode: files will not be written.');
-
-            return Command::SUCCESS;
-        }
 
         try {
             $generatorService->generate($request);
@@ -59,11 +50,9 @@ class MakeCrudCommand extends Command
             'model' => $model,
             'generate_type' => GeneratorType::ALL->value,
             'is_simple_generator' => true,
-            'target' => $this->option('target'),
             'generate_variant' => $this->option('variant'),
             'soft_delete' => $this->option('soft-deletes'),
             'generate_tests' => $this->option('tests'),
-            'generate_events' => $this->option('events'),
             'fields' => $fields['fields'],
             'column_types' => $fields['column_types'],
             'input_types' => $fields['input_types'],
@@ -129,19 +118,22 @@ class MakeCrudCommand extends Command
 
         foreach ($fields as $raw) {
             $parts = explode(':', $raw);
+            $type = $parts[1] ?? 'string';
+            $param = $parts[2] ?? null;
+
             $names[] = $parts[0];
-            $types[] = $parts[1] ?? 'string';
-            $inputTypes[] = match ($parts[1] ?? 'string') {
+            $types[] = $type;
+            $inputTypes[] = match ($type) {
                 'text' => 'textarea',
-                'boolean' => 'select',
+                'boolean', 'enum' => 'select',
                 'date', 'dateTime' => 'date',
                 'decimal', 'double', 'float', 'integer' => 'number',
                 default => 'text',
             };
             $requireds[] = in_array('required', $parts) ? 'yes' : 'no';
             $uniques[] = in_array('unique', $parts) ? '1' : null;
-            $selectOptions[] = null;
-            $constrains[] = null;
+            $selectOptions[] = $type === 'enum' ? $param : null;
+            $constrains[] = $type === 'foreignId' ? $param : null;
             $foreignIds[] = null;
             $onUpdateForeign[] = null;
             $onDeleteForeign[] = null;
@@ -184,7 +176,6 @@ class MakeCrudCommand extends Command
             return Command::FAILURE;
         }
 
-        $target = $this->choice('Output target', ['blade', 'livewire', 'inertia-vue', 'inertia-react'], 0);
         $variant = $this->choice('Generator variant', ['default', 'single-form', 'api'], 0);
 
         $fields = [];
@@ -202,13 +193,11 @@ class MakeCrudCommand extends Command
 
         $request = array_merge($parsedFields, [
             'model' => $model,
-            'target' => $target,
             'generate_type' => 'all',
             'generate_variant' => $variant,
             'is_simple_generator' => true,
             'soft_delete' => $this->option('soft-deletes'),
             'generate_tests' => $this->option('tests'),
-            'generate_events' => $this->option('events'),
         ]);
 
         $generatorService->generate($request);

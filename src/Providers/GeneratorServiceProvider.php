@@ -2,6 +2,7 @@
 
 namespace EvdigiIna\Generator\Providers;
 
+use Composer\InstalledVersions;
 use EvdigiIna\Generator\Commands\MakeCrudCommand;
 use EvdigiIna\Generator\Commands\PublishAllFiles;
 use EvdigiIna\Generator\Commands\PublishApiCommand;
@@ -284,7 +285,7 @@ class GeneratorServiceProvider extends ServiceProvider
 
         // Simple provider
         $this->publishes(paths: [
-            __DIR__.'/../../stubs/publish/providers/simple-version/ViewServiceProvider.stub' => app_path(path: 'Providers/ViewServiceProvider.php'),
+            __DIR__.'/../../stubs/publish/providers/simple-version/ViewComposerServiceProvider.stub' => app_path(path: 'Providers/ViewComposerServiceProvider.php'),
         ], groups: 'generator-simple-provider');
     }
 
@@ -388,7 +389,9 @@ class GeneratorServiceProvider extends ServiceProvider
     protected function registerAboutInfo(): void
     {
         AboutCommand::add(section: 'Generator', data: fn (): array => [
-            'Version' => '0.5.0',
+            'Version' => InstalledVersions::isInstalled('evdigiina/generator')
+                ? InstalledVersions::getPrettyVersion('evdigiina/generator')
+                : 'dev',
             'Source' => 'https://github.com/evdigiina/generator',
             'Docs' => 'https://zzzul.github.io/generator-docs-next/',
             'About' => 'Automate CRUD, Focus on Core Features.',

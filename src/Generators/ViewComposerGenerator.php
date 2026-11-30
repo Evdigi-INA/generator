@@ -31,7 +31,7 @@ class ViewComposerGenerator
                         $relatedModelPath = "\App\Models\\".GeneratorUtils::singularPascalCase(string: $constrainModel);
                     }
 
-                    $allColumns = Schema::getColumnListing($table);
+                    $allColumns = Schema::hasTable($table) ? Schema::getColumnListing($table) : [];
 
                     if (count(value: $allColumns) > 0) {
                         $fieldsSelect = "'id', '$allColumns[1]'";
@@ -58,8 +58,16 @@ class ViewComposerGenerator
             }
             $path = app_path(path: 'Providers/ViewComposerServiceProvider.php');
 
+            if (! file_exists($path)) {
+                return;
+            }
+
             $content = file_get_contents(filename: $path);
             $lastBrace = strrpos(haystack: $content, needle: '}');
+
+            if ($lastBrace === false) {
+                return;
+            }
             $viewProviderTemplate = substr(string: $content, offset: 0, length: $lastBrace)."\n\n\t\t".$template."\n\t}\n}\n".substr(string: $content, offset: $lastBrace + 1);
 
             file_put_contents(filename: $path, data: $viewProviderTemplate);

@@ -10,19 +10,16 @@ Generate a complete CRUD module from the terminal without the web UI.
 php artisan make:crud Product
 ```
 
-This generates a `Product` CRUD module with a single `name` field (string, text input, required, Blade target).
+This generates a `Product` CRUD module with a single `name` field (string, text input, required).
 
 ### Options
 
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--fields=` | `name:string:required` | Field definitions (see syntax below) |
-| `--target=` | `blade` | Output target: `blade`, `livewire`, `inertia-vue`, `inertia-react` |
 | `--variant=` | `default` | Generator variant: `default`, `api`, `single-form` |
 | `--soft-deletes` | — | Add `SoftDeletes` trait + `softDeletes()` column |
 | `--tests` | — | Generate Pest feature tests |
-| `--events` | — | Generate event classes |
-| `--dry-run` | — | Preview without writing files |
 
 ### Field Syntax
 
@@ -57,14 +54,9 @@ php artisan make:crud Post --fields=title,body:text:required
 php artisan make:crud User --fields=name,email:string:required:unique,password:string:required --soft-deletes --tests
 ```
 
-**Dry-run to preview:**
+**API variant:**
 ```bash
-php artisan make:crud Product --dry-run
-```
-
-**API variant with different target:**
-```bash
-php artisan make:crud Product --variant=api --target=livewire
+php artisan make:crud Product --fields=name,price:decimal --variant=api
 ```
 
 ### Interactive Mode
@@ -79,13 +71,6 @@ Full walkthrough:
 ```
 What is the model name? (e.g. Product)
 > Product
-
-Output target:
-  [0] blade
-  [1] livewire
-  [2] inertia-vue
-  [3] inertia-react
-> 0
 
 Generator variant:
   [0] default
@@ -118,14 +103,13 @@ Differences from default variant:
 - Uses API form request with different validation structure
 - `is_simple_generator` set to `true` (no sidebar/permission setup)
 
-**With target:** API variant works with any target, but views are skipped:
+**API variant:** API variant always generates API output, no Blade views.
 ```bash
-php artisan make:crud Product --variant=api --target=blade
+php artisan make:crud Product --variant=api
 ```
 
 ### Notes
 
-- **`--events`** option is accepted but event scaffolding is not yet implemented — no-op in current version
 - **No `--fields` provided:** defaults to a single `name:string:required` field
 - **CLI vs Web UI:** CLI sets `is_simple_generator: true` internally, which skips sidebar menu setup and permission generation. Generated modules from CLI are fully functional but won't appear in the sidebar — add them manually or use the web UI for sidebar integration
 
@@ -133,22 +117,16 @@ php artisan make:crud Product --variant=api --target=blade
 
 ## Target System
 
-The generator supports four output targets for generated views/controllers:
+Only the `blade` target has stubs and is implemented today. `livewire`, `inertia-vue`, and `inertia-react` are planned but not available, so there is no CLI flag to select a target yet — generation always uses `blade`.
 
 | Target | Starter Kit | UI Framework | Status |
 |--------|-------------|--------------|--------|
-| `blade` | — | Mazer Bootstrap | ✅ Active (default) |
-| `livewire` | livewire-starter-kit | Flux UI + Tailwind | 🚧 Coming |
-| `inertia-vue` | vue-starter-kit | shadcn-vue + Tailwind | 🚧 Coming |
-| `inertia-react` | react-starter-kit | shadcn/ui + Tailwind | 🚧 Coming |
+| `blade` | — | Mazer Bootstrap | ✅ Implemented |
+| `livewire` | livewire-starter-kit | Flux UI + Tailwind | 🚧 Planned |
+| `inertia-vue` | vue-starter-kit | shadcn-vue + Tailwind | 🚧 Planned |
+| `inertia-react` | react-starter-kit | shadcn/ui + Tailwind | 🚧 Planned |
 
-Set target via the web form dropdown or CLI:
-
-```bash
-php artisan make:crud Product --target=blade
-```
-
-**Stub resolution order** (for future targets):
+**Stub resolution order** (used internally, ready for future targets):
 1. `stubs/{target}/{name}.stub`
 2. `stubs/shared/{name}.stub` (shared across all targets)
 3. `stubs/shared/api/{name}.stub` (API-specific shared)

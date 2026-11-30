@@ -311,4 +311,44 @@ class GeneratorTest extends TestCase
             'default_values' => [null],
         ])->assertStatus(403);
     }
+
+    #[Test]
+    public function it_generates_nullable_foreign_id_on_the_last_field(): void
+    {
+        $modelName = 'ForeignTest'.$this->generateRandomString();
+
+        $this->postJson('/simple-generators', [
+            'model' => $modelName,
+            'generate_type' => GeneratorType::ALL->value,
+            'generate_variant' => GeneratorVariant::DEFAULT->value,
+            'fields' => ['name', 'category_id'],
+            'column_types' => ['string', 'foreignId'],
+            'input_types' => ['text', 'select'],
+            'requireds' => ['yes', 'no'],
+            'select_options' => [null, null],
+            'constrains' => [null, 'Category'],
+            'foreign_ids' => [null, 'id'],
+            'on_update_foreign' => [null, '1'],
+            'on_delete_foreign' => [null, '3'],
+            'min_lengths' => [null, null],
+            'max_lengths' => [null, null],
+            'mimes' => [null, null],
+            'files_sizes' => [null, null],
+            'file_types' => [null, null],
+            'steps' => [null, null],
+            'default_values' => [null, null],
+        ])->assertCreated();
+
+        $tableName = GeneratorUtils::pluralSnakeCase($modelName);
+        $migrationFile = glob(base_path("database/migrations/*_create_{$tableName}_table.php"))[0] ?? null;
+
+        $this->assertNotNull($migrationFile);
+
+        $migration = file_get_contents($migrationFile);
+
+        $this->assertStringContainsString("->constrained('categories')", $migration);
+        $this->assertStringContainsString('->nullable()', $migration);
+        $this->assertStringContainsString('->cascadeOnUpdate()', $migration);
+        $this->assertStringContainsString('->nullOnDelete()', $migration);
+    }
 }

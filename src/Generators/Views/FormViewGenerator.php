@@ -77,7 +77,7 @@ class FormViewGenerator
      */
     protected function handleEnumField(array $request, int $index, string $field, string $modelNameSingularCamelCase): string
     {
-        $arrOption = explode(separator: '|', string: $request['select_options'][$index]);
+        $arrOption = explode(separator: '|', string: $request['select_options'][$index] ?? '');
         $inputType = $request['input_types'][$index];
         $fieldSnakeCase = $this->getFieldSnakeCase(field: $field);
 

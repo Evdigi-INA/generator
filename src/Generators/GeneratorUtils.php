@@ -613,4 +613,35 @@ class GeneratorUtils implements GeneratorUtilsInterface
 
         return $stub;
     }
+
+    /**
+     * Supported database column types for generated migrations.
+     *
+     * @return array<int, string>
+     */
+    public static function columnTypes(): array
+    {
+        return [
+            'string',
+            'text',
+            'char',
+            'tinyText',
+            'mediumText',
+            'longText',
+            'integer',
+            'tinyInteger',
+            'mediumInteger',
+            'bigInteger',
+            'decimal',
+            'double',
+            'float',
+            'boolean',
+            'date',
+            'time',
+            'year',
+            'dateTime',
+            'enum',
+            'foreignId',
+        ];
+    }
 }

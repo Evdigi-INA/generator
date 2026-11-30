@@ -13,7 +13,7 @@ class TheGeneratorOnlyWorksInTheLocalEnv
      */
     public function handle(Request $request, Closure $next): mixed
     {
-        abort_if(env('APP_ENV') !== 'local', Response::HTTP_FORBIDDEN, 'Generator only work on local or development environment');
+        abort_unless(app()->environment('local'), Response::HTTP_FORBIDDEN, 'Generator only work on local environment');
 
         return $next($request);
     }

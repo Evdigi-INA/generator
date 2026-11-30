@@ -128,13 +128,10 @@ enum RequestGeneratorEnum: string
      */
     public static function in(array $values): string
     {
-        $options = '';
-
-        foreach ($values as $v) {
-            $options .= "'$v', ";
-        }
-
-        $options = substr($options, 0, -2);
+        $options = implode(', ', array_map(
+            fn (string $value): string => var_export($value, true),
+            $values
+        ));
 
         return self::RULE_IN_OPEN->value.$options.self::RULE_IN_CLOSE->value;
     }

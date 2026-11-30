@@ -44,7 +44,6 @@ class CommandTest extends TestCase
         $this->artisan('make:crud', [
             'model' => 'CliTest',
             '--variant' => 'default',
-            '--target' => 'blade',
             '--no-interaction' => true,
         ])->assertSuccessful()->assertExitCode(0);
     }

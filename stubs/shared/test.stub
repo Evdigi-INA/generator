@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Feature\{{ modelPluralPascal }};
 
+use App\Models\User;
 use App\Models\{{ modelName }};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 uses(RefreshDatabase::class);
 
+beforeEach(function () {
+    $this->actingAs(User::factory()->create());
+});
+
 it('can list {{ modelPluralKebab }}', function () {
-    {{ modelSingularCamel }} = {{ modelName }}::factory()->create();
+    ${{ modelSingularCamel }} = {{ modelName }}::factory()->create();
 
     $response = $this->get('/{{ modelPluralKebab }}');
 
@@ -23,7 +28,7 @@ it('can create a {{ modelSingularKebab }}', function () {
         '{{ fields.0.name }}' => 'Test {{ modelName }}',
     ]);
 
-    $response->assertCreated();
+    $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
     $this->assertDatabaseHas('{{ modelPluralSnake }}', [
         '{{ fields.0.name }}' => 'Test {{ modelName }}',
     ]);
@@ -50,7 +55,7 @@ it('can update a {{ modelSingularKebab }}', function () {
         '{{ fields.0.name }}' => 'Updated {{ modelName }}',
     ]);
 
-    $response->assertOk();
+    $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
     $this->assertDatabaseHas('{{ modelPluralSnake }}', [
         'id' => ${{ modelSingularCamel }}->id,
         '{{ fields.0.name }}' => 'Updated {{ modelName }}',
@@ -62,6 +67,6 @@ it('can delete a {{ modelSingularKebab }}', function () {
 
     $response = $this->delete('/{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id);
 
-    $response->assertOk();
+    $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
     $this->assertModelMissing(${{ modelSingularCamel }});
 });
