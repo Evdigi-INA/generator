@@ -63,17 +63,20 @@ class GeneratorTest extends TestCase
     /**
      * @throws RandomException
      */
-    public function generateRandomString($length = 5): string
+    public function generateRandomString(int $length = 5): string
     {
         $characters = 'abcdefghijklmnopqrstuvwxyz';
         $charactersLength = strlen($characters);
         $randomString = '';
 
-        for ($i = 0; $i < $length; $i++) {
+        for ($i = 0; $i < $length - 1; $i++) {
             $randomString .= $characters[random_int(0, $charactersLength - 1)];
         }
 
-        return $randomString;
+        // End on a consonant so the generated model name is never read as a plural.
+        $consonants = 'bcdfghjklmnpqrstvwxyz';
+
+        return $randomString.$consonants[random_int(0, strlen($consonants) - 1)];
     }
 
     #[Test]
