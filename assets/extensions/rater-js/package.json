@@ -38,7 +38,7 @@
     "browserify-css": "^0.15.0",
     "ignore-styles": "^5.0.1",
     "jsdom": "^22.1.0",
-    "mocha": "^11.7.6",
+    "mocha": "^12.0.3",
     "sinon": "^7.3.2"
   }
 }
