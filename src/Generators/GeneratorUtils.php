@@ -278,13 +278,7 @@ class GeneratorUtils implements GeneratorUtilsInterface
         $table = self::pluralSnakeCase($table);
         $allColumns = Schema::getColumnListing($table);
 
-        if (count($allColumns) > 0) {
-            $column = $allColumns[1];
-        } else {
-            $column = 'id';
-        }
-
-        return $column;
+        return $allColumns[1] ?? 'id';
     }
 
     /**
@@ -295,13 +289,7 @@ class GeneratorUtils implements GeneratorUtilsInterface
         $table = self::pluralSnakeCase($table);
         $allColumns = Schema::getColumnListing($table);
 
-        if (count($allColumns) > 0) {
-            $selectedField = "id,$allColumns[1]";
-        } else {
-            $selectedField = 'id';
-        }
-
-        return $selectedField;
+        return isset($allColumns[1]) ? "id,{$allColumns[1]}" : 'id';
     }
 
     /**

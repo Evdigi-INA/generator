@@ -125,7 +125,7 @@ class MakeCrudCommand extends Command
             $types[] = $type;
             $inputTypes[] = match ($type) {
                 'text' => 'textarea',
-                'boolean', 'enum' => 'select',
+                'boolean', 'enum', 'foreignId' => 'select',
                 'date', 'dateTime' => 'date',
                 'decimal', 'double', 'float', 'integer' => 'number',
                 default => 'text',

@@ -33,11 +33,7 @@ class ViewComposerGenerator
 
                     $allColumns = Schema::hasTable($table) ? Schema::getColumnListing($table) : [];
 
-                    if (count(value: $allColumns) > 0) {
-                        $fieldsSelect = "'id', '$allColumns[1]'";
-                    } else {
-                        $fieldsSelect = "'id'";
-                    }
+                    $fieldsSelect = isset($allColumns[1]) ? "'id', '{$allColumns[1]}'" : "'id'";
 
                     if ($i > 1) {
                         $template .= "\t\t";

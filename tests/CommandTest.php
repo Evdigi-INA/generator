@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
 
 class CommandTest extends TestCase
@@ -46,5 +48,60 @@ class CommandTest extends TestCase
             '--variant' => 'default',
             '--no-interaction' => true,
         ])->assertSuccessful()->assertExitCode(0);
+    }
+
+    #[Test]
+    public function it_generates_enum_and_foreign_id_fields_from_the_command(): void
+    {
+        $this->withoutExceptionHandling();
+
+        Schema::create('categories', function (Blueprint $table): void {
+            $table->id();
+        });
+
+        $this->artisan('make:crud', [
+            'model' => 'FieldDefinitionTest',
+            '--fields' => 'name:string,status:enum:active|inactive,category_id:foreignId:categories',
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ])->assertSuccessful()->assertExitCode(0);
+
+        $migration = $this->generatedFile('database/migrations/*_create_field_definition_tests_table.php');
+
+        $this->assertStringContainsString("'active', 'inactive'", $migration);
+        $this->assertStringContainsString("->constrained('categories')", $migration);
+        $this->assertStringContainsString("Rule::exists(table: 'categories', column: 'id')", $this->generatedFile('app/Http/Requests/FieldDefinitionTests/StoreFieldDefinitionTestRequest.php'));
+    }
+
+    #[Test]
+    public function it_publishes_the_simple_version_config(): void
+    {
+        $configPath = config_path('generator.php');
+        $original = file_exists($configPath) ? file_get_contents($configPath) : null;
+
+        try {
+            $this->artisan('vendor:publish', [
+                '--tag' => 'generator-simple-config',
+                '--force' => true,
+            ])->assertSuccessful();
+
+            $this->assertFileExists($configPath);
+            $this->assertStringContainsString("'size_max' => 1024", (string) file_get_contents($configPath));
+        } finally {
+            if ($original === null) {
+                unlink($configPath);
+            } else {
+                file_put_contents($configPath, $original);
+            }
+        }
+    }
+
+    protected function generatedFile(string $pattern): string
+    {
+        $files = glob(base_path($pattern));
+
+        $this->assertNotEmpty($files, "No generated file matches {$pattern}");
+
+        return (string) file_get_contents($files[0]);
     }
 }

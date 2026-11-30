@@ -28,10 +28,11 @@
     ],
     "require": {
         "php": "^8.2",
-        "yajra/laravel-datatables-oracle": "^11.0|^12.0"
+        "yajra/laravel-datatables-oracle": "^11.0|^12.0|^13.0"
     },
     "require-dev": {
         "larastan/larastan": "^3.1",
+        "laravel/pint": "^1.0",
         "orchestra/testbench": "^10.0"
     },
     "config": {

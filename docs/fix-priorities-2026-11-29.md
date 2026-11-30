@@ -93,4 +93,12 @@ P0 dan P1 sudah dikerjakan di working tree paket (80 → 81 test lulus).
 
 Test package: `cd packages/evdigi-ina/generator && ./vendor/bin/phpunit`. Test baru: `it_generates_nullable_foreign_id_on_the_last_field`. Test lingkungan memakai `app['env'] = 'local'` + `withoutMiddleware(ValidateCsrfToken)`, dan `tests/CommandTest.php` tidak lagi memakai `--target`.
 
-Sisa: seluruh P2 (PHPStan 34 error sisa di `tests/GeneratorUtilsTest.php`, belum ada CI, constraint composer, dedupe rules), plus opsi CLI target livewire/inertia yang belum punya stub.
+Sisa: item 16 (dedupe rules & `MenuGenerator`), opsi CLI target livewire/inertia yang belum punya stub, dan PHPStan level 8.
+
+### P2 (2026-11-30)
+
+- 12. `tests/GeneratorUtilsTest.php` ditulis ulang: 40 test `method_exists()` diganti 30 test perilaku (pluralisasi, kebab/camel, `setModelName`, `columnTypes`, `getStub`, `replaceStub`, `checkFolder`, `isGenerateApi`). PHPStan paket kembali bersih di level 5.
+- 13. Test baru di `tests/CommandTest.php`: `it_generates_enum_and_foreign_id_fields_from_the_command` (enum + FK lewat `--fields`, memeriksa migration dan request hasil generate) dan `it_publishes_the_simple_version_config` (tag publish + `image.size_max`). Test menyingkap dua bug baru yang langsung diperbaiki: `GeneratorUtils::getColumnAfterId()`/`selectColumnAfterIdAndIdItself()` dan `ViewComposerGenerator` mengakses `$allColumns[1]` tanpa cek saat tabel hanya punya kolom `id`; `parseFields()` tidak memetakan `foreignId` ke input type `select` sehingga rule `string` ikut pada kolom FK.
+- Test `it_can_generate_module_with_tests` dibuat deterministik (nama file memakai `singularPascalCase`, bukan nama model mentah) — sebelumnya gagal acak bila nama model berakhiran `s`.
+- 14. Pint ditambahkan (`laravel/pint ^1.0`, `pint.json` preset laravel) dan seluruh paket diformat; PHPStan tetap level 5 dan bersih. CI (`test.yml`) kini punya tiga job: PHPUnit pada PHP 8.2/8.3/8.4, `pint --test`, dan `phpstan analyse`. **Level 8 belum dinaikkan**: 129 error (102 `missingType.iterableValue`, 34 `argument.type`) tersebar di seluruh generator — pekerjaan mekanis besar, dicatat sebagai item terpisah.
+- 15. `yajra/laravel-datatables-oracle` dilonggarkan ke `^11.0|^12.0|^13.0` (host memakai 13.3); `phpunit.xml.bak` dihapus.

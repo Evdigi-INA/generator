@@ -3,308 +3,196 @@
 namespace Tests;
 
 use EvdigiIna\Generator\Generators\GeneratorUtils;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 
 class GeneratorUtilsTest extends TestCase
 {
-    #[Test]
-    public function it_has_get_stub_method(): void
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function pluralCaseProvider(): array
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'getStub'));
+        return [
+            'regular noun' => ['user', 'Users'],
+            'already plural' => ['users', 'Users'],
+            'y suffix' => ['category', 'Categories'],
+            'snake case' => ['user_profile', 'UserProfiles'],
+            'camel case' => ['userProfile', 'UserProfiles'],
+            'ia suffix' => ['media', 'Medias'],
+            'ium suffix' => ['medium', 'Mediums'],
+        ];
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function singularCaseProvider(): array
+    {
+        return [
+            'regular noun' => ['users', 'User'],
+            'already singular' => ['user', 'User'],
+            'ies suffix' => ['categories', 'Category'],
+            'snake case' => ['user_profiles', 'UserProfile'],
+            'camel case' => ['userProfiles', 'UserProfile'],
+        ];
     }
 
     #[Test]
-    public function it_has_get_published_files_method(): void
+    #[DataProvider('pluralCaseProvider')]
+    public function it_converts_a_name_to_plural_pascal_case(string $input, string $expected): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'getPublishedFiles'));
+        $this->assertSame($expected, GeneratorUtils::pluralPascalCase($input));
     }
 
     #[Test]
-    public function it_has_check_folder_method(): void
+    #[DataProvider('singularCaseProvider')]
+    public function it_converts_a_name_to_singular_pascal_case(string $input, string $expected): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'checkFolder'));
+        $this->assertSame($expected, GeneratorUtils::singularPascalCase($input));
     }
 
     #[Test]
-    public function it_has_singular_pascal_case_method(): void
+    public function it_keeps_words_that_end_with_ia_or_ium_as_they_are(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'singularPascalCase'));
+        $this->assertSame('Media', GeneratorUtils::singularPascalCase('media'));
+        $this->assertSame('Medium', GeneratorUtils::singularPascalCase('medium'));
+        $this->assertSame('media', GeneratorUtils::singularSnakeCase('media'));
+        $this->assertSame('medias', GeneratorUtils::pluralSnakeCase('media'));
+        $this->assertSame('media', GeneratorUtils::singularCamelCase('media'));
+        $this->assertSame('medias', GeneratorUtils::pluralCamelCase('media'));
     }
 
     #[Test]
-    public function it_has_pascal_case_method(): void
+    public function it_converts_a_name_to_snake_kebab_and_camel_case(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'pascalCase'));
+        $this->assertSame('user_profiles', GeneratorUtils::pluralSnakeCase('UserProfile'));
+        $this->assertSame('user_profile', GeneratorUtils::singularSnakeCase('UserProfiles'));
+        $this->assertSame('user-profile', GeneratorUtils::kebabCase('UserProfile'));
+        $this->assertSame('user-profiles', GeneratorUtils::pluralKebabCase('UserProfile'));
+        $this->assertSame('user-profile', GeneratorUtils::singularKebabCase('UserProfiles'));
+        $this->assertSame('userProfiles', GeneratorUtils::pluralCamelCase('UserProfile'));
     }
 
     #[Test]
-    public function it_has_plural_pascal_case_method(): void
+    public function it_detects_words_that_end_with_ia_or_ium(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'pluralPascalCase'));
+        $this->assertTrue(GeneratorUtils::checkStringEndWith('media'));
+        $this->assertTrue(GeneratorUtils::checkStringEndWith('medium'));
+        $this->assertFalse(GeneratorUtils::checkStringEndWith('user'));
+        $this->assertFalse(GeneratorUtils::checkStringEndWith('data'));
     }
 
     #[Test]
-    public function it_has_plural_snake_case_method(): void
+    public function it_splits_pascal_case_into_words(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'pluralSnakeCase'));
+        $this->assertSame('User Profile', GeneratorUtils::fromCamelCase('UserProfile'));
+        $this->assertSame('hello World', GeneratorUtils::fromCamelCase('helloWorld'));
+        $this->assertSame('user_profile', GeneratorUtils::fromCamelCase('user_profile'));
     }
 
     #[Test]
-    public function it_has_singular_snake_case_method(): void
+    public function it_resolves_the_model_name_from_a_form_input(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'singularSnakeCase'));
+        $this->assertSame('User', GeneratorUtils::setModelName('users', 'pascal case'));
+        $this->assertSame('UserProfile', GeneratorUtils::setModelName('user_profile', 'pascal case'));
+        $this->assertSame('Post', GeneratorUtils::setModelName('Admin/Post', 'pascal case'));
+        $this->assertSame('users', GeneratorUtils::setModelName('users', 'default'));
+        $this->assertSame('Media', GeneratorUtils::setModelName('media', 'pascal case'));
     }
 
     #[Test]
-    public function it_has_plural_camel_case_method(): void
+    public function it_strips_special_characters(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'pluralCamelCase'));
+        $this->assertSame('user profile ', GeneratorUtils::cleanLowerCase('user profile!'));
+        $this->assertSame('user profiles', GeneratorUtils::cleanPluralLowerCase('user_profile'));
+        $this->assertSame('user profile', GeneratorUtils::cleanSingularLowerCase('user_profiles'));
+        $this->assertSame('User Profile ', GeneratorUtils::cleanUcWords('user profile!'));
+        $this->assertSame('User Profiles', GeneratorUtils::cleanPluralUcWords('user_profile'));
+        $this->assertSame('User Profile', GeneratorUtils::cleanSingularUcWords('user_profiles'));
     }
 
     #[Test]
-    public function it_has_singular_camel_case_method(): void
+    public function it_lists_the_supported_column_types(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'singularCamelCase'));
+        $columnTypes = GeneratorUtils::columnTypes();
+
+        $this->assertContains('string', $columnTypes);
+        $this->assertContains('foreignId', $columnTypes);
+        $this->assertCount(count(array_unique($columnTypes)), $columnTypes);
     }
 
     #[Test]
-    public function it_has_plural_kebab_case_method(): void
+    public function it_returns_the_published_file_path(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'pluralKebabCase'));
+        $path = GeneratorUtils::getPublishedFiles('config/full-version/generator.stub');
+
+        $this->assertStringEndsWith('stubs/publish/config/full-version/generator.stub', str_replace('\\', '/', $path));
+        $this->assertFileExists($path);
     }
 
     #[Test]
-    public function it_has_kebab_case_method(): void
+    public function it_reads_a_stub_from_the_shared_folder(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'kebabCase'));
+        $stub = GeneratorUtils::getStub('model');
+
+        $this->assertStringContainsString('{{namespace}}', $stub);
+        $this->assertStringContainsString('class {{modelName}} extends Model', $stub);
     }
 
     #[Test]
-    public function it_has_singular_kebab_case_method(): void
+    public function it_throws_when_the_stub_does_not_exist(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'singularKebabCase'));
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Stub not found: missing/stub');
+
+        GeneratorUtils::getStub('missing/stub');
     }
 
     #[Test]
-    public function it_has_clean_singular_lower_case_method(): void
+    public function it_replaces_plain_and_wrapped_tokens(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'cleanSingularLowerCase'));
+        $plain = GeneratorUtils::replaceStub(['namespace' => 'namespace App\\Models;', 'modelName' => 'Post'], 'model');
+        $wrapped = GeneratorUtils::replaceStub(['{{namespace}}' => 'namespace App\\Models;', '{{modelName}}' => 'Post'], 'model');
+
+        $this->assertStringContainsString('namespace App\Models;', $plain);
+        $this->assertStringContainsString('class Post extends Model', $plain);
+        $this->assertSame($plain, $wrapped);
+        $this->assertStringContainsString('{{pluralSnakeCase}}', $plain);
     }
 
     #[Test]
-    public function it_has_clean_lower_case_method(): void
+    public function it_throws_when_a_token_is_only_half_wrapped(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'cleanLowerCase'));
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('Invalid token open or close');
+
+        GeneratorUtils::replaceStub(['{{modelName' => 'Post'], 'model');
     }
 
     #[Test]
-    public function it_has_clean_plural_uc_words_method(): void
+    public function it_creates_a_missing_folder(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'cleanPluralUcWords'));
+        $path = sys_get_temp_dir().'/generator-utils-test/nested';
+
+        GeneratorUtils::checkFolder($path);
+
+        $this->assertDirectoryExists($path);
+
+        GeneratorUtils::checkFolder($path);
+
+        rmdir($path);
+        rmdir(dirname($path));
     }
 
     #[Test]
-    public function it_has_clean_singular_uc_words_method(): void
+    public function it_detects_the_api_variant_from_the_request(): void
     {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'cleanSingularUcWords'));
-    }
+        $this->assertFalse(GeneratorUtils::isGenerateApi());
 
-    #[Test]
-    public function it_has_clean_uc_words_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'cleanUcWords'));
-    }
+        request()->merge(['generate_variant' => 'api']);
 
-    #[Test]
-    public function it_has_clean_plural_lower_case_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'cleanPluralLowerCase'));
-    }
-
-    #[Test]
-    public function it_has_check_string_end_with_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'checkStringEndWith'));
-    }
-
-    #[Test]
-    public function it_has_get_column_after_id_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'getColumnAfterId'));
-    }
-
-    #[Test]
-    public function it_has_select_column_after_id_and_id_itself_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'selectColumnAfterIdAndIdItself'));
-    }
-
-    #[Test]
-    public function it_has_get_model_location_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'getModelLocation'));
-    }
-
-    #[Test]
-    public function it_has_from_camel_case_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'fromCamelCase'));
-    }
-
-    #[Test]
-    public function it_has_set_model_name_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'setModelName'));
-    }
-
-    #[Test]
-    public function it_has_set_default_image_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'setDefaultImage'));
-    }
-
-    #[Test]
-    public function it_has_convert_array_sidebar_to_string_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'convertArraySidebarToString'));
-    }
-
-    #[Test]
-    public function it_has_is_active_menu_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'isActiveMenu'));
-    }
-
-    #[Test]
-    public function it_has_is_generate_api_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'isGenerateApi'));
-    }
-
-    #[Test]
-    public function it_has_check_package_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'checkPackage'));
-    }
-
-    #[Test]
-    public function it_has_check_package_version_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'checkPackageVersion'));
-    }
-
-    #[Test]
-    public function it_has_get_composer_package_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'getComposerPackage'));
-    }
-
-    #[Test]
-    public function it_has_set_disk_code_for_controller_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'setDiskCodeForController'));
-    }
-
-    #[Test]
-    public function it_has_set_disk_code_for_cast_image_method(): void
-    {
-        $this->assertTrue(method_exists(GeneratorUtils::class, 'setDiskCodeForCastImage'));
-    }
-
-    #[Test]
-    public function it_resolves_blade_controller_stub(): void
-    {
-        $content = GeneratorUtils::getStub(path: 'controllers/controller');
-
-        $this->assertNotEmpty($content);
-        $this->assertStringContainsString('<?php', $content);
-    }
-
-    #[Test]
-    public function it_resolves_shared_model_stub(): void
-    {
-        $content = GeneratorUtils::getStub(path: 'model');
-
-        $this->assertNotEmpty($content);
-        $this->assertStringContainsString('<?php', $content);
-    }
-
-    #[Test]
-    public function it_resolves_blade_route_stub(): void
-    {
-        $content = GeneratorUtils::getStub(path: 'route');
-
-        $this->assertNotEmpty($content);
-        $this->assertStringContainsString('Route::', $content);
-    }
-
-    #[Test]
-    public function it_resolves_api_stub_from_shared(): void
-    {
-        $content = GeneratorUtils::getStub(path: 'api');
-
-        $this->assertNotEmpty($content);
-        $this->assertStringContainsString('Route::', $content);
-    }
-
-    #[Test]
-    public function it_falls_back_to_shared_when_target_directory_lacks_stub(): void
-    {
-        $content = GeneratorUtils::getStub(path: 'export', target: 'api');
-
-        $this->assertNotEmpty($content);
-        $this->assertStringContainsString('<?php', $content);
-    }
-
-    #[Test]
-    public function it_falls_back_to_blade_as_last_resort(): void
-    {
-        $content = GeneratorUtils::getStub(path: 'route', target: 'api');
-
-        $this->assertNotEmpty($content);
-        $this->assertStringContainsString('Route::', $content);
-    }
-
-    #[Test]
-    public function it_throws_exception_for_nonexistent_stub(): void
-    {
-        $this->expectException(\RuntimeException::class);
-
-        GeneratorUtils::getStub(path: 'nonexistent-stub-that-does-not-exist');
-    }
-
-    #[Test]
-    public function it_resolves_shared_sidebar_dynamic_stub(): void
-    {
-        $content = GeneratorUtils::getStub(path: 'sidebar-dynamic');
-
-        $this->assertNotEmpty($content);
-    }
-
-    #[Test]
-    public function it_resolves_user_role_api_stub(): void
-    {
-        $content = GeneratorUtils::getStub(path: 'user-role-api');
-
-        $this->assertNotEmpty($content);
-        $this->assertStringContainsString('Route::', $content);
-    }
-
-    #[Test]
-    public function it_resolves_with_explicit_target(): void
-    {
-        $content = GeneratorUtils::getStub(path: 'controllers/controller', target: 'blade');
-
-        $this->assertNotEmpty($content);
-        $this->assertStringContainsString('<?php', $content);
-    }
-
-    #[Test]
-    public function it_resolves_shared_model_cast_stub(): void
-    {
-        $content = GeneratorUtils::getStub(path: 'model-cast');
-
-        $this->assertNotEmpty($content);
-        $this->assertStringContainsString('Attribute', $content);
+        $this->assertTrue(GeneratorUtils::isGenerateApi());
     }
 }

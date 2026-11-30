@@ -225,7 +225,7 @@ class GeneratorTest extends TestCase
         $response->assertCreated();
 
         $pluralPascal = GeneratorUtils::pluralPascalCase($modelName);
-        $testPath = base_path("tests/Feature/{$pluralPascal}/{$modelName}Test.php");
+        $testPath = base_path('tests/Feature/'.$pluralPascal.'/'.GeneratorUtils::singularPascalCase($modelName).'Test.php');
         $this->assertFileExists($testPath);
         $testContent = file_get_contents($testPath);
         $this->assertStringContainsString("namespace Tests\Feature\\{$pluralPascal};", $testContent);
