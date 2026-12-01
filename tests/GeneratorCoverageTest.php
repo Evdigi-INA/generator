@@ -8,8 +8,10 @@ use EvdigiIna\Generator\Generators\GeneratorUtils;
 use EvdigiIna\Generator\Generators\PermissionGenerator;
 use EvdigiIna\Generator\Generators\RequestGenerator;
 use EvdigiIna\Generator\Generators\ResourceApiGenerator;
+use EvdigiIna\Generator\Generators\SeederGenerator;
 use EvdigiIna\Generator\Generators\TestGenerator;
 use EvdigiIna\Generator\Generators\ViewComposerGenerator;
+use EvdigiIna\Generator\Generators\Views\CreateViewGenerator;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
@@ -341,21 +343,25 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             'max_lengths' => [null],
             'generate_factory' => true,
             'generate_tests' => true,
+            'generate_variant' => 'default',
         ];
 
         $requestFile = app_path('Http/Requests/Admin/SubUnits/StoreSubUnitRequest.php');
         $factoryFile = database_path('factories/Admin/SubUnitFactory.php');
         $testFile = base_path('tests/Feature/SubUnits/SubUnitTest.php');
+        $viewFile = resource_path('views/admin/sub-units/create.blade.php');
 
         try {
             (new RequestGenerator)->generate($request);
             (new FactoryGenerator)->generate($request);
             (new TestGenerator)->generate($request);
+            (new CreateViewGenerator)->generate($request);
 
             $this->assertStringContainsString('namespace App\Http\Requests\Admin\SubUnits;', file_get_contents($requestFile));
             $this->assertStringContainsString('namespace Database\Factories\Admin;', file_get_contents($factoryFile));
             $this->assertStringContainsString('use App\Models\Admin\SubUnit;', file_get_contents($factoryFile));
             $this->assertStringContainsString('use App\Models\Admin\SubUnit;', file_get_contents($testFile));
+            $this->assertFileExists($viewFile);
         } finally {
             @unlink($requestFile);
             @rmdir(dirname($requestFile));
@@ -363,6 +369,40 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             @rmdir(dirname($factoryFile));
             @unlink($testFile);
             @rmdir(dirname($testFile));
+            @unlink($viewFile);
+            @unlink(resource_path('views/admin/sub-units/include/form.blade.php'));
+            @rmdir(resource_path('views/admin/sub-units/include'));
+            @rmdir(dirname($viewFile));
+        }
+    }
+
+    #[Test]
+    public function it_places_the_seeder_next_to_the_model_folder(): void
+    {
+        $request = [
+            'model' => 'Admin/SubLedger',
+            'fields' => ['title'],
+            'column_types' => ['string'],
+            'requireds' => ['yes'],
+            'generate_seeder' => true,
+        ];
+
+        $path = database_path('seeders/Admin/SubLedgerSeeder.php');
+
+        try {
+            (new SeederGenerator)->generate($request);
+
+            $contents = file_get_contents($path);
+
+            $this->assertStringContainsString('namespace Database\Seeders\Admin;', $contents);
+            $this->assertStringContainsString('use App\Models\Admin\SubLedger;', $contents);
+            // The record must be created once, not twice with the same values.
+            $this->assertSame(1, substr_count($contents, 'SubLedger::create('));
+            /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
+            token_get_all(code: $contents, flags: TOKEN_PARSE);
+        } finally {
+            @unlink($path);
+            @rmdir(dirname($path));
         }
     }
 }

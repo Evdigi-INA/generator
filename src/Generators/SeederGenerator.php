@@ -27,6 +27,7 @@ class SeederGenerator
             $template = GeneratorUtils::replaceStub(
                 replaces: [
                     'modelPath' => "App\Models\\".$modelPath.$modelNameSingularPascalCase,
+                    'namespaceLocation' => $path ? '\\'.$path : '',
                     'fields' => $fields,
                     'modelNameSingularPascalCase' => $modelNameSingularPascalCase,
                     'modelNameSingularCamelCase' => GeneratorUtils::singularCamelCase(string: $model),
@@ -35,7 +36,10 @@ class SeederGenerator
                 stubName: 'seeder'
             );
 
-            file_put_contents(filename: app_path(path: '../database/seeders/'.$modelNameSingularPascalCase.'Seeder.php'), data: $template);
+            $seederPath = $path ? $path.'/' : '';
+            GeneratorUtils::checkFolder(database_path(path: 'seeders/'.$seederPath));
+
+            file_put_contents(filename: database_path(path: 'seeders/'.$seederPath.$modelNameSingularPascalCase.'Seeder.php'), data: $template);
         }
     }
 }

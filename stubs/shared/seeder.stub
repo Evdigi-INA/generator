@@ -1,6 +1,6 @@
 <?php
 
-namespace Database\Seeders;
+namespace Database\Seeders{{namespaceLocation}};
 
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -26,9 +26,5 @@ class {{modelNameSingularPascalCase}}Seeder extends Seeder
         }
 
         {{modelNameSingularPascalCase}}::factory()->count(10)->create();
-
-        {{modelNameSingularPascalCase}}::create(attributes: [
-            {{fields}}
-        ]);
     }
 }
