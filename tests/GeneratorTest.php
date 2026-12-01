@@ -4,7 +4,9 @@ namespace Tests;
 
 use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
+use EvdigiIna\Generator\Exceptions\GeneratorRollbackException;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
+use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithViews;
 use PHPUnit\Framework\Attributes\Test;
 use Random\RandomException;
@@ -353,5 +355,74 @@ class GeneratorTest extends TestCase
         $this->assertStringContainsString('->nullable()', $migration);
         $this->assertStringContainsString('->cascadeOnUpdate()', $migration);
         $this->assertStringContainsString('->nullOnDelete()', $migration);
+    }
+
+    #[Test]
+    public function it_refuses_to_overwrite_an_existing_model(): void
+    {
+        $modelName = 'OverwriteTest'.$this->generateRandomString();
+        $modelPath = app_path('Models/'.GeneratorUtils::singularPascalCase($modelName).'.php');
+
+        file_put_contents($modelPath, '<?php');
+
+        try {
+            $response = $this->postJson('/generators', $this->generatorPayload($modelName));
+
+            $response->assertForbidden();
+            $this->assertStringContainsString(
+                GeneratorUtils::singularPascalCase($modelName).' model is already exists',
+                $response->getContent()
+            );
+        } finally {
+            @unlink($modelPath);
+        }
+    }
+
+    #[Test]
+    public function it_reports_the_rolled_back_files_when_generation_fails(): void
+    {
+        $this->mock(GeneratorService::class, function ($mock): void {
+            $mock->shouldReceive('checkFilesAreSame')->andReturn([]);
+            $mock->shouldReceive('generate')->andThrow(new GeneratorRollbackException(
+                'Generator failed and rolled back: boom',
+                ['/project/app/Models/RollbackX.php', '/project/app/Http/Controllers/RollbackXController.php'],
+            ));
+        });
+
+        $this->postJson('/generators', $this->generatorPayload('RollbackX'))
+            ->assertStatus(500)
+            ->assertJson([
+                'message' => 'Generator failed and rolled back: boom',
+                'rolled_back_files' => ['RollbackX.php', 'RollbackXController.php'],
+            ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function generatorPayload(string $modelName): array
+    {
+        return [
+            'model' => $modelName,
+            'generate_type' => GeneratorType::ALL->value,
+            'generate_variant' => GeneratorVariant::DEFAULT->value,
+            'header' => 'new',
+            'fields' => ['name'],
+            'column_types' => ['string'],
+            'input_types' => ['text'],
+            'requireds' => ['yes'],
+            'select_options' => [null],
+            'constrains' => [null],
+            'foreign_ids' => [null],
+            'on_update_foreign' => [null],
+            'on_delete_foreign' => [null],
+            'min_lengths' => [null],
+            'max_lengths' => [null],
+            'mimes' => [null],
+            'files_sizes' => [null],
+            'file_types' => [null],
+            'steps' => [null],
+            'default_values' => [null],
+        ];
     }
 }

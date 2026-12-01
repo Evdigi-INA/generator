@@ -532,10 +532,21 @@
                 let validationErrors = $('#validation-errors')
                 let validationUl = $('#validation-errors .alert-danger ul')
 
+                let data = xhr?.responseJSON ?? {}
+                let message = data?.message ?? 'Something went wrong!'
+
+                if (Array.isArray(data)) {
+                    message = data.map((item) => Object.values(item)[0]).join('\n')
+                }
+
+                if (Array.isArray(data?.rolled_back_files) && data.rolled_back_files.length > 0) {
+                    message += `\n\nRolled back files:\n${data.rolled_back_files.join('\n')}`
+                }
+
                 Swal.fire({
                     icon: 'error',
                     title: 'Oops...',
-                    text: $.parseJSON(xhr?.responseText)?.message ?? 'Something went wrong!'
+                    text: message
                 })
 
                 validationUl.html('')

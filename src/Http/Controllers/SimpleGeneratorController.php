@@ -4,6 +4,7 @@ namespace EvdigiIna\Generator\Http\Controllers;
 
 use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
+use EvdigiIna\Generator\Exceptions\GeneratorRollbackException;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use EvdigiIna\Generator\Http\Requests\StoreSimpleGeneratorRequest;
@@ -41,13 +42,20 @@ class SimpleGeneratorController extends Controller
             return response()->json($checkFile, 403);
         }
 
-        switch ($request->generate_type) {
-            case GeneratorType::ALL->value:
-                $this->generatorService->generate($validated);
-                break;
-            default:
-                $this->generatorService->onlyGenerateModelAndMigration($validated);
-                break;
+        try {
+            switch ($request->generate_type) {
+                case GeneratorType::ALL->value:
+                    $this->generatorService->generate($validated);
+                    break;
+                default:
+                    $this->generatorService->onlyGenerateModelAndMigration($validated);
+                    break;
+            }
+        } catch (GeneratorRollbackException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'rolled_back_files' => array_map('basename', $exception->createdFiles),
+            ], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
         $model = GeneratorUtils::setModelName($request->model, 'default');

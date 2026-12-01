@@ -3,6 +3,7 @@
 namespace EvdigiIna\Generator\Http\Controllers;
 
 use EvdigiIna\Generator\Enums\GeneratorType;
+use EvdigiIna\Generator\Exceptions\GeneratorRollbackException;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use EvdigiIna\Generator\Http\Requests\StoreGeneratorRequest;
@@ -36,13 +37,26 @@ class GeneratorController extends BaseController
      */
     public function store(StoreGeneratorRequest $request): JsonResponse
     {
-        switch ($request->generate_type) {
-            case GeneratorType::ALL->value:
-                $this->generatorService->generate($request->validated());
-                break;
-            default:
-                $this->generatorService->onlyGenerateModelAndMigration($request->validated());
-                break;
+        $checkFile = $this->generatorService->checkFilesAreSame($request->validated());
+
+        if (count($checkFile) > 0) {
+            return response()->json($checkFile, Response::HTTP_FORBIDDEN);
+        }
+
+        try {
+            switch ($request->generate_type) {
+                case GeneratorType::ALL->value:
+                    $this->generatorService->generate($request->validated());
+                    break;
+                default:
+                    $this->generatorService->onlyGenerateModelAndMigration($request->validated());
+                    break;
+            }
+        } catch (GeneratorRollbackException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'rolled_back_files' => array_map('basename', $exception->createdFiles),
+            ], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
         $model = GeneratorUtils::setModelName($request->model, 'default');
