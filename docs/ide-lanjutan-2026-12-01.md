@@ -46,3 +46,12 @@ Untuk nilai fitur: **2 (soft deletes)**.
 - Apakah view generator menampilkan isi `GeneratorRollbackException`.
 - Apakah ada pengecekan bentrok nama tabel/file.
 - Apakah `zzzul/generator-docs-next` sudah punya PR untuk perubahan `docs/usage.md`.
+
+## Status eksekusi (2026-12-01)
+
+- **Item 6 — selesai** (commit `2760f72`): kedua controller menangkap `GeneratorRollbackException` dan mengembalikan `message` + `rolled_back_files`; handler error di `views/include/js/create-js.blade.php` dan `api-create-js.blade.php` menampilkannya (sebelumnya `$.parseJSON` pada respons non-JSON bisa melempar error sebelum Swal tampil).
+- **Item 12 — selesai** (commit `2760f72`): `GeneratorController::store` kini memanggil `checkFilesAreSame()` seperti versi simple, sehingga model/migration/controller yang sudah ada ditolak dengan 403 + daftar file (tidak lagi menimpa diam-diam). Ditutup test `it_refuses_to_overwrite_an_existing_model`. `checkSidebarType()` sudah tidak crash sejak P0.
+- **Item 2 — ternyata sudah ada**: soft delete sudah didukung (`--soft-deletes`, opsi form, test `it_can_generate_module_with_soft_deletes`) sejak commit `9483d96`, jadi catatan "belum terlihat opsi deleted_at" tidak akurat.
+- **Item 11 — sebagian tertutup** oleh item 12: nama tabel bentrok (mis. `Medium` vs `Media`) kini ditolak oleh `checkFilesAreSame`, walau pesannya menyebut "model"/"migration" alih-alih bentrok nama.
+- **Item 14 — belum bisa dieksekusi**: `zzzul/generator-docs-next` tidak pernah mendokumentasikan `--target`/`--events`/`--dry-run`, jadi tidak ada ajaran yang salah. Yang tertinggal adalah situs belum punya bagian `make:crud` sama sekali (docs situs masih gaya 0.3.x/0.4.1). Ini penulisan dokumen baru, bukan sinkronisasi, dan harus diputuskan lebih dulu: mendokumentasikan fitur yang belum dirilis atau menunggu tag 0.5.0.
+- **Item 13 — disiapkan**: `CHANGELOG.md` ditambahkan untuk 0.5.0 (unreleased). Tag dan GitHub release belum dibuat.

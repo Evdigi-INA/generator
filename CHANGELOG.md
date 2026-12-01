@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to `evdigiina/generator` are documented here.
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased] — 0.5.0
+
+Berisi 45 commit sejak `v0.4.1`. Belum diberi tag.
+
+### Added
+
+- `make:crud` command: `--fields`, `--variant=default|api|single-form`, `--soft-deletes`, `--tests`, plus interactive mode when the model argument is omitted.
+- Soft delete support in the generator (migration column, model trait, request and view filtering).
+- Per-field unique validation, including the checkbox row in the form builder.
+- Generated Pest feature tests (`--tests`, and the `generate_tests` option in the web form).
+- Package test suite: 66 tests covering generators, commands, stubs and helper behaviour, run on PHP 8.2–8.4.
+
+### Fixed
+
+- Generation now rolls back safely: only the generated migration is executed, and the migration plus every created file is removed when a later step fails. Previously `migrate` ran every pending migration and the cleanup `glob()` could delete an unrelated migration.
+- Generated PHP no longer breaks on quotes: enum options, default values, `foreignId` constraints and `max_lengths` are escaped/validated instead of interpolated raw.
+- A `foreignId` in the last field position is no longer forced to be non-nullable, and `on_update`/`on_delete` actions are read per field.
+- `make:crud --fields` no longer crashes on `enum` and `foreignId` fields (option and table name are now parsed and validated).
+- `Rule::exists` on a foreign key now uses the table name, not the namespaced model class.
+- `generator:install` publishes `config/generator.php` with the `image.size_max` key, and the simple version publishes `ViewComposerServiceProvider` from the correct stub.
+- The full generator refuses to overwrite an existing model, migration or controller, like the simple generator already did.
+- A failed generation returns the rollback message and the list of removed files, shown in the form instead of a bare 500.
+- Generators no longer crash when the sidebar view, permission config, `ViewComposerServiceProvider`, or a foreign-key table is missing, nor when a table consists of the `id` column only.
+- Generator middleware uses `app()->environment('local')` instead of reading `APP_ENV` through `env()`.
+- The `About` command reports the installed package version instead of a hardcoded `0.5.0`.
+
+### Changed
+
+- CLI options `--target`, `--events` and `--dry-run` were removed; they never had an implementation. Generation always targets Blade.
+- `yajra/laravel-datatables-oracle` constraint widened to `^11.0|^12.0|^13.0`.
+- Laravel 11 is no longer supported: Composer blocks all `laravel/framework` 11.x releases through a security advisory. `orchestra/testbench ^10.0` resolves Laravel 12.
+- PHPUnit matrix in CI reduced to PHP 8.4, 8.3 and 8.2; the workflow no longer runs `composer require` per Laravel version.
+
+### Internal
+
+- CI: three jobs — PHPUnit matrix, `pint --test`, `phpstan analyse` (level 5).
+- Pint config added; `phpunit.xml.bak` removed.
+- `tests/GeneratorUtilsTest.php` rewritten from `method_exists()` assertions to behaviour tests.
+
+## [0.4.1]
+
+Previous release. See `git log v0.4.0..v0.4.1`.
