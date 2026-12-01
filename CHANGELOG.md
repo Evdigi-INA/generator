@@ -3,9 +3,7 @@
 All notable changes to `evdigiina/generator` are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] — 0.5.0
-
-Berisi 45 commit sejak `v0.4.1`. Belum diberi tag.
+## [0.5.0] — 2026-12-01
 
 ### Added
 
@@ -13,7 +11,7 @@ Berisi 45 commit sejak `v0.4.1`. Belum diberi tag.
 - Soft delete support in the generator (migration column, model trait, request and view filtering).
 - Per-field unique validation, including the checkbox row in the form builder.
 - Generated Pest feature tests (`--tests`, and the `generate_tests` option in the web form).
-- Package test suite: 66 tests covering generators, commands, stubs and helper behaviour, run on PHP 8.2–8.4.
+- Package test suite: 103 tests covering generators, commands, stubs and helper behaviour, run on PHP 8.2–8.4.
 
 ### Fixed
 
@@ -28,6 +26,12 @@ Berisi 45 commit sejak `v0.4.1`. Belum diberi tag.
 - Generators no longer crash when the sidebar view, permission config, `ViewComposerServiceProvider`, or a foreign-key table is missing, nor when a table consists of the `id` column only.
 - Generator middleware uses `app()->environment('local')` instead of reading `APP_ENV` through `env()`.
 - The `About` command reports the installed package version instead of a hardcoded `0.5.0`.
+- The full generator appends each route once instead of on every run, and restores the route file when a later step fails.
+- Generating the same model twice no longer duplicates the permission group in `config/permission.php` or the relation in `ViewComposerServiceProvider`.
+- `make:crud` rejects duplicate and `id` field names before writing any file.
+- Relations added for a `foreignId` column are named after the column, so two foreign keys to the same table no longer produce one method.
+- `generator:sidebar static` and `generator:sidebar dynamic` are idempotent, and the sidebar menu generator no longer writes duplicate routes or permissions.
+- `apiRouteAlreadyExists()` tolerates a missing `bootstrap/app.php` or `composer.json` instead of emitting warnings.
 
 ### Changed
 
@@ -38,7 +42,8 @@ Berisi 45 commit sejak `v0.4.1`. Belum diberi tag.
 
 ### Internal
 
-- CI: three jobs — PHPUnit matrix, `pint --test`, `phpstan analyse` (level 5).
+- CI: four jobs — PHPUnit matrix, coverage report (not gated), `pint --test`, `phpstan analyse` (level 5, with Larastan model/Octane/uninitialized-property checks enabled).
+- Package test suite grew to 103 tests; `PermissionGenerator`, `ExportExcelGenerator`, `ResourceApiGenerator`, `ViewComposerGenerator`, `MenuGenerator` and `SetSidebarType` are covered.
 - Pint config added; `phpunit.xml.bak` removed.
 - `tests/GeneratorUtilsTest.php` rewritten from `method_exists()` assertions to behaviour tests.
 
