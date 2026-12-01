@@ -51,10 +51,32 @@ class FactoryGenerator
             'year' => '$this->faker->year()',
             'dateTime' => '$this->faker->dateTime()->format("Y-m-d H:i:s")',
             'enum' => var_export(explode('|', (string) ($request['select_options'][$index] ?? ''))[0], true),
-            'foreignId' => null,
+            'foreignId' => $this->relatedFactory($request, $index),
             default => '$this->faker->word()',
         };
 
         return $value;
+    }
+
+    /**
+     * Use the related model's factory when it exists, so the generated test can create
+     * a record without a hand-written value for the foreign key. A missing factory
+     * leaves the column empty instead of pointing at a class that does not exist.
+     */
+    private function relatedFactory(array $request, int $index): ?string
+    {
+        $constrain = (string) ($request['constrains'][$index] ?? '');
+
+        if ($constrain === '') {
+            return null;
+        }
+
+        $related = GeneratorUtils::singularPascalCase(GeneratorUtils::setModelName(model: $constrain, style: 'default'));
+
+        if (! file_exists(database_path("factories/{$related}Factory.php"))) {
+            return null;
+        }
+
+        return "\\App\\Models\\{$related}::factory()";
     }
 }

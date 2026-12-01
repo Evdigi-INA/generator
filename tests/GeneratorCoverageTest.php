@@ -128,6 +128,10 @@ class GeneratorCoverageTest extends TestCase
             $contents = file_get_contents($this->composerPath);
 
             $this->assertSame(1, substr_count($contents, "'composer-items.create'"));
+
+            // The composer must land inside boot(), otherwise the provider does not parse.
+            /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
+            token_get_all(code: $contents, flags: TOKEN_PARSE);
             $this->assertStringContainsString("'composerCategories'", $contents);
             $this->assertStringContainsString('->get()', $contents);
         } finally {

@@ -24,8 +24,9 @@ it('can list {{ modelPluralKebab }}', function () {
 });
 
 it('can create a {{ modelSingularKebab }}', function () {
-    $response = $this->post('/{{ modelPluralKebab }}', [
-{{ payload }}    ]);
+    $payload = {{ modelName }}::factory()->make()->only([{{ requiredFields }}]);
+
+    $response = $this->post('/{{ modelPluralKebab }}', $payload);
 
     $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
     $this->assertDatabaseCount('{{ modelPluralSnake }}', 1);
@@ -42,9 +43,9 @@ it('can show a {{ modelSingularKebab }}', function () {
 
 it('can update a {{ modelSingularKebab }}', function () {
     ${{ modelSingularCamel }} = {{ modelName }}::factory()->create();
+    $payload = {{ modelName }}::factory()->make()->only([{{ requiredFields }}]);
 
-    $response = $this->put('/{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id, [
-{{ payload }}    ]);
+    $response = $this->put('/{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id, $payload);
 
     $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
     $this->assertDatabaseHas('{{ modelPluralSnake }}', [

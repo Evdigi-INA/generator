@@ -21,124 +21,85 @@ class TestGenerator
         $path = base_path("tests/Feature/{$pluralPascal}");
         GeneratorUtils::checkFolder($path);
 
-        $indexes = $this->requiredFieldIndexes($request);
-        $payload = $this->payloadLines($request, $indexes);
+        $requiredFields = $this->requiredFields($request);
+        $pest = $this->usesPest();
 
         $content = GeneratorUtils::replaceStub(
             replaces: [
                 '{{ modelName }}' => $name,
                 '{{ modelPluralPascal }}' => $pluralPascal,
                 '{{ modelPluralKebab }}' => $pluralKebab,
-                '{{ modelPluralKebabCase }}' => $pluralKebab,
                 '{{ modelSingularCamel }}' => $singularCamel,
                 '{{ modelSingularKebab }}' => GeneratorUtils::singularKebabCase($model),
+                '{{ modelSingularSnake }}' => GeneratorUtils::singularSnakeCase($model),
                 '{{ modelPluralSnake }}' => GeneratorUtils::pluralSnakeCase($model),
-                '{{ payload }}' => $payload,
-                '{{ validationTest }}' => $this->validationTest($request, $indexes, $pluralKebab),
+                '{{ requiredFields }}' => $requiredFields,
+                '{{ validationTest }}' => $this->validationTest($request, $requiredFields, $pluralKebab, $pest),
                 '{{ deleteAssertion }}' => empty($request['soft_delete']) ? 'assertModelMissing' : 'assertSoftDeleted',
             ],
-            stubName: 'test'
+            stubName: $pest ? 'test' : 'test-phpunit'
         );
+
+        $content = preg_replace("/\n{3,}/", "\n\n", $content);
 
         file_put_contents("{$path}/{$name}Test.php", $content);
     }
 
     /**
+     * Pest runs the test file itself, PHPUnit needs a class, and every Pest project
+     * has tests/Pest.php, so that file is the marker we trust.
+     */
+    private function usesPest(): bool
+    {
+        return file_exists(base_path('tests/Pest.php'));
+    }
+
+    /**
      * Only fields that are actually required are posted, so the test cannot fail
      * on a nullable field or on a field the form does not submit.
-     *
-     * @return array<int, int>
      */
-    private function requiredFieldIndexes(array $request): array
+    private function requiredFields(array $request): string
     {
-        $indexes = [];
+        $fields = [];
 
         foreach (array_keys($request['fields'] ?? []) as $index) {
             if (($request['requireds'][$index] ?? 'no') === 'yes') {
-                $indexes[] = $index;
+                $fields[] = $request['fields'][$index];
             }
         }
 
-        if ($indexes === [] && isset($request['fields'][0])) {
-            $indexes[] = 0;
+        if ($fields === [] && isset($request['fields'][0])) {
+            $fields[] = $request['fields'][0];
         }
 
-        return $indexes;
+        return implode(', ', array_map(fn (string $field): string => "'".$field."'", $fields));
     }
 
-    /**
-     * @param  array<int, int>  $indexes
-     */
-    private function payloadLines(array $request, array $indexes): string
+    private function validationTest(array $request, string $requiredFields, string $pluralKebab, bool $pest): string
     {
-        $lines = '';
+        $hasRequiredField = false;
 
-        foreach ($indexes as $index) {
-            $field = $request['fields'][$index];
-            $value = $this->valueFor($request, $index);
-
-            $lines .= "            '".$field."' => ".$value.",\n";
-        }
-
-        return $lines;
-    }
-
-    /**
-     * A value that passes the generated validation rules for the given column.
-     */
-    private function valueFor(array $request, int $index): string
-    {
-        $field = (string) $request['fields'][$index];
-
-        if (! empty($request['uniques'][$index]) && str_contains($field, 'email')) {
-            return "'".str()->snake($field).'_'.'@example.com'."'";
-        }
-
-        return match ($request['column_types'][$index] ?? 'string') {
-            'integer', 'tinyInteger', 'mediumInteger', 'bigInteger' => '1',
-            'decimal', 'double', 'float' => '1.5',
-            'boolean' => 'true',
-            'date' => "'2024-01-01'",
-            'time' => "'10:00:00'",
-            'year' => "'2024'",
-            'dateTime' => "'2024-01-01 10:00:00'",
-            'enum' => var_export(explode('|', (string) ($request['select_options'][$index] ?? ''))[0], true),
-            'foreignId' => $this->relatedRecord($request, $index),
-            default => "'Test ".$field."'",
-        };
-    }
-
-    private function relatedRecord(array $request, int $index): string
-    {
-        $constrain = (string) ($request['constrains'][$index] ?? '');
-
-        if ($constrain === '') {
-            return '1';
-        }
-
-        return '\\App\\Models\\'.GeneratorUtils::singularPascalCase(GeneratorUtils::setModelName($constrain, 'default')).'::factory()->create()->id';
-    }
-
-    /**
-     * @param  array<int, int>  $indexes
-     */
-    private function validationTest(array $request, array $indexes, string $pluralKebab): string
-    {
-        $required = [];
-
-        foreach ($indexes as $index) {
+        foreach (array_keys($request['fields'] ?? []) as $index) {
             if (($request['requireds'][$index] ?? 'no') === 'yes') {
-                $required[] = "'".$request['fields'][$index]."'";
+                $hasRequiredField = true;
             }
         }
 
-        if ($required === []) {
+        if (! $hasRequiredField || $requiredFields === '') {
             return '';
+        }
+
+        if (! $pest) {
+            return "    public function test_it_validates_required_fields(): void\n"
+                ."    {\n"
+                ."        \$response = \$this->post('/{$pluralKebab}', []);\n\n"
+                .'        $response->assertSessionHasErrors(['.$requiredFields."]);\n"
+                ."    }\n";
         }
 
         return "it('validates required fields', function () {\n"
             ."    \$response = \$this->post('/{$pluralKebab}', []);\n\n"
-            .'    $response->assertSessionHasErrors(['.implode(', ', $required)."]);\n"
+            .'    $response->assertSessionHasErrors(['.$requiredFields."]);\n"
             ."});\n";
     }
 }

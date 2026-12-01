@@ -75,9 +75,78 @@ class ViewComposerGenerator
             if ($lastBrace === false) {
                 return;
             }
-            $viewProviderTemplate = substr(string: $content, offset: 0, length: $lastBrace)."\n\n\t\t".$template."\n\t}\n}\n".substr(string: $content, offset: $lastBrace + 1);
+            $lastBrace = $this->bootBodyEnd($content);
+
+            if ($lastBrace === null) {
+                return;
+            }
+
+            $lines = explode("\n", $this->dedent($template));
+            $indented = implode("\n", array_map(fn (string $line): string => trim($line) === '' ? '' : '        '.$line, $lines));
+            $viewProviderTemplate = substr(string: $content, offset: 0, length: $lastBrace)
+                ."\n".$indented."\n    "
+                .substr(string: $content, offset: $lastBrace);
 
             file_put_contents(filename: $path, data: $viewProviderTemplate);
         }
+    }
+
+    /**
+     * Remove the stub's own indentation so the block lines up inside boot().
+     */
+    private function dedent(string $code): string
+    {
+        $lines = explode("\n", trim($code));
+        $min = null;
+
+        foreach ($lines as $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+
+            $indent = strlen($line) - strlen(ltrim($line));
+            $min = $min === null ? $indent : min($min, $indent);
+        }
+
+        if ($min === null || $min === 0) {
+            return implode("\n", $lines);
+        }
+
+        return implode("\n", array_map(fn (string $line): string => substr($line, $min), $lines));
+    }
+
+    /**
+     * Offset of the brace that closes boot(), because the composer has to live inside it.
+     */
+    private function bootBodyEnd(string $content): ?int
+    {
+        $boot = strpos(haystack: $content, needle: 'function boot');
+
+        if ($boot === false) {
+            return null;
+        }
+
+        $open = strpos(haystack: $content, needle: '{', offset: $boot);
+
+        if ($open === false) {
+            return null;
+        }
+
+        $depth = 0;
+        $length = strlen($content);
+
+        for ($offset = $open; $offset < $length; $offset++) {
+            if ($content[$offset] === '{') {
+                $depth++;
+            } elseif ($content[$offset] === '}') {
+                $depth--;
+
+                if ($depth === 0) {
+                    return $offset;
+                }
+            }
+        }
+
+        return null;
     }
 }

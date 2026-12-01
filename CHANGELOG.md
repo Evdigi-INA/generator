@@ -11,7 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this pr
 - `checkFilesAreSame()` no longer reports a migration for another table (`create_posts_comments_table` vs `posts`) as the same file.
 - `config/permission.php` and `config/generator.php` are updated whatever their line endings and trailing commas are, instead of being left untouched (CRLF) or corrupted (trailing comma).
 - `make:crud` writes the factory the generated model's `HasFactory` trait and the generated tests expect.
-- Generated tests post only the required fields with values that match their column type, assert validation errors only for required fields, and use `assertSoftDeleted` when the model is soft deletable.
+- Generated tests post values taken from the model factory, assert validation errors only for required fields, use `assertSoftDeleted` when the model is soft deletable, and are written as plain PHPUnit classes when the project has no `tests/Pest.php`.
+- A `foreignId` factory now points at the related model's factory when that factory exists, so generated tests can create records with a foreign key.
+- The view composer is now inserted inside `boot()` instead of after it, so the provider stays valid PHP.
 - The generated factory no longer contains a stray `"\r\n\t\t\t"` array entry.
 
 ## [0.5.0] — 2026-12-01

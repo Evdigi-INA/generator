@@ -834,13 +834,61 @@ use Illuminate\Support\Facades\Route;
 
             $contents = file_get_contents($path);
 
-            $this->assertStringContainsString("'title' => 'Test title',", $contents);
+            $this->assertStringContainsString("->make()->only(['title'])", $contents);
             $this->assertStringNotContainsString("'price'", $contents);
+            $this->assertStringContainsString('test_it_validates_required_fields', $contents);
             $this->assertStringContainsString("assertSessionHasErrors(['title'])", $contents);
             $this->assertStringContainsString('assertSoftDeleted', $contents);
             $this->assertStringNotContainsString('assertModelMissing', $contents);
         } finally {
             @unlink($path);
+            @rmdir(dirname($path));
+        }
+    }
+
+    #[Test]
+    public function it_writes_a_pest_test_only_when_the_project_uses_pest(): void
+    {
+        $name = 'PestChoice'.$this->generateRandomString();
+        $plural = GeneratorUtils::pluralPascalCase(string: $name);
+        $path = base_path('tests/Feature/'.$plural.'/'.$name.'Test.php');
+        $pestMarker = base_path('tests/Pest.php');
+
+        $request = [
+            'model' => str($name)->snake()->toString(),
+            'generate_tests' => true,
+            'fields' => ['title'],
+            'column_types' => ['string'],
+            'requireds' => ['yes'],
+            'uniques' => [null],
+            'select_options' => [null],
+            'constrains' => [null],
+        ];
+
+        GeneratorUtils::checkFolder(base_path('tests'));
+
+        try {
+            file_put_contents($pestMarker, "<?php
+
+uses(Tests\TestCase::class)->in('Feature');
+");
+            (new TestGenerator)->generate($request);
+
+            $contents = file_get_contents($path);
+            $this->assertStringContainsString('uses(RefreshDatabase::class);', $contents);
+            $this->assertStringContainsString("it('can create a", $contents);
+
+            @unlink($pestMarker);
+            (new TestGenerator)->generate($request);
+
+            $contents = file_get_contents($path);
+            $this->assertStringContainsString('extends TestCase', $contents);
+            $this->assertStringContainsString('public function test_it_can_create_a_', $contents);
+            /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
+            token_get_all(code: $contents, flags: TOKEN_PARSE);
+        } finally {
+            @unlink($path);
+            @unlink($pestMarker);
             @rmdir(dirname($path));
         }
     }
