@@ -3,6 +3,14 @@
 All notable changes to `evdigiina/generator` are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The generated export route now carries the same `auth` middleware as the resource route, except for the simple and API variants.
+- `checkFilesAreSame()` no longer reports a migration for another table (`create_posts_comments_table` vs `posts`) as the same file.
+- `config/permission.php` and `config/generator.php` are updated whatever their line endings and trailing commas are, instead of being left untouched (CRLF) or corrupted (trailing comma).
+
 ## [0.5.0] — 2026-12-01
 
 ### Added
