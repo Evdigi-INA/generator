@@ -36,6 +36,11 @@ class TestCase extends \Orchestra\Testbench\TestCase
         // The app runs as "local" here (see defineEnvironment), so the CSRF bypass
         // that Laravel enables for the "testing" environment does not apply.
         $this->withoutMiddleware(ValidateCsrfToken::class);
+
+        // Generating a module rewrites this file, so start every test from the published stub.
+        $this->afterApplicationCreated(function () {
+            copy(__DIR__.'/../stubs/publish/config/full-version/generator.stub', config_path('generator.php'));
+        });
     }
 
     /**

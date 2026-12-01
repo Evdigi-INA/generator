@@ -2,6 +2,9 @@
 
 namespace EvdigiIna\Generator\Generators;
 
+use ParseError;
+use RuntimeException;
+
 class MenuGenerator
 {
     /**
@@ -41,14 +44,14 @@ class MenuGenerator
     protected function generateNewAllMenu(array $request, string $model, array $configSidebar): void
     {
         $newConfigSidebar = [
-            'header' => GeneratorUtils::cleanPluralUcWords(string: $request['new_header']),
+            'header' => GeneratorUtils::cleanPluralUcWords(string: $request['new_header'] ?? $model),
             'permissions' => [GeneratorUtils::cleanSingularLowerCase(string: $model).' view'],
             'menus' => [],
         ];
 
         $newMenu = $this->setNewMenu(
             title: GeneratorUtils::cleanPluralUcWords(string: $request['new_menu'] ?? $model),
-            icon: $request['new_icon'],
+            icon: $request['new_icon'] ?? '<i class="bi bi-collection-fill"></i>',
             route: '/'.GeneratorUtils::pluralKebabCase(string: $model),
             submenu: $request['new_submenu'] ?? null,
             model: $model
@@ -76,7 +79,7 @@ class MenuGenerator
         // push new menu
         $configSidebar[$request['header']]['menus'][] = $this->setNewMenu(
             title: GeneratorUtils::cleanPluralUcWords(string: $request['new_menu'] ?? $model),
-            icon: $request['new_icon'],
+            icon: $request['new_icon'] ?? '<i class="bi bi-collection-fill"></i>',
             route: '/'.GeneratorUtils::pluralKebabCase(string: $model),
             submenu: $request['new_submenu'] ?? null,
             model: $model
@@ -132,19 +135,40 @@ class MenuGenerator
      */
     protected function generateFile(string $jsonToArrayString): void
     {
-        $stringConfig = str(string: file_get_contents(filename: config_path('generator.php')));
+        $path = config_path('generator.php');
+        $stringConfig = file_get_contents(filename: $path);
 
-        if (str_contains(haystack: $stringConfig, needle: "'sidebars' => ")) {
-            $search = "'sidebars' => ";
-            $stringConfigCode = $stringConfig->before($search);
-        } else {
-            $search = '"sidebars" => ';
-            $stringConfigCode = $stringConfig->before($search);
+        if ($stringConfig === false) {
+            throw new RuntimeException(message: 'The generator config file could not be read.');
         }
 
-        $template = "{$stringConfigCode}{$search}{$jsonToArrayString}\n];";
+        $start = strpos(haystack: $stringConfig, needle: "'sidebars' => [");
 
-        file_put_contents(filename: base_path(path: 'config/generator.php'), data: $template);
+        if ($start === false) {
+            $start = strpos(haystack: $stringConfig, needle: '"sidebars" => [');
+        }
+
+        $end = strrpos(haystack: $stringConfig, needle: '];');
+
+        if ($start === false || $end === false || $end < $start) {
+            throw new RuntimeException(message: 'The sidebars block could not be found in config/generator.php.');
+        }
+
+        /** "sidebars" is the last key of the config array, so the only thing after it is the closing "];". */
+        $template = substr(string: $stringConfig, offset: 0, length: $start)
+            ."'sidebars' => ".$jsonToArrayString.',
+];
+';
+
+        try {
+            // A broken config file breaks the whole application, so refuse to write one.
+            /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
+            token_get_all(code: $template, flags: TOKEN_PARSE);
+        } catch (ParseError) {
+            throw new RuntimeException(message: 'The generated sidebar menu would corrupt config/generator.php, so it was not written.');
+        }
+
+        file_put_contents(filename: $path, data: $template);
     }
 
     /**
@@ -180,20 +204,17 @@ class MenuGenerator
     /**
      * Convert array to string with format like a PHP array.
      */
-    protected function convertJsonToArrayString(array $replace): string
+    protected function convertJsonToArrayString(array $replace, int $level = 0): string
     {
-        $export = var_export($replace, true);
+        $padding = str_repeat(string: '    ', times: $level + 1);
+        $code = "[\n";
 
-        // Convert "array (" to "[" and ")" to "]" for short array syntax
-        $export = preg_replace('/^\s*array\s*\(/m', '[', $export);
-        $export = preg_replace('/^\s*\)/m', ']', $export);
-        // Fix nested closing: "  )," -> "  ],"
-        $export = preg_replace('/\)(,?)$/m', ']$1', $export);
-        // Strip numeric keys (e.g., "    0 => 'value'" -> "    'value'")
-        $export = preg_replace('/^(\s+)\d+ => /m', '$1', $export);
-        // Strip numeric keys with value on next line (e.g., "    0 =>\n" -> remove entire line)
-        $export = preg_replace('/^[ \t]*\d+ =>\n/m', '', $export);
+        foreach ($replace as $key => $value) {
+            $code .= $padding.(is_int($key) ? '' : var_export($key, true).' => ')
+                .(is_array($value) ? $this->convertJsonToArrayString(replace: $value, level: $level + 1) : var_export($value, true))
+                .",\n";
+        }
 
-        return $export;
+        return $code.str_repeat(string: '    ', times: $level).']';
     }
 }

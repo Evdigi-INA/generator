@@ -8,6 +8,8 @@ use EvdigiIna\Generator\Exceptions\GeneratorRollbackException;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithViews;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
 use Random\RandomException;
 
@@ -497,6 +499,153 @@ class GeneratorTest extends TestCase
         $this->assertStringContainsString('public function category(', $model);
         $this->assertStringContainsString('public function parentCategory(', $model);
         $this->assertSame(1, substr_count($model, 'public function category('));
+    }
+
+    #[Test]
+    public function it_runs_only_the_generated_migration(): void
+    {
+        $unrelated = database_path('migrations/2026_01_01_000000_create_should_not_run_table.php');
+
+        file_put_contents($unrelated, <<<'PHP'
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('should_not_run', function (Blueprint $table) {
+            $table->id();
+        });
+    }
+};
+PHP);
+
+        try {
+            $this->postJson('/generators', $this->generatorPayload('PendingTest'.$this->generateRandomString()))
+                ->assertCreated();
+
+            $this->assertFalse(Schema::hasTable('should_not_run'));
+        } finally {
+            @unlink($unrelated);
+        }
+    }
+
+    #[Test]
+    public function it_keeps_an_existing_table_when_the_generated_migration_fails(): void
+    {
+        $modelName = 'ExistingTable'.$this->generateRandomString();
+        $table = GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($modelName, 'default'));
+
+        Schema::create($table, function ($table): void {
+            $table->id();
+            $table->string('kept');
+        });
+
+        try {
+            $this->postJson('/generators', $this->generatorPayload($modelName))->assertStatus(500);
+
+            $this->assertTrue(Schema::hasTable($table));
+            $migrations = config('database.migrations');
+            $migrations = is_array($migrations) ? ($migrations['table'] ?? 'migrations') : ($migrations ?: 'migrations');
+
+            $this->assertSame(0, DB::table($migrations)
+                ->where('migration', 'like', '%_create_'.$table.'_table')
+                ->count());
+        } finally {
+            Schema::dropIfExists($table);
+        }
+    }
+
+    #[Test]
+    public function it_refuses_to_overwrite_an_existing_view(): void
+    {
+        $modelName = 'ViewOverwrite'.$this->generateRandomString();
+        $viewPath = base_path('resources/views/'.GeneratorUtils::pluralKebabCase($modelName).'/create.blade.php');
+
+        GeneratorUtils::checkFolder(dirname($viewPath));
+        file_put_contents($viewPath, 'existing view');
+
+        try {
+            $response = $this->postJson('/generators', $this->generatorPayload($modelName));
+
+            $response->assertForbidden();
+            $this->assertStringContainsString('create.blade.php is already exists', $response->getContent());
+        } finally {
+            @unlink($viewPath);
+            @rmdir(dirname($viewPath));
+        }
+    }
+
+    #[Test]
+    public function it_generates_the_api_variant(): void
+    {
+        $modelName = 'ApiVariant'.$this->generateRandomString();
+        $singular = GeneratorUtils::singularPascalCase($modelName);
+        $plural = GeneratorUtils::pluralPascalCase($modelName);
+        $routesPath = base_path('routes/api.php');
+        $routesExisted = file_exists($routesPath);
+        $routesBackup = $routesExisted ? file_get_contents($routesPath) : null;
+
+        // The API variant refuses to run until the application looks like it installed the API.
+        $bootstrapPath = base_path('bootstrap/app.php');
+        $composerPath = base_path('composer.json');
+        $bootstrapBackup = file_get_contents($bootstrapPath);
+        $composerBackup = file_get_contents($composerPath);
+
+        file_put_contents($bootstrapPath, $bootstrapBackup.'
+// api api.php api:
+');
+        file_put_contents($composerPath, '{"require":{"laravel/sanctum":"^4.0"}}');
+        file_put_contents($routesPath, '<?php
+');
+
+        $payload = $this->generatorPayload($modelName);
+        $payload['generate_variant'] = GeneratorVariant::API->value;
+
+        try {
+            $this->postJson('/api-generators', $payload)->assertCreated();
+
+            $this->assertFileExists(app_path("/Http/Resources/$plural/{$singular}Resource.php"));
+            $this->assertFileExists(app_path("/Http/Resources/$plural/{$singular}Collection.php"));
+            $this->assertFileExists(app_path("/Http/Controllers/Api/{$singular}Controller.php"));
+            $this->assertStringContainsString('Route::apiResource(', file_get_contents($routesPath));
+            $this->assertDirectoryDoesNotExist(resource_path('views/'.GeneratorUtils::pluralKebabCase($modelName)));
+        } finally {
+            foreach ([
+                app_path("/Http/Resources/$plural/{$singular}Resource.php"),
+                app_path("/Http/Resources/$plural/{$singular}Collection.php"),
+                app_path("/Http/Controllers/Api/{$singular}Controller.php"),
+                app_path("/Models/{$singular}.php"),
+                database_path("/factories/{$singular}Factory.php"),
+                database_path("/seeders/{$singular}Seeder.php"),
+                base_path('tests/Feature/'.$plural."/{$singular}Test.php"),
+                app_path('Exports/'.$plural.'Export.php'),
+            ] as $file) {
+                @unlink($file);
+            }
+
+            @rmdir(app_path("/Http/Resources/$plural"));
+            @rmdir(app_path('/Http/Controllers/Api'));
+
+            foreach (glob(database_path('/migrations/*_create_'.GeneratorUtils::pluralSnakeCase($modelName).'_table.php')) as $file) {
+                @unlink($file);
+            }
+
+            file_put_contents($bootstrapPath, $bootstrapBackup);
+            file_put_contents($composerPath, $composerBackup);
+
+            if ($routesExisted) {
+                file_put_contents($routesPath, $routesBackup);
+            } else {
+                @unlink($routesPath);
+            }
+
+            Schema::dropIfExists(GeneratorUtils::pluralSnakeCase($modelName));
+        }
     }
 
     /**

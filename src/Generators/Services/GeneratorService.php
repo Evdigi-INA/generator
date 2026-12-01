@@ -26,6 +26,7 @@ use EvdigiIna\Generator\Generators\Views\FormViewGenerator;
 use EvdigiIna\Generator\Generators\Views\IndexViewGenerator;
 use EvdigiIna\Generator\Generators\Views\ShowViewGenerator;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -105,11 +106,11 @@ class GeneratorService implements GeneratorServiceInterface
 
             $this->runMigration($migrationPath);
         } catch (Throwable $e) {
-            $this->rollbackMigration($migrationPath);
-
             if (! $tableExistedBefore) {
                 Schema::dropIfExists($tableName);
             }
+
+            $this->forgetMigrationRecord($migrationPath);
 
             $this->cleanupCreatedFiles($createdFiles);
 
@@ -235,6 +236,30 @@ class GeneratorService implements GeneratorServiceInterface
             $sameFile[] = [
                 'controller' => "The {$model}Controller is already exists",
             ];
+        }
+
+        /**
+         * The remaining files are checked through the same path builder that writes them, so
+         * adding a generator here is a one line change instead of another copy of the paths.
+         */
+        $types = ['request', 'seeder', 'factory', 'test', 'export'];
+
+        if (($request['generate_variant'] ?? '') !== GeneratorVariant::API->value) {
+            $types = array_merge($types, ['view-create', 'view-form']);
+
+            if (($request['generate_variant'] ?? '') === GeneratorVariant::DEFAULT->value) {
+                $types = array_merge($types, ['view-index', 'view-show', 'view-edit', 'view-action']);
+            }
+        }
+
+        foreach ($types as $type) {
+            foreach ($this->captureCreatedFiles($type, $request) as $file) {
+                if (file_exists($file)) {
+                    $sameFile[] = [
+                        $type => basename($file).' is already exists',
+                    ];
+                }
+            }
         }
 
         return $sameFile;
@@ -363,19 +388,36 @@ class GeneratorService implements GeneratorServiceInterface
     }
 
     /**
-     * Roll back the generated migration before its file is removed.
+     * Name of the migrations table, which Laravel stores as a string or as an array.
      */
-    private function rollbackMigration(?string $migrationPath): void
+    private function migrationTable(): string
     {
-        if (! $migrationPath || ! file_exists($migrationPath)) {
+        $config = config('database.migrations');
+
+        return is_array($config) ? ($config['table'] ?? 'migrations') : ($config ?: 'migrations');
+    }
+
+    /**
+     * Drop the migration record of a failed run.
+     *
+     * `migrate:rollback --path` ignores the path when it decides which batch to undo, so it
+     * could roll back migrations that belong to someone else. Forgetting the single record
+     * keeps the batch semantics out of a failed generator run.
+     */
+    private function forgetMigrationRecord(?string $migrationPath): void
+    {
+        if (! $migrationPath) {
+            return;
+        }
+
+        if (! Schema::hasTable($this->migrationTable())) {
             return;
         }
 
         try {
-            Artisan::call('migrate:rollback', [
-                '--path' => 'database/migrations/'.basename($migrationPath),
-                '--force' => true,
-            ]);
+            DB::table($this->migrationTable())
+                ->where('migration', pathinfo($migrationPath, PATHINFO_FILENAME))
+                ->delete();
         } catch (Throwable) {
             // best effort: the migration file is still removed by cleanupCreatedFiles()
         }
