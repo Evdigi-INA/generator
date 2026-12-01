@@ -263,13 +263,15 @@ class GeneratorService implements GeneratorServiceInterface
         }
 
         $checkMigrationFile = array_diff(scandir(database_path('/migrations')), ['.', '..']);
-        $migrationSuffix = '_create_'.GeneratorUtils::pluralSnakeCase($model).'_table';
+        $table = GeneratorUtils::pluralSnakeCase($model);
+        $migrationSuffix = '_create_'.$table.'_table';
 
         foreach ($checkMigrationFile as $file) {
             // Exact table name only: "posts" must not match "create_posts_comments_table".
             if (str_contains($file, $migrationSuffix)) {
+                // A different model name can pluralize to the same table (Medium/Media), so name the table.
                 $sameFile[] = [
-                    'migration' => "The $model migration is already exists",
+                    'migration' => "The table \"{$table}\" is already used by {$file}. Another model name may pluralize to the same table.",
                 ];
             }
         }

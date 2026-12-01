@@ -124,6 +124,17 @@ class GeneratorTest extends TestCase
     }
 
     #[Test]
+    public function it_rejects_a_target_that_has_no_stubs(): void
+    {
+        $payload = $this->generatorPayload('TargetLivewire'.$this->generateRandomString());
+        $payload['target'] = 'livewire';
+
+        $this->postJson('/generators', $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('target');
+    }
+
+    #[Test]
     public function it_can_generate_module_with_soft_deletes(): void
     {
         $modelName = 'SoftDeleteTest'.$this->generateRandomString();
@@ -359,6 +370,27 @@ class GeneratorTest extends TestCase
         $this->assertStringContainsString('->nullable()', $migration);
         $this->assertStringContainsString('->cascadeOnUpdate()', $migration);
         $this->assertStringContainsString('->nullOnDelete()', $migration);
+    }
+
+    #[Test]
+    public function it_names_the_table_when_the_migration_already_exists(): void
+    {
+        GeneratorUtils::checkFolder(database_path('migrations'));
+        $migrationPath = database_path('migrations/2098_01_01_000000_create_data_table.php');
+        file_put_contents($migrationPath, '<?php
+
+// an existing migration for the data table
+');
+
+        try {
+            $existing = (new GeneratorService)->checkFilesAreSame(['model' => 'datum', 'column_types' => []]);
+            $this->assertStringContainsString(
+                'The table "data" is already used by 2098_01_01_000000_create_data_table.php',
+                $existing[0]['migration']
+            );
+        } finally {
+            @unlink($migrationPath);
+        }
     }
 
     #[Test]

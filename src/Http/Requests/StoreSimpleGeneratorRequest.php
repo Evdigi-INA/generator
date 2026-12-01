@@ -32,7 +32,7 @@ class StoreSimpleGeneratorRequest extends FormRequest
             'requireds.*.required' => 'The requireds field is required.',
             'column_types.*.required' => 'The column types field is required.',
             'generate_variant.required' => 'The generate variant field is required.',
-            'target.in' => 'The target must be one of: blade, livewire, inertia-vue, inertia-react.',
+            'target.in' => 'The target must be blade; this version only ships blade stubs.',
         ];
     }
 
@@ -69,7 +69,7 @@ class StoreSimpleGeneratorRequest extends FormRequest
             'uniques.*' => ['nullable', 'in:1,0,on'],
             'generate_variant' => ['required'],
             'generate_export' => ['nullable'],
-            'target' => ['nullable', 'in:blade,livewire,inertia-vue,inertia-react'],
+            'target' => ['nullable', 'in:blade'],
         ];
     }
 }
