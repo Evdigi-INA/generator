@@ -63,6 +63,34 @@ class GeneratorCoverageTest extends TestCase
     }
 
     #[Test]
+    public function it_gives_a_single_form_module_only_the_permissions_it_uses(): void
+    {
+        $original = $this->readOrNull($this->permissionPath);
+        file_put_contents($this->permissionPath, "<?php
+
+return [
+    'permissions' => [
+        ['group' => 'existing', 'access' => []],
+    ],
+];
+");
+
+        request()->merge(['generate_variant' => 'single-form']);
+
+        try {
+            (new PermissionGenerator)->generate(['model' => 'single-permission', 'column_types' => []]);
+
+            $config = include $this->permissionPath;
+            $singular = GeneratorUtils::singularSnakeCase(string: 'single-permissions');
+
+            $this->assertSame([$singular.' view', $singular.' create'], $config['permissions'][1]['access']);
+        } finally {
+            request()->merge(['generate_variant' => null]);
+            $this->restoreFile($this->permissionPath, $original);
+        }
+    }
+
+    #[Test]
     public function it_appends_a_permission_group_to_a_trailing_comma_crlf_config(): void
     {
         $original = $this->readOrNull($this->permissionPath);
@@ -165,6 +193,35 @@ class GeneratorCoverageTest extends TestCase
             $this->assertFileDoesNotExist($this->composerPath);
         } finally {
             $this->restoreFile($this->composerPath, $original);
+        }
+    }
+
+    #[Test]
+    public function it_writes_the_export_class_inside_the_model_folder(): void
+    {
+        $exportPath = app_path('Exports/Admin/SubExportUnitsExport.php');
+        $folder = app_path('Exports/Admin');
+
+        try {
+            (new ExportExcelGenerator)->generate([
+                'model' => 'Admin/SubExportUnit',
+                'fields' => ['title'],
+                'column_types' => ['string'],
+                'input_types' => ['text'],
+                'generate_export' => 'on',
+            ]);
+
+            $this->assertFileExists($exportPath);
+            $this->assertStringContainsString('namespace App\Exports\Admin;', file_get_contents($exportPath));
+            $this->assertStringContainsString('use App\Models\Admin\SubExportUnit;', file_get_contents($exportPath));
+        } finally {
+            if (file_exists($exportPath)) {
+                unlink($exportPath);
+            }
+
+            if (is_dir($folder)) {
+                rmdir($folder);
+            }
         }
     }
 

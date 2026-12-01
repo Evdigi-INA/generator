@@ -395,7 +395,8 @@ class GeneratorService implements GeneratorServiceInterface
                 $files[] = "$dir/{$modelName}Collection.php";
                 break;
             case 'export':
-                $files[] = app_path('Exports/'.GeneratorUtils::pluralPascalCase($model).'Export.php');
+                $exportPath = GeneratorUtils::getModelLocation(model: $request['model']);
+                $files[] = app_path('Exports/'.($exportPath ? $exportPath.'/' : '').GeneratorUtils::pluralPascalCase($model).'Export.php');
                 break;
             case 'test':
                 $files[] = base_path('tests/Feature/'.GeneratorUtils::pluralPascalCase($model)."/{$modelName}Test.php");

@@ -431,8 +431,8 @@ class ControllerGenerator
     {
         if (isset($request['generate_export']) && $request['generate_export'] == 'on') {
             $template = GeneratorUtils::replaceStub(replaces: [
-                'modelPluralPascalCase' => GeneratorUtils::pluralPascalCase(string: $request['model']),
-                'modelPluralKebabCase' => GeneratorUtils::pluralKebabCase(string: $request['model']),
+                'modelPluralPascalCase' => GeneratorUtils::pluralPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
+                'modelPluralKebabCase' => GeneratorUtils::pluralKebabCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
             ], stubName: 'controllers/export-function');
 
             return $template;
@@ -444,7 +444,11 @@ class ControllerGenerator
     public function generateExportNamespace(array $request): string
     {
         if (isset($request['generate_export']) && $request['generate_export'] == 'on') {
-            return "\nuse App\Exports\\".GeneratorUtils::pluralPascalCase(string: $request['model'])."Export;\nuse Symfony\Component\HttpFoundation\BinaryFileResponse;";
+            $path = GeneratorUtils::getModelLocation(model: $request['model']);
+            $namespace = $path ? "App\\Exports\\$path" : 'App\\Exports';
+            $exportClass = GeneratorUtils::pluralPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default'));
+
+            return "\nuse $namespace\\".$exportClass.'Export;'."\nuse Symfony\\Component\\HttpFoundation\\BinaryFileResponse;";
         }
 
         return '';

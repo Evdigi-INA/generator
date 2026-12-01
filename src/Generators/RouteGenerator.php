@@ -28,9 +28,9 @@ class RouteGenerator
         if ($path !== '') {
             if (GeneratorUtils::isGenerateApi()) {
                 $controllerClass = "\n".$routeFacade.$modelNamePluralKebabCase."', App\Http\Controllers\Api\\";
-                $controllerPath = "App\Http\Controllers\Api\\".$path.$modelNameSingularPascalCase.'Controller::class';
+                $controllerPath = "App\Http\Controllers\Api\\".$path.'\\'.$modelNameSingularPascalCase.'Controller::class';
             } else {
-                $controllerPath = "App\Http\Controllers\\".$path.$modelNameSingularPascalCase.'Controller::class';
+                $controllerPath = "App\Http\Controllers\\".$path.'\\'.$modelNameSingularPascalCase.'Controller::class';
                 $controllerClass = "\n".$routeFacade.$modelNamePluralKebabCase."', App\Http\Controllers\\";
             }
 

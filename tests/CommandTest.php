@@ -77,6 +77,28 @@ class CommandTest extends TestCase
     }
 
     #[Test]
+    public function it_generates_a_file_field_and_an_export_action_from_the_command(): void
+    {
+        $this->artisan('make:crud', [
+            'model' => 'AttachmentTest',
+            '--fields' => 'title:string:required,photo:file:image:512',
+            '--variant' => 'default',
+            '--export' => true,
+            '--no-interaction' => true,
+        ])->assertSuccessful()->assertExitCode(0);
+
+        $request = $this->generatedFile('app/Http/Requests/AttachmentTests/StoreAttachmentTestRequest.php');
+        $controller = $this->generatedFile('app/Http/Controllers/AttachmentTestController.php');
+        $export = $this->generatedFile('app/Exports/AttachmentTestsExport.php');
+
+        $this->assertStringContainsString('File::image()->max(size: 512)', $request);
+        $this->assertStringContainsString('use App\Exports\AttachmentTestsExport;', $controller);
+        $this->assertStringContainsString('(new AttachmentTestsExport)->download', $controller);
+        $this->assertStringContainsString('namespace App\Exports;', $export);
+        $this->assertStringContainsString("Route::get('/export/attachment-tests'", file_get_contents(base_path('routes/web.php')));
+    }
+
+    #[Test]
     public function it_publishes_the_simple_version_config(): void
     {
         $configPath = config_path('generator.php');

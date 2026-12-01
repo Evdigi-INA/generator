@@ -18,6 +18,7 @@ class MakeCrudCommand extends Command
         {--soft-deletes : Add SoftDeletes trait to the model}
         {--tests : Generate Pest feature tests}
         {--seeders : Generate a seeder with one sample row}
+        {--export : Generate an Excel export action and route}
     ';
 
     protected $description = 'Generate a complete CRUD module';
@@ -62,6 +63,7 @@ class MakeCrudCommand extends Command
             'generate_tests' => $this->option('tests'),
             'generate_factory' => 'on',
             'generate_seeder' => $this->option('seeders'),
+            'generate_export' => $this->option('export') ? 'on' : null,
             'fields' => $fields['fields'],
             'column_types' => $fields['column_types'],
             'input_types' => $fields['input_types'],
@@ -130,13 +132,26 @@ class MakeCrudCommand extends Command
             $type = $parts[1] ?? 'string';
             $param = $parts[2] ?? null;
 
+            $fileType = null;
+            $mime = null;
+            $fileSize = null;
+
+            if ($type === 'file') {
+                $fileType = in_array($parts[2] ?? 'image', ['image', 'mimes'], true) ? $parts[2] : 'image';
+                $fileSize = $fileType === 'image'
+                    ? ($parts[3] ?? null)
+                    : ($parts[4] ?? null);
+                $mime = $fileType === 'mimes' ? str_replace('|', ',', $parts[3] ?? 'pdf') : null;
+            }
+
             $names[] = $parts[0];
-            $types[] = $type;
+            $types[] = $type === 'file' ? 'string' : $type;
             $inputTypes[] = match ($type) {
                 'text' => 'textarea',
                 'boolean', 'enum', 'foreignId' => 'select',
                 'date', 'dateTime' => 'date',
                 'decimal', 'double', 'float', 'integer' => 'number',
+                'file' => 'file',
                 default => 'text',
             };
             $requireds[] = in_array('required', $parts) ? 'yes' : 'no';
@@ -148,9 +163,9 @@ class MakeCrudCommand extends Command
             $onDeleteForeign[] = null;
             $minLengths[] = null;
             $maxLengths[] = null;
-            $mimes[] = null;
-            $fileSizes[] = null;
-            $fileTypes[] = null;
+            $mimes[] = $mime;
+            $fileSizes[] = $fileSize ?? ($type === 'file' ? (string) config(key: 'generator.image.size_max', default: 2048) : null);
+            $fileTypes[] = $fileType;
             $steps[] = null;
             $defaultValues[] = null;
         }

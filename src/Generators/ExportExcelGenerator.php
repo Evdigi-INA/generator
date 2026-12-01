@@ -9,7 +9,7 @@ class ExportExcelGenerator
         if (isset($request['generate_export']) && $request['generate_export'] == 'on') {
             $path = GeneratorUtils::getModelLocation(model: $request['model']);
             $modelPath = $path ? "$path\\" : '';
-            $modelNameSingularPascalCase = GeneratorUtils::singularPascalCase(string: $request['model']);
+            $modelNameSingularPascalCase = GeneratorUtils::singularPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default'));
 
             $headings = '';
             $map = '';
@@ -99,13 +99,16 @@ class ExportExcelGenerator
                 'headings' => $headings,
                 'map' => $map,
                 'relations' => $relations,
-                'modelNamePlural' => GeneratorUtils::pluralPascalCase(string: $request['model']),
+                'modelNamePlural' => GeneratorUtils::pluralPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
+                'namespaceLocation' => $path ? '\\'.$path : '',
                 'dateTimeFormat' => config(key: 'generator.format.datetime', default: 'Y-m-d H:i:s'),
             ]);
 
-            GeneratorUtils::checkFolder(path: app_path(path: 'Exports'));
+            $exportFolder = $path ? "Exports/$path" : 'Exports';
 
-            file_put_contents(filename: app_path(path: 'Exports/'.GeneratorUtils::pluralPascalCase(string: $request['model']).'Export.php'), data: $template);
+            GeneratorUtils::checkFolder(path: app_path(path: $exportFolder));
+
+            file_put_contents(filename: app_path(path: $exportFolder.'/'.GeneratorUtils::pluralPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default')).'Export.php'), data: $template);
         }
     }
 }

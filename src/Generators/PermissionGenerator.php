@@ -2,11 +2,29 @@
 
 namespace EvdigiIna\Generator\Generators;
 
+use EvdigiIna\Generator\Enums\GeneratorVariant;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 class PermissionGenerator
 {
+    /**
+     * A single form module only registers index and store, so it gets two permissions
+     * instead of four that point at routes that do not exist.
+     *
+     * @return array<int, string>
+     */
+    private function actions(string $modelNameSingular): array
+    {
+        $actions = ['view', 'create', 'edit', 'delete'];
+
+        if (GeneratorUtils::checkGeneratorVariant() === GeneratorVariant::SINGLE_FORM->value) {
+            $actions = ['view', 'create'];
+        }
+
+        return array_map(fn (string $action): string => "$modelNameSingular $action", $actions);
+    }
+
     /**
      * Generate new permissions to config.permissions.permissions(used for permissions seeder).
      */
@@ -22,12 +40,7 @@ class PermissionGenerator
                 replace: ['[', ']', ' => ', "'", ', '],
                 subject: json_encode(value: [
                     'group' => $modelNamePlural,
-                    'access' => [
-                        "$modelNameSingular view",
-                        "$modelNameSingular create",
-                        "$modelNameSingular edit",
-                        "$modelNameSingular delete",
-                    ],
+                    'access' => $this->actions($modelNameSingular),
                 ])
             );
 

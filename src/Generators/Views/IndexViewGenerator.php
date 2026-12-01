@@ -148,8 +148,8 @@ class IndexViewGenerator
         if (isset($request['generate_export']) && $request['generate_export'] == 'on') {
             return GeneratorUtils::replaceStub(
                 replaces: [
-                    'modelNamePluralKebabCase' => GeneratorUtils::pluralKebabCase($request['model']),
-                    'modelNameSingularClean' => GeneratorUtils::cleanSingularLowerCase($request['model']),
+                    'modelNamePluralKebabCase' => GeneratorUtils::pluralKebabCase(GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
+                    'modelNameSingularClean' => GeneratorUtils::cleanSingularLowerCase(GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
                 ],
                 stubName: 'views/export-button'
             );
