@@ -461,6 +461,44 @@ class GeneratorTest extends TestCase
             ->assertJsonValidationErrors('fields.0');
     }
 
+    #[Test]
+    public function it_names_relations_after_the_column_when_two_foreign_keys_share_a_table(): void
+    {
+        $modelName = 'RelationTest'.$this->generateRandomString();
+
+        $this->postJson('/simple-generators', [
+            'model' => $modelName,
+            'generate_type' => GeneratorType::ALL->value,
+            'generate_variant' => GeneratorVariant::DEFAULT->value,
+            'fields' => ['name', 'category_id', 'parent_category_id'],
+            'column_types' => ['string', 'foreignId', 'foreignId'],
+            'input_types' => ['text', 'select', 'select'],
+            'requireds' => ['yes', 'no', 'no'],
+            'select_options' => [null, null, null],
+            'constrains' => [null, 'Category', 'Category'],
+            'foreign_ids' => [null, 'id', 'id'],
+            'on_update_foreign' => [null, '1', '1'],
+            'on_delete_foreign' => [null, '2', '2'],
+            'min_lengths' => [null, null, null],
+            'max_lengths' => [null, null, null],
+            'mimes' => [null, null, null],
+            'files_sizes' => [null, null, null],
+            'file_types' => [null, null, null],
+            'steps' => [null, null, null],
+            'default_values' => [null, null, null],
+        ])->assertCreated();
+
+        $modelFile = glob(base_path('app/Models/'.GeneratorUtils::singularPascalCase($modelName).'.php'))[0] ?? null;
+
+        $this->assertNotNull($modelFile);
+
+        $model = file_get_contents($modelFile);
+
+        $this->assertStringContainsString('public function category(', $model);
+        $this->assertStringContainsString('public function parentCategory(', $model);
+        $this->assertSame(1, substr_count($model, 'public function category('));
+    }
+
     /**
      * @return array<string, mixed>
      */

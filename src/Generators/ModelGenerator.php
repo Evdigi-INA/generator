@@ -74,6 +74,14 @@ class ModelGenerator
                     $constrainPath = GeneratorUtils::getModelLocation($request['constrains'][$i]);
                     $constrainName = GeneratorUtils::setModelName($request['constrains'][$i]);
 
+                    /**
+                     * Named after the column, not the related model, so two foreign keys to
+                     * the same table do not produce the same method twice.
+                     */
+                    $relationName = str($field)->endsWith('_id')
+                        ? str($field)->beforeLast('_id')->camel()
+                        : str($field)->camel();
+
                     $foreign_id = isset($request['foreign_ids'][$i]) ? ", '".$request['foreign_ids'][$i]."'" : '';
 
                     if ($i > 0) {
@@ -101,7 +109,7 @@ class ModelGenerator
                      *     return $this->belongsTo(\App\Models\Product::class);
                      * }
                      */
-                    $relations .= "\n\tpublic function ".str()->snake($constrainName)."(): \Illuminate\Database\Eloquent\Relations\BelongsTo\n\t{\n\t\treturn \$this->belongsTo(related: ".$constrainPath.'::class'.$foreign_id.");\n\t}";
+                    $relations .= "\n\tpublic function ".$relationName."(): \Illuminate\Database\Eloquent\Relations\BelongsTo\n\t{\n\t\treturn \$this->belongsTo(related: ".$constrainPath.'::class'.$foreign_id.");\n\t}";
                     break;
             }
 
