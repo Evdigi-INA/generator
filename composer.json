@@ -35,6 +35,12 @@
         "laravel/pint": "^1.0",
         "orchestra/testbench": "^10.0"
     },
+    "suggest": {
+        "spatie/laravel-permission": "Required by the full version to seed generated permissions and roles.",
+        "laravel/fortify": "Required by the full version for the generated auth and profile pages.",
+        "intervention/image-laravel": "Required by the full version for the generated image upload service.",
+        "maatwebsite/excel": "Required when generating a module with the Excel export action (--export)."
+    },
     "config": {
         "optimize-autoloader": true,
         "sort-packages": true,
