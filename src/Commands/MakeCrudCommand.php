@@ -16,6 +16,7 @@ class MakeCrudCommand extends Command
         {--variant=default : Generator variant: default, api, single-form}
         {--soft-deletes : Add SoftDeletes trait to the model}
         {--tests : Generate Pest feature tests}
+        {--seeders : Generate a seeder with one sample row}
     ';
 
     protected $description = 'Generate a complete CRUD module';
@@ -54,6 +55,7 @@ class MakeCrudCommand extends Command
             'soft_delete' => $this->option('soft-deletes'),
             'generate_tests' => $this->option('tests'),
             'generate_factory' => 'on',
+            'generate_seeder' => $this->option('seeders'),
             'fields' => $fields['fields'],
             'column_types' => $fields['column_types'],
             'input_types' => $fields['input_types'],

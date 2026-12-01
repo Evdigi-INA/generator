@@ -16,6 +16,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this pr
 - The view composer is now inserted inside `boot()` instead of after it, so the provider stays valid PHP.
 - A model in a sub folder (`Admin/Article`) now keeps its folder: requests, factory, seeder, views, and test use `App\Models\Admin\Article` and live under `Admin/` too, instead of `App\Models\Admins`.
 - A generated seeder inserts its sample row once instead of twice.
+- `make:crud` honours `--variant=api`; the helpers that pick the route file and the API resources read `request()`, which a console command never fills.
+- `make:crud` has `--seeders`, and the generated seeder is registered in `DatabaseSeeder` so `php artisan db:seed` runs it.
+- A `single-form` module gets a test that only covers `index` and `store`, the two routes it registers.
 - The generated factory no longer contains a stray `"\r\n\t\t\t"` array entry.
 
 ## [0.5.0] — 2026-12-01

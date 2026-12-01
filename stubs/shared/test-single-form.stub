@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\{{ modelPluralPascal }};
+
+use App\Models\{{ modelLocation }}{{ modelName }};
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->actingAs(User::factory()->create());
+});
+
+it('can list {{ modelPluralKebab }}', function () {
+    {{ modelName }}::factory()->create();
+
+    $response = $this->get('/{{ modelPluralKebab }}');
+
+    $response->assertOk();
+});
+
+it('can create a {{ modelSingularKebab }}', function () {
+    $payload = {{ modelName }}::factory()->make()->only([{{ requiredFields }}]);
+
+    $response = $this->post('/{{ modelPluralKebab }}', $payload);
+
+    $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
+    $this->assertDatabaseCount('{{ modelPluralSnake }}', 1);
+});
+
+{{ validationTest }}

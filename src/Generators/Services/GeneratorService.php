@@ -40,6 +40,10 @@ class GeneratorService implements GeneratorServiceInterface
     {
         $request['target'] ??= 'blade';
 
+        // A console command has no request payload, but the helpers below read request(),
+        // so the variant chosen on the command line has to be visible there too.
+        request()->merge(array_intersect_key($request, array_flip(['generate_variant', 'is_simple_generator', 'target'])));
+
         if (GeneratorUtils::isGenerateApi() && ! $this->apiRouteAlreadyExists()) {
             abort(code: Response::HTTP_FORBIDDEN, message: 'You have not yet installed the API, to use this feature, you must be running the artisan command: "php artisan install:api".');
         }

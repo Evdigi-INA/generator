@@ -20,6 +20,7 @@ This generates a `Product` CRUD module with a single `name` field (string, text 
 | `--variant=` | `default` | Generator variant: `default`, `api`, `single-form` |
 | `--soft-deletes` | — | Add `SoftDeletes` trait + `softDeletes()` column |
 | `--tests` | — | Generate Pest feature tests |
+| `--seeders` | — | Generate a seeder with one sample row, registered in `DatabaseSeeder` |
 
 ### Field Syntax
 

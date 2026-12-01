@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace EvdigiIna\Generator\Generators;
 
+use EvdigiIna\Generator\Enums\GeneratorVariant;
+
 class TestGenerator
 {
     public function generate(array $request): void
@@ -39,12 +41,26 @@ class TestGenerator
                 '{{ validationTest }}' => $this->validationTest($request, $requiredFields, $pluralKebab, $pest),
                 '{{ deleteAssertion }}' => empty($request['soft_delete']) ? 'assertModelMissing' : 'assertSoftDeleted',
             ],
-            stubName: $pest ? 'test' : 'test-phpunit'
+            stubName: $this->stubName($pest)
         );
 
         $content = preg_replace("/\n{3,}/", "\n\n", $content);
 
         file_put_contents("{$path}/{$name}Test.php", $content);
+    }
+
+    /**
+     * The single form variant only registers index and store, so its test has two cases.
+     */
+    private function stubName(bool $pest): string
+    {
+        $singleForm = GeneratorUtils::checkGeneratorVariant() === GeneratorVariant::SINGLE_FORM->value;
+
+        if ($singleForm) {
+            return $pest ? 'test-single-form' : 'test-single-form-phpunit';
+        }
+
+        return $pest ? 'test' : 'test-phpunit';
     }
 
     /**

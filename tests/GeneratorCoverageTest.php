@@ -9,6 +9,7 @@ use EvdigiIna\Generator\Generators\PermissionGenerator;
 use EvdigiIna\Generator\Generators\RequestGenerator;
 use EvdigiIna\Generator\Generators\ResourceApiGenerator;
 use EvdigiIna\Generator\Generators\SeederGenerator;
+use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use EvdigiIna\Generator\Generators\TestGenerator;
 use EvdigiIna\Generator\Generators\ViewComposerGenerator;
 use EvdigiIna\Generator\Generators\Views\CreateViewGenerator;
@@ -388,6 +389,13 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
         ];
 
         $path = database_path('seeders/Admin/SubLedgerSeeder.php');
+        $seeder = database_path('seeders/DatabaseSeeder.php');
+        $seederBackup = file_exists($seeder) ? file_get_contents($seeder) : null;
+
+        if ($seederBackup === null) {
+            GeneratorUtils::checkFolder(path: database_path('seeders'));
+            file_put_contents($seeder, "<?php\n\nnamespace Database\\Seeders;\n\nuse Illuminate\\Database\\Seeder;\n\nclass DatabaseSeeder extends Seeder\n{\n    public function run(): void\n    {\n        //\n    }\n}\n");
+        }
 
         try {
             (new SeederGenerator)->generate($request);
@@ -398,11 +406,104 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             $this->assertStringContainsString('use App\Models\Admin\SubLedger;', $contents);
             // The record must be created once, not twice with the same values.
             $this->assertSame(1, substr_count($contents, 'SubLedger::create('));
+
+            $databaseSeeder = file_get_contents($seeder);
+            $this->assertSame(1, substr_count($databaseSeeder, 'SubLedgerSeeder'));
+            /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
+            token_get_all(code: $databaseSeeder, flags: TOKEN_PARSE);
+
+            (new SeederGenerator)->generate($request);
+            $this->assertSame(1, substr_count(file_get_contents($seeder), 'SubLedgerSeeder'));
             /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
             token_get_all(code: $contents, flags: TOKEN_PARSE);
         } finally {
+            if ($seederBackup === null) {
+                @unlink($seeder);
+            } else {
+                file_put_contents($seeder, $seederBackup);
+            }
+
             @unlink($path);
             @rmdir(dirname($path));
+        }
+    }
+
+    #[Test]
+    public function it_generates_the_api_variant_for_a_model_in_a_sub_folder(): void
+    {
+        $routesPath = base_path('routes/api.php');
+        $bootstrapPath = base_path('bootstrap/app.php');
+        $composerPath = base_path('composer.json');
+        $routesBackup = file_exists($routesPath) ? file_get_contents($routesPath) : null;
+        $bootstrapBackup = file_get_contents($bootstrapPath);
+        $composerBackup = file_get_contents($composerPath);
+
+        file_put_contents($bootstrapPath, $bootstrapBackup.'
+// api api.php api:
+');
+        file_put_contents($composerPath, '{"require":{"laravel/sanctum":"^4.0"}}');
+        file_put_contents($routesPath, '<?php
+');
+
+        $request = [
+            'model' => 'Admin/ApiUnit',
+            'fields' => ['title'],
+            'column_types' => ['string'],
+            'input_types' => ['text'],
+            'requireds' => ['yes'],
+            'uniques' => [null],
+            'select_options' => [null],
+            'constrains' => [null],
+            'generate_variant' => 'api',
+        ];
+
+        try {
+            (new GeneratorService)->generate($request);
+
+            $this->assertStringContainsString('namespace App\Http\Controllers\Api\Admin;', file_get_contents(app_path('Http/Controllers/Api/Admin/ApiUnitController.php')));
+            $this->assertStringContainsString(
+                'namespace App\Http\Resources\Admin\ApiUnits;',
+                file_get_contents(app_path('Http/Resources/Admin/ApiUnits/ApiUnitResource.php'))
+            );
+            $this->assertFileExists(app_path('Http/Requests/Admin/ApiUnits/StoreApiUnitRequest.php'));
+            $this->assertStringContainsString(
+                "Route::apiResource('api-units', App\\Http\\Controllers\\Api\\Admin\\ApiUnitController::class",
+                file_get_contents($routesPath)
+            );
+            $this->assertDirectoryDoesNotExist(resource_path('views/admin/api-units'));
+        } finally {
+            foreach ([
+                app_path('Http/Controllers/Api/Admin/ApiUnitController.php'),
+                app_path('Http/Resources/Admin/ApiUnits/ApiUnitResource.php'),
+                app_path('Http/Resources/Admin/ApiUnits/ApiUnitCollection.php'),
+                app_path('Http/Requests/Admin/ApiUnits/StoreApiUnitRequest.php'),
+                app_path('Http/Requests/Admin/ApiUnits/UpdateApiUnitRequest.php'),
+                app_path('Models/Admin/ApiUnit.php'),
+            ] as $file) {
+                @unlink($file);
+            }
+
+            @rmdir(app_path('Http/Resources/Admin/ApiUnits'));
+            @rmdir(app_path('Http/Resources/Admin'));
+            @rmdir(app_path('Http/Requests/Admin/ApiUnits'));
+            @rmdir(app_path('Http/Requests/Admin'));
+            @rmdir(app_path('Http/Controllers/Api/Admin'));
+            @rmdir(app_path('Models/Admin'));
+
+            foreach (glob(database_path('/migrations/*_create_api_units_table.php')) as $file) {
+                @unlink($file);
+            }
+
+            file_put_contents($bootstrapPath, $bootstrapBackup);
+            file_put_contents($composerPath, $composerBackup);
+
+            if ($routesBackup === null) {
+                @unlink($routesPath);
+            } else {
+                file_put_contents($routesPath, $routesBackup);
+            }
+
+            Schema::dropIfExists('api_units');
         }
     }
 }
