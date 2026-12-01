@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in the generator produces a wrong file, an error, or a broken app.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please report generator bugs in English or Indonesian. Include the exact command or form values you used — most generator bugs are reproducible from the request alone.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: The error message, the wrong file content, or the broken page.
+      placeholder: |
+        Running `php artisan make:crud Post --fields=title:string` fails with...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. `composer require evdigiina/generator --dev`
+        2. `php artisan generator:install full`
+        3. `php artisan make:crud ...`
+    validations:
+      required: true
+  - type: input
+    id: package-version
+    attributes:
+      label: Package version
+      description: Output of `composer show evdigiina/generator`, or the tag you use.
+      placeholder: 0.5.0
+    validations:
+      required: true
+  - type: input
+    id: php-laravel
+    attributes:
+      label: PHP and Laravel versions
+      placeholder: PHP 8.3.14, Laravel 12.74.0
+    validations:
+      required: true
+  - type: input
+    id: variant
+    attributes:
+      label: Install variant
+      description: Full or simple.
+      placeholder: full

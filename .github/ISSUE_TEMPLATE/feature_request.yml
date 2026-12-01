@@ -1,0 +1,29 @@
+name: Feature request
+description: Propose a generator option, a stub change, or a new variant.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The generator only writes Blade CRUD today. Livewire, Inertia and permission-per-action are open ideas — say which one this is.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve
+      description: The command or workflow that is awkward today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: The flag, form field, or generated file you expect.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Manual edits, other packages, or doing nothing.
+    validations:
+      required: false
