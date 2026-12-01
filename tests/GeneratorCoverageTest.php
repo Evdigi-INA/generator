@@ -28,15 +28,8 @@ class GeneratorCoverageTest extends TestCase
     #[Test]
     public function it_appends_a_permission_group_to_the_config_file_once(): void
     {
-        $original = file_exists($this->permissionPath) ? file_get_contents($this->permissionPath) : null;
-        file_put_contents($this->permissionPath, "<?php
-
-return [
-    'permissions' => [
-        ['group' => 'existing', 'access' => []]
-    ],
-];
-");
+        $original = $this->readOrNull($this->permissionPath);
+        file_put_contents($this->permissionPath, "<?php\n\nreturn [\n    'permissions' => [\n        ['group' => 'existing', 'access' => []]\n    ],\n];\n");
 
         try {
             $generator = new PermissionGenerator;
@@ -62,9 +55,42 @@ return [
     }
 
     #[Test]
+    public function it_appends_a_permission_group_to_a_trailing_comma_crlf_config(): void
+    {
+        $original = $this->readOrNull($this->permissionPath);
+        $eol = "\r\n";
+        $config = '<?php'.$eol.$eol.'return ['.$eol
+            ."    'permissions' => [".$eol
+            .'        ['.$eol
+            ."            'group' => 'existing',".$eol
+            ."            'access' => [".$eol
+            ."                'existing view',".$eol
+            .'            ],'.$eol
+            .'        ],'.$eol
+            .'    ],'.$eol
+            .'];'.$eol;
+
+        file_put_contents($this->permissionPath, $config);
+
+        try {
+            (new PermissionGenerator)->generate(['model' => 'crlf-item', 'column_types' => []]);
+
+            $contents = file_get_contents($this->permissionPath);
+            $parsed = include $this->permissionPath;
+
+            $this->assertStringContainsString("'group' => 'crlf-items'", $contents);
+            $this->assertCount(2, $parsed['permissions']);
+            $this->assertSame('crlf-items', $parsed['permissions'][1]['group']);
+            $this->assertStringNotContainsString(",\r\n\r\n", $contents);
+        } finally {
+            $this->restoreFile($this->permissionPath, $original);
+        }
+    }
+
+    #[Test]
     public function it_does_nothing_when_the_permission_config_is_missing(): void
     {
-        $original = file_exists($this->permissionPath) ? file_get_contents($this->permissionPath) : null;
+        $original = $this->readOrNull($this->permissionPath);
         @unlink($this->permissionPath);
 
         try {
@@ -85,6 +111,7 @@ return [
         });
 
         GeneratorUtils::checkFolder(app_path('Providers'));
+        $original = $this->readOrNull($this->composerPath);
         file_put_contents($this->composerPath, "<?php\n\nnamespace App\Providers;\n\nclass ViewComposerServiceProvider\n{\n\tpublic function boot(): void\n\t{\n\t}\n}\n");
 
         $request = [
@@ -104,7 +131,7 @@ return [
             $this->assertStringContainsString("'composerCategories'", $contents);
             $this->assertStringContainsString('->get()', $contents);
         } finally {
-            @unlink($this->composerPath);
+            $this->restoreFile($this->composerPath, $original);
             Schema::dropIfExists('composer_categories');
         }
     }
@@ -112,16 +139,21 @@ return [
     #[Test]
     public function it_skips_the_view_composer_when_the_provider_is_missing(): void
     {
+        $original = $this->readOrNull($this->composerPath);
         @unlink($this->composerPath);
 
-        (new ViewComposerGenerator)->generate([
-            'model' => 'no-provider',
-            'column_types' => ['foreignId'],
-            'constrains' => ['user'],
-            'fields' => ['user_id'],
-        ]);
+        try {
+            (new ViewComposerGenerator)->generate([
+                'model' => 'no-provider',
+                'column_types' => ['foreignId'],
+                'constrains' => ['user'],
+                'fields' => ['user_id'],
+            ]);
 
-        $this->assertFileDoesNotExist($this->composerPath);
+            $this->assertFileDoesNotExist($this->composerPath);
+        } finally {
+            $this->restoreFile($this->composerPath, $original);
+        }
     }
 
     #[Test]
@@ -187,6 +219,7 @@ return [
             @unlink($resourcePath);
             @unlink($collectionPath);
             @rmdir(app_path('Http/Resources/CoverageApis'));
+            request()->merge(['generate_variant' => 'default']);
         }
     }
 
@@ -195,11 +228,14 @@ return [
     {
         request()->merge(['generate_variant' => 'default']);
 
-        $dir = app_path('Http/Resources/SkippedApis');
-
         (new ResourceApiGenerator)->generate(['model' => 'skipped-ap', 'column_types' => []]);
 
-        $this->assertDirectoryDoesNotExist($dir);
+        $this->assertDirectoryDoesNotExist(app_path('Http/Resources/SkippedAps'));
+    }
+
+    private function readOrNull(string $path): ?string
+    {
+        return file_exists($path) ? file_get_contents($path) : null;
     }
 
     private function restoreFile(string $path, ?string $original): void

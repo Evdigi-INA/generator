@@ -229,9 +229,11 @@ class GeneratorService implements GeneratorServiceInterface
         }
 
         $checkMigrationFile = array_diff(scandir(database_path('/migrations')), ['.', '..']);
+        $migrationSuffix = '_create_'.GeneratorUtils::pluralSnakeCase($model).'_table';
 
         foreach ($checkMigrationFile as $file) {
-            if (str($file)->contains(GeneratorUtils::pluralSnakeCase($model))) {
+            // Exact table name only: "posts" must not match "create_posts_comments_table".
+            if (str_contains($file, $migrationSuffix)) {
                 $sameFile[] = [
                     'migration' => "The $model migration is already exists",
                 ];

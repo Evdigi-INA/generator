@@ -304,11 +304,14 @@ class MenuGenerator
             throw new RuntimeException(message: 'The sidebars block could not be found in config/generator.php.');
         }
 
-        /** "sidebars" is the last key of the config array, so the only thing after it is the closing "];". */
-        $template = substr(string: $stringConfig, offset: 0, length: $start)
-            ."'sidebars' => ".$jsonToArrayString.',
-];
-';
+        /** "sidebars" is the last key of the config array, so the only thing after it is the closing "]."; */
+        $eol = str_contains($stringConfig, "\r\n") ? "\r\n" : "\n";
+
+        $template = str_replace(search: "\r\n", replace: "\n", subject: substr(string: $stringConfig, offset: 0, length: $start))
+            ."'sidebars' => ".$jsonToArrayString.",\n];\n";
+
+        // Keep the file on one line ending so the next diff is not the whole file.
+        $template = str_replace(search: "\n", replace: $eol, subject: $template);
 
         try {
             // A broken config file breaks the whole application, so refuse to write one.

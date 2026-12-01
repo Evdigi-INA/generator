@@ -57,7 +57,7 @@ class RouteGenerator
         }
 
         if (isset($request['generate_export']) && $request['generate_export'] == 'on') {
-            $exportRoute = "\nRoute::get('/export/$modelNamePluralKebabCase', [$controllerPath, 'export'])->name('$modelNamePluralKebabCase.export');";
+            $exportRoute = "\nRoute::get('/export/$modelNamePluralKebabCase', [$controllerPath, 'export'])->name('$modelNamePluralKebabCase.export')$middleware;";
 
             if (! $this->routeExists(routeFile: $routeFile, route: $exportRoute)) {
                 File::append($routeFile, $exportRoute);

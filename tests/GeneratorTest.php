@@ -737,4 +737,77 @@ PHP);
             'default_values' => [null],
         ];
     }
+
+    #[Test]
+    public function it_does_not_confuse_a_similar_migration_with_the_generated_one(): void
+    {
+        GeneratorUtils::checkFolder(database_path('migrations'));
+        $migrationPath = database_path('migrations/2099_01_01_000000_create_posts_comments_table.php');
+        file_put_contents($migrationPath, '<?php
+
+// an existing migration for another table that starts with the same words
+');
+
+        try {
+            $existing = (new GeneratorService)->checkFilesAreSame(['model' => 'post', 'column_types' => []]);
+
+            $this->assertArrayNotHasKey('migration', $existing);
+        } finally {
+            @unlink($migrationPath);
+        }
+    }
+
+    #[Test]
+    public function it_protects_the_export_route_only_in_the_full_version(): void
+    {
+        $routeFile = base_path('routes/web.php');
+        $original = file_get_contents($routeFile);
+
+        try {
+            (new RouteGenerator)->generate(['model' => 'export-guard', 'generate_export' => 'on']);
+
+            $this->assertStringContainsString("->name('export-guards.export')->middleware('auth');", file_get_contents($routeFile));
+        } finally {
+            file_put_contents($routeFile, $original);
+        }
+
+        try {
+            (new RouteGenerator)->generate(['model' => 'export-simple', 'generate_export' => 'on', 'is_simple_generator' => 1]);
+
+            $this->assertStringContainsString("->name('export-simples.export');", file_get_contents($routeFile));
+            $this->assertStringNotContainsString("export-simples.export')->middleware", file_get_contents($routeFile));
+        } finally {
+            file_put_contents($routeFile, $original);
+        }
+    }
+
+    #[Test]
+    public function it_leaves_the_api_export_route_unprotected(): void
+    {
+        $routeFile = base_path('routes/api.php');
+        $original = file_exists($routeFile) ? file_get_contents($routeFile) : null;
+        GeneratorUtils::checkFolder(base_path('routes'));
+        file_put_contents($routeFile, "<?php
+
+use Illuminate\Support\Facades\Route;
+");
+        request()->merge(['generate_variant' => 'api']);
+
+        try {
+            (new RouteGenerator)->generate(['model' => 'api-export', 'generate_export' => 'on']);
+
+            $contents = file_get_contents($routeFile);
+
+            $this->assertStringContainsString("->name('api-exports.export');", $contents);
+            $this->assertStringNotContainsString("middleware('auth')", $contents);
+        } finally {
+            if ($original === null) {
+                @unlink($routeFile);
+            } else {
+                file_put_contents($routeFile, $original);
+            }
+
+            request()->merge(['generate_variant' => 'default']);
+        }
+    }
 }

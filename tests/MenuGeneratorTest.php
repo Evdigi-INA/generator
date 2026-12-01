@@ -87,4 +87,26 @@ class MenuGeneratorTest extends TestCase
             'generate_variant' => 'default',
         ]);
     }
+
+    #[Test]
+    public function it_keeps_the_line_endings_of_the_config_file(): void
+    {
+        $path = config_path('generator.php');
+        $contents = file_get_contents($path);
+        $crlf = str_replace("\r\n", "\n", $contents);
+        $crlf = str_replace("\n", "\r\n", $crlf);
+        file_put_contents($path, $crlf);
+
+        (new MenuGenerator)->generate([
+            'model' => 'CrlfMenu',
+            'header' => 'new',
+            'generate_variant' => 'default',
+        ]);
+
+        $written = file_get_contents($path);
+
+        $this->assertStringContainsString("'/crlf-menus'", $written);
+        $this->assertDoesNotMatchRegularExpression('/(?<!\r)\n/', $written);
+        $this->assertIsArray((include $path)['sidebars']);
+    }
 }

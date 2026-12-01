@@ -46,14 +46,21 @@ class PermissionGenerator
             }
 
             $closingPattern = "\n    ],\n];";
-            $pos = strrpos(haystack: $content, needle: $closingPattern);
+            $eol = str_contains($content, "\r\n") ? "\r\n" : "\n";
+            $normalized = str_replace(search: "\r\n", replace: "\n", subject: $content);
+            $pos = strrpos(haystack: $normalized, needle: $closingPattern);
 
             if ($pos === false) {
                 return;
             }
 
-            $replacement = ",\n        ".$stringPermissions."\n    ],\n];";
-            $newPermissionFile = substr_replace(string: $content, replace: $replacement, offset: $pos, length: strlen(string: $closingPattern));
+            // Keep the array valid whatever the last entry looks like: with a trailing
+            // comma (the published format) no extra separator is needed, without one it is.
+            $separator = str_ends_with(rtrim(substr($normalized, 0, $pos)), ',') ? '' : ',';
+
+            $replacement = $separator."\n        ".$stringPermissions."\n    ],\n];";
+            $newPermissionFile = substr_replace(string: $normalized, replace: $replacement, offset: $pos, length: strlen(string: $closingPattern));
+            $newPermissionFile = str_replace(search: "\n", replace: $eol, subject: $newPermissionFile);
 
             file_put_contents(filename: $path, data: $newPermissionFile);
 
