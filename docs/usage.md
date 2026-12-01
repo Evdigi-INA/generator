@@ -35,6 +35,8 @@ Each field is `name:type:modifiers` separated by commas:
 | `type` | — | Column type: `string`, `text`, `integer`, `boolean`, `date`, `decimal`, `foreignId`, etc. Defaults to `string`. |
 | `modifiers` | — | Comma-separated flags: `required`, `unique` |
 
+Field names must be unique and may not be `id`; the generator creates the primary key itself. Duplicate or reserved names are rejected before any file is written.
+
 **Input type** is inferred from column type:
 - `text` → `textarea`
 - `boolean` → `select`

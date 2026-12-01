@@ -76,7 +76,7 @@ class GeneratorTest extends TestCase
         }
 
         // End on a consonant so the generated model name is never read as a plural.
-        $consonants = 'bcdfghjklmnpqrstvwxyz';
+        $consonants = 'bcdfghjklmnpqrtvwxyz';
 
         return $randomString.$consonants[random_int(0, strlen($consonants) - 1)];
     }
@@ -395,6 +395,70 @@ class GeneratorTest extends TestCase
                 'message' => 'Generator failed and rolled back: boom',
                 'rolled_back_files' => ['RollbackX.php', 'RollbackXController.php'],
             ]);
+    }
+
+    #[Test]
+    public function it_rejects_model_names_that_could_escape_the_models_directory(): void
+    {
+        foreach (['../Evil', 'Admin/../../Evil', '..\\Evil', 'Evil\0Name'] as $modelName) {
+            $this->postJson('/simple-generators', [
+                'model' => $modelName,
+                'generate_type' => GeneratorType::ALL->value,
+                'generate_variant' => GeneratorVariant::DEFAULT->value,
+                'fields' => ['name'],
+                'column_types' => ['string'],
+                'input_types' => ['text'],
+                'requireds' => ['yes'],
+                'select_options' => [null],
+                'constrains' => [null],
+                'foreign_ids' => [null],
+                'on_update_foreign' => [null],
+                'on_delete_foreign' => [null],
+                'min_lengths' => [null],
+                'max_lengths' => [null],
+                'mimes' => [null],
+                'files_sizes' => [null],
+                'file_types' => [null],
+                'steps' => [null],
+                'default_values' => [null],
+            ])->assertStatus(422);
+        }
+
+        $this->assertFileDoesNotExist(base_path('app/Evil.php'));
+        $this->assertFileDoesNotExist(base_path('Evil.php'));
+    }
+
+    #[Test]
+    public function it_rejects_duplicate_and_reserved_field_names(): void
+    {
+        $payload = [
+            'model' => 'Duplicate'.'Field'.$this->generateRandomString(),
+            'generate_type' => GeneratorType::ALL->value,
+            'generate_variant' => GeneratorVariant::DEFAULT->value,
+            'column_types' => ['string', 'string'],
+            'input_types' => ['text', 'text'],
+            'requireds' => ['yes', 'yes'],
+            'select_options' => [null, null],
+            'constrains' => [null, null],
+            'foreign_ids' => [null, null],
+            'on_update_foreign' => [null, null],
+            'on_delete_foreign' => [null, null],
+            'min_lengths' => [null, null],
+            'max_lengths' => [null, null],
+            'mimes' => [null, null],
+            'files_sizes' => [null, null],
+            'file_types' => [null, null],
+            'steps' => [null, null],
+            'default_values' => [null, null],
+        ];
+
+        $this->postJson('/simple-generators', [...$payload, 'fields' => ['name', 'name']])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('fields.0');
+
+        $this->postJson('/simple-generators', [...$payload, 'fields' => ['id', 'name']])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('fields.0');
     }
 
     /**
