@@ -297,16 +297,16 @@ class GeneratorUtils implements GeneratorUtilsInterface
      */
     public static function getModelLocation(string $model): string
     {
-        $arrModel = explode(separator: '/', string: $model);
+        $arrModel = explode(separator: '/', string: str_replace(search: '\\', replace: '/', subject: $model));
         $totalArrModel = count($arrModel);
 
         /**
-         * will generate something like:
-         * Main\Product
+         * Keep the folder names as they are written, because they have to match the
+         * real namespace: Admin/Category lives in app/Models/Admin, not App/Models/Admins.
          */
         $path = '';
         for ($i = 0; $i < $totalArrModel - 1; $i++) {
-            $path .= self::pluralPascalCase($arrModel[$i]);
+            $path .= self::pascalCase($arrModel[$i]);
             if ($i + 1 != $totalArrModel - 1) {
                 $path .= '\\';
             }

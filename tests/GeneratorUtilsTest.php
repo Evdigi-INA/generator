@@ -195,4 +195,12 @@ class GeneratorUtilsTest extends TestCase
 
         $this->assertTrue(GeneratorUtils::isGenerateApi());
     }
+
+    public function test_it_keeps_the_model_folder_inside_the_namespace(): void
+    {
+        $this->assertSame('', GeneratorUtils::getModelLocation('category'));
+        $this->assertSame('Admin', GeneratorUtils::getModelLocation('Admin/Category'));
+        $this->assertSame('Admin\Sub', GeneratorUtils::getModelLocation('Admin/Sub/Category'));
+        $this->assertSame('Admin', GeneratorUtils::getModelLocation('Admin\Category'));
+    }
 }

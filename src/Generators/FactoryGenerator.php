@@ -24,16 +24,20 @@ class FactoryGenerator
             }
 
             $modelPath = $path ? "$path\\" : '';
+            $factoryPath = $path ? "$path/" : '';
 
             $replaces = [
                 'modelPath' => "App\Models\\$modelPath".$modelNameSingularPascalCase,
                 'fields' => $fields,
+                'namespaceLocation' => $path ? '\\'.$path : '',
                 'modelNameSingularPascalCase' => $modelNameSingularPascalCase,
             ];
 
             $template = GeneratorUtils::replaceStub(replaces: $replaces, stubName: 'factory');
 
-            file_put_contents(filename: app_path(path: '../database/factories/'.$modelNameSingularPascalCase.'Factory.php'), data: $template);
+            GeneratorUtils::checkFolder(database_path(path: 'factories/'.$factoryPath));
+
+            file_put_contents(filename: database_path(path: 'factories/'.$factoryPath.$modelNameSingularPascalCase.'Factory.php'), data: $template);
         }
     }
 
@@ -71,12 +75,16 @@ class FactoryGenerator
             return null;
         }
 
-        $related = GeneratorUtils::singularPascalCase(GeneratorUtils::setModelName(model: $constrain, style: 'default'));
+        $segments = explode(separator: '/', string: str_replace(search: '\\', replace: '/', subject: $constrain));
+        $class = GeneratorUtils::singularPascalCase((string) array_pop($segments));
+        $location = implode(separator: '\\', array: array_map(fn (string $segment): string => GeneratorUtils::pascalCase($segment), $segments));
 
-        if (! file_exists(database_path("factories/{$related}Factory.php"))) {
+        $factory = database_path('factories/'.($location !== '' ? $location.'/' : '').$class.'Factory.php');
+
+        if (! file_exists($factory)) {
             return null;
         }
 
-        return "\\App\\Models\\{$related}::factory()";
+        return '\\App\\Models\\'.($location !== '' ? $location.'\\' : '').$class.'::factory()';
     }
 }

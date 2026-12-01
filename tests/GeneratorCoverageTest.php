@@ -3,9 +3,12 @@
 namespace Tests;
 
 use EvdigiIna\Generator\Generators\ExportExcelGenerator;
+use EvdigiIna\Generator\Generators\FactoryGenerator;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
 use EvdigiIna\Generator\Generators\PermissionGenerator;
+use EvdigiIna\Generator\Generators\RequestGenerator;
 use EvdigiIna\Generator\Generators\ResourceApiGenerator;
+use EvdigiIna\Generator\Generators\TestGenerator;
 use EvdigiIna\Generator\Generators\ViewComposerGenerator;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -251,5 +254,115 @@ class GeneratorCoverageTest extends TestCase
         }
 
         file_put_contents($path, $original);
+    }
+
+    #[Test]
+    public function it_resolves_a_related_model_inside_a_sub_folder(): void
+    {
+        Schema::create('sub_composer_categories', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+        });
+
+        GeneratorUtils::checkFolder(base_path('database/factories/Admin'));
+        GeneratorUtils::checkFolder(app_path('Models/Admin'));
+        $factoryPath = base_path('database/factories/Admin/SubComposerCategoryFactory.php');
+        $modelPath = base_path('app/Models/Admin/SubComposerCategory.php');
+        file_put_contents($factoryPath, "<?php
+
+namespace Database\Factories\Admin;
+
+use App\Models\Admin\SubComposerCategory;
+
+class SubComposerCategoryFactory extends \Illuminate\Database\Eloquent\Factories\Factory
+{
+    public function definition(): array
+    {
+        return ['name' => 'x'];
+    }
+}
+");
+        file_put_contents($modelPath, "<?php
+
+namespace App\Models\Admin;
+
+class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
+{
+    protected \$table = 'sub_composer_categories';
+}
+");
+
+        $request = [
+            'model' => 'SubComposerItem',
+            'column_types' => ['string', 'foreignId'],
+            'fields' => ['title', 'sub_composer_category_id'],
+            'constrains' => [null, 'Admin/SubComposerCategory'],
+            'input_types' => ['text', 'select'],
+            'requireds' => ['yes', 'yes'],
+            'uniques' => [null, null],
+            'select_options' => [null, null],
+            'generate_factory' => true,
+        ];
+
+        try {
+            (new FactoryGenerator)->generate($request);
+            (new ViewComposerGenerator)->generate($request);
+
+            $factory = file_get_contents(base_path('database/factories/SubComposerItemFactory.php'));
+            $this->assertStringContainsString("'sub_composer_category_id' => \App\Models\Admin\SubComposerCategory::factory()", $factory);
+
+            $provider = file_get_contents(app_path('Providers/ViewComposerServiceProvider.php'));
+            $this->assertStringContainsString('\App\Models\Admin\SubComposerCategory::select', $provider);
+            /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
+            token_get_all(code: $provider, flags: TOKEN_PARSE);
+        } finally {
+            @unlink($factoryPath);
+            @unlink($modelPath);
+            @unlink(base_path('database/factories/SubComposerItemFactory.php'));
+            @rmdir(base_path('database/factories/Admin'));
+            copy(__DIR__.'/../stubs/publish/providers/full-version/ViewComposerServiceProvider.stub', app_path('Providers/ViewComposerServiceProvider.php'));
+            Schema::dropIfExists('sub_composer_categories');
+        }
+    }
+
+    #[Test]
+    public function it_keeps_a_model_in_a_sub_folder_in_the_same_place(): void
+    {
+        $request = [
+            'model' => 'Admin/SubUnit',
+            'fields' => ['title'],
+            'column_types' => ['string'],
+            'input_types' => ['text'],
+            'requireds' => ['yes'],
+            'uniques' => [null],
+            'select_options' => [null],
+            'constrains' => [null],
+            'min_lengths' => [null],
+            'max_lengths' => [null],
+            'generate_factory' => true,
+            'generate_tests' => true,
+        ];
+
+        $requestFile = app_path('Http/Requests/Admin/SubUnits/StoreSubUnitRequest.php');
+        $factoryFile = database_path('factories/Admin/SubUnitFactory.php');
+        $testFile = base_path('tests/Feature/SubUnits/SubUnitTest.php');
+
+        try {
+            (new RequestGenerator)->generate($request);
+            (new FactoryGenerator)->generate($request);
+            (new TestGenerator)->generate($request);
+
+            $this->assertStringContainsString('namespace App\Http\Requests\Admin\SubUnits;', file_get_contents($requestFile));
+            $this->assertStringContainsString('namespace Database\Factories\Admin;', file_get_contents($factoryFile));
+            $this->assertStringContainsString('use App\Models\Admin\SubUnit;', file_get_contents($factoryFile));
+            $this->assertStringContainsString('use App\Models\Admin\SubUnit;', file_get_contents($testFile));
+        } finally {
+            @unlink($requestFile);
+            @rmdir(dirname($requestFile));
+            @unlink($factoryFile);
+            @rmdir(dirname($factoryFile));
+            @unlink($testFile);
+            @rmdir(dirname($testFile));
+        }
     }
 }

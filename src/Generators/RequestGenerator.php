@@ -19,10 +19,10 @@ class RequestGenerator
      *     files_sizes?: array<int>,
      *     mimes?: array<string>,
      *     column_types: array<string>,
-     *     select_options?: array<string>,
-     *     min_lengths: array<int>,
-     *     max_lengths: array<int>,
-     *     constrains?: array<string>
+     *     select_options?: array<string|null>,
+     *     min_lengths?: array<int|null>,
+     *     max_lengths?: array<int|null>,
+     *     constrains?: array<string|null>
      * } $request
      */
     public function generate(array $request): void
@@ -35,8 +35,8 @@ class RequestGenerator
         $namespace = $this->generateNamespace($path, $modelNamePluralPascalCase);
         $validations = $this->generateValidations($request, $model);
 
-        $this->generateStoreRequest($namespace, $modelSingularPascalCase, $validations);
-        $this->generateUpdateRequest($namespace, $modelSingularPascalCase, $validations, $request);
+        $this->generateStoreRequest($namespace, $modelSingularPascalCase, $validations, $path);
+        $this->generateUpdateRequest($namespace, $modelSingularPascalCase, $validations, $request, $path);
     }
 
     /**
@@ -254,7 +254,7 @@ class RequestGenerator
     /**
      * Generate and save the store request file.
      */
-    protected function generateStoreRequest(string $namespace, string $model, string $validations): void
+    protected function generateStoreRequest(string $namespace, string $model, string $validations, string $location = ''): void
     {
         $storeRequestTemplate = GeneratorUtils::replaceStub([
             'modelNamePascalCase' => "Store$model",
@@ -262,13 +262,13 @@ class RequestGenerator
             'namespace' => $namespace,
         ], 'request');
 
-        $this->saveRequestFile("Store{$model}Request.php", $storeRequestTemplate, $model);
+        $this->saveRequestFile("Store{$model}Request.php", $storeRequestTemplate, $model, $location);
     }
 
     /**
      * Generate and save the update request file.
      */
-    protected function generateUpdateRequest(string $namespace, string $model, string $validations, array $request): void
+    protected function generateUpdateRequest(string $namespace, string $model, string $validations, array $request, string $location = ''): void
     {
         $updateValidations = $this->prepareUpdateValidations($validations, $request);
 
@@ -279,7 +279,7 @@ class RequestGenerator
         ], 'request');
 
         if (GeneratorUtils::checkGeneratorVariant() != GeneratorVariant::SINGLE_FORM->value) {
-            $this->saveRequestFile("Update{$model}Request.php", $updateRequestTemplate, $model);
+            $this->saveRequestFile("Update{$model}Request.php", $updateRequestTemplate, $model, $location);
         }
     }
 
@@ -357,10 +357,11 @@ class RequestGenerator
     /**
      * Save the request file to the appropriate location.
      */
-    protected function saveRequestFile(string $filename, string $content, string $model): void
+    protected function saveRequestFile(string $filename, string $content, string $model, string $location = ''): void
     {
         $modelPluralPascalCase = GeneratorUtils::pluralPascalCase($model);
-        $path = app_path("/Http/Requests/$modelPluralPascalCase");
+        $location = $location !== '' ? $location.'/' : '';
+        $path = app_path("/Http/Requests/{$location}$modelPluralPascalCase");
         GeneratorUtils::checkFolder($path);
 
         $content = $this->importRuleFilePasswordClass($content);

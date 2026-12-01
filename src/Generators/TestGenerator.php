@@ -17,6 +17,7 @@ class TestGenerator
         $pluralKebab = GeneratorUtils::pluralKebabCase($model);
         $singularCamel = GeneratorUtils::singularCamelCase($model);
         $pluralPascal = GeneratorUtils::pluralPascalCase($model);
+        $location = GeneratorUtils::getModelLocation($request['model']);
 
         $path = base_path("tests/Feature/{$pluralPascal}");
         GeneratorUtils::checkFolder($path);
@@ -27,6 +28,7 @@ class TestGenerator
         $content = GeneratorUtils::replaceStub(
             replaces: [
                 '{{ modelName }}' => $name,
+                '{{ modelLocation }}' => $location !== '' ? $location.'\\' : '',
                 '{{ modelPluralPascal }}' => $pluralPascal,
                 '{{ modelPluralKebab }}' => $pluralKebab,
                 '{{ modelSingularCamel }}' => $singularCamel,
