@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use EvdigiIna\Generator\Enums\GeneratorType;
+use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Generators\ExportExcelGenerator;
 use EvdigiIna\Generator\Generators\FactoryGenerator;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
@@ -505,5 +507,57 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
 
             Schema::dropIfExists('api_units');
         }
+    }
+
+    #[Test]
+    public function it_rejects_a_foreign_id_without_a_related_model(): void
+    {
+        $modelName = 'OrphanField';
+
+        $payload = $this->orphanPayload($modelName);
+        $payload['fields'] = ['title', 'category_id'];
+        $payload['column_types'] = ['string', 'foreignId'];
+        $payload['input_types'] = ['text', 'select'];
+        $payload['constrains'] = [null, null];
+
+        $response = $this->postJson('/api-generators', $payload);
+
+        $response->assertUnprocessable();
+        $response->assertJsonValidationErrors(['constrains.1']);
+        $this->assertFileDoesNotExist(app_path("Models/{$modelName}.php"));
+        $this->assertSame([], glob(database_path('/migrations/*_create_'.GeneratorUtils::pluralSnakeCase($modelName).'_table.php')));
+    }
+
+    #[Test]
+    public function it_tells_the_command_which_field_needs_a_related_model(): void
+    {
+        $this->artisan('make:crud', [
+            'model' => 'OrphanCommand',
+            '--fields' => 'title:string,category_id:foreignId',
+        ])
+            ->expectsOutputToContain('is a foreignId')
+            ->assertFailed();
+    }
+
+    private function orphanPayload(string $modelName): array
+    {
+        return [
+            'model' => $modelName,
+            'generate_type' => GeneratorType::ALL->value,
+            'generate_variant' => GeneratorVariant::DEFAULT->value,
+            'header' => 'new',
+            'fields' => ['name'],
+            'column_types' => ['string'],
+            'input_types' => ['text'],
+            'requireds' => ['yes'],
+            'select_options' => [null],
+            'constrains' => [null],
+            'foreign_ids' => [null],
+            'on_update_foreign' => [null],
+            'on_delete_foreign' => [null],
+            'min_lengths' => [null],
+            'max_lengths' => [null],
+            'default_values' => [null],
+        ];
     }
 }

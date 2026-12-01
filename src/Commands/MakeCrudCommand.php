@@ -7,6 +7,7 @@ namespace EvdigiIna\Generator\Commands;
 use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use Illuminate\Console\Command;
+use Illuminate\Validation\ValidationException;
 
 class MakeCrudCommand extends Command
 {
@@ -34,6 +35,11 @@ class MakeCrudCommand extends Command
         try {
             $generatorService->generate($request);
             $this->info("Module '{$model}' generated successfully!");
+        } catch (ValidationException $e) {
+            $errors = $e->errors();
+            $this->error('Failed: '.(string) (reset($errors)[0] ?? $e->getMessage()));
+
+            return Command::FAILURE;
         } catch (\Throwable $e) {
             $this->error("Failed: {$e->getMessage()}");
 

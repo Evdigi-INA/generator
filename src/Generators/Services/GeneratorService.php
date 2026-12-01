@@ -28,6 +28,7 @@ use EvdigiIna\Generator\Generators\Views\ShowViewGenerator;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -47,6 +48,8 @@ class GeneratorService implements GeneratorServiceInterface
         if (GeneratorUtils::isGenerateApi() && ! $this->apiRouteAlreadyExists()) {
             abort(code: Response::HTTP_FORBIDDEN, message: 'You have not yet installed the API, to use this feature, you must be running the artisan command: "php artisan install:api".');
         }
+
+        $this->ensureForeignKeysHaveRelatedModels($request);
 
         $createdFiles = [];
         $migrationPath = null;
@@ -137,6 +140,8 @@ class GeneratorService implements GeneratorServiceInterface
      */
     public function onlyGenerateModelAndMigration(array $request): void
     {
+        $this->ensureForeignKeysHaveRelatedModels($request);
+
         $createdFiles = [];
 
         try {
@@ -211,6 +216,31 @@ class GeneratorService implements GeneratorServiceInterface
         $checkLaravelSanctum = str_contains($composerJson, 'sanctum');
 
         return $checkApiRoute && file_exists(base_path('/routes/api.php')) && $checkLaravelSanctum;
+    }
+
+    /**
+     * A foreignId without a related model used to crash with a TypeError deep in the model
+     * generator, so it is rejected with a message that names the field.
+     *
+     * @throws ValidationException
+     */
+    private function ensureForeignKeysHaveRelatedModels(array $request): void
+    {
+        foreach ($request['column_types'] ?? [] as $index => $type) {
+            if ($type !== 'foreignId') {
+                continue;
+            }
+
+            if (trim((string) ($request['constrains'][$index] ?? '')) !== '') {
+                continue;
+            }
+
+            $field = (string) ($request['fields'][$index] ?? 'unknown');
+
+            throw ValidationException::withMessages([
+                'constrains' => "The field \"{$field}\" is a foreignId, so it needs a related model, e.g. {$field}:foreignId:Category.",
+            ]);
+        }
     }
 
     /**
