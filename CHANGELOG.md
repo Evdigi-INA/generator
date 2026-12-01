@@ -10,6 +10,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this pr
 - The generated export route now carries the same `auth` middleware as the resource route, except for the simple and API variants.
 - `checkFilesAreSame()` no longer reports a migration for another table (`create_posts_comments_table` vs `posts`) as the same file.
 - `config/permission.php` and `config/generator.php` are updated whatever their line endings and trailing commas are, instead of being left untouched (CRLF) or corrupted (trailing comma).
+- `make:crud` writes the factory the generated model's `HasFactory` trait and the generated tests expect.
+- Generated tests post only the required fields with values that match their column type, assert validation errors only for required fields, and use `assertSoftDeleted` when the model is soft deletable.
+- The generated factory no longer contains a stray `"\r\n\t\t\t"` array entry.
 
 ## [0.5.0] — 2026-12-01
 

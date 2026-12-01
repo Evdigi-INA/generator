@@ -53,6 +53,7 @@ class MakeCrudCommand extends Command
             'generate_variant' => $this->option('variant'),
             'soft_delete' => $this->option('soft-deletes'),
             'generate_tests' => $this->option('tests'),
+            'generate_factory' => 'on',
             'fields' => $fields['fields'],
             'column_types' => $fields['column_types'],
             'input_types' => $fields['input_types'],
@@ -198,6 +199,7 @@ class MakeCrudCommand extends Command
             'is_simple_generator' => true,
             'soft_delete' => $this->option('soft-deletes'),
             'generate_tests' => $this->option('tests'),
+            'generate_factory' => 'on',
         ]);
 
         $generatorService->generate($request);

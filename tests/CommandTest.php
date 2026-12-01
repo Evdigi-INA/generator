@@ -48,6 +48,9 @@ class CommandTest extends TestCase
             '--variant' => 'default',
             '--no-interaction' => true,
         ])->assertSuccessful()->assertExitCode(0);
+
+        // The generated model uses HasFactory, so the factory must exist too.
+        $this->assertFileExists(database_path('factories/CliTestFactory.php'));
     }
 
     #[Test]

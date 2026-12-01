@@ -20,7 +20,7 @@ class FactoryGenerator
                     continue;
                 }
 
-                $fields .= var_export(str()->snake($field), true).' => '.$fakeValue.',".\r\n\t\t\t"';
+                $fields .= var_export(str()->snake($field), true).' => '.$fakeValue.",\r\n            ";
             }
 
             $modelPath = $path ? "$path\\" : '';

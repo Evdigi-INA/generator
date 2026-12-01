@@ -8,6 +8,7 @@ use EvdigiIna\Generator\Exceptions\GeneratorRollbackException;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
 use EvdigiIna\Generator\Generators\RouteGenerator;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
+use EvdigiIna\Generator\Generators\TestGenerator;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithViews;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -808,6 +809,39 @@ use Illuminate\Support\Facades\Route;
             }
 
             request()->merge(['generate_variant' => 'default']);
+        }
+    }
+
+    #[Test]
+    public function it_writes_a_test_that_matches_the_generated_validation(): void
+    {
+        $name = 'Generated'.$this->generateRandomString();
+        $plural = GeneratorUtils::pluralPascalCase(string: $name);
+        $path = base_path('tests/Feature/'.$plural.'/'.$name.'Test.php');
+
+        try {
+            (new TestGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'generate_tests' => true,
+                'soft_delete' => 'on',
+                'fields' => ['title', 'price'],
+                'column_types' => ['string', 'decimal'],
+                'requireds' => ['yes', 'no'],
+                'uniques' => [null, null],
+                'select_options' => [null, null],
+                'constrains' => [null, null],
+            ]);
+
+            $contents = file_get_contents($path);
+
+            $this->assertStringContainsString("'title' => 'Test title',", $contents);
+            $this->assertStringNotContainsString("'price'", $contents);
+            $this->assertStringContainsString("assertSessionHasErrors(['title'])", $contents);
+            $this->assertStringContainsString('assertSoftDeleted', $contents);
+            $this->assertStringNotContainsString('assertModelMissing', $contents);
+        } finally {
+            @unlink($path);
+            @rmdir(dirname($path));
         }
     }
 }
