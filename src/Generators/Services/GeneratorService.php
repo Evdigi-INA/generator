@@ -46,6 +46,8 @@ class GeneratorService implements GeneratorServiceInterface
 
         $createdFiles = [];
         $migrationPath = null;
+        $routeFile = null;
+        $routeBackup = null;
         $tableName = GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($request['model'], 'default'));
         $tableExistedBefore = Schema::hasTable($tableName);
 
@@ -87,6 +89,9 @@ class GeneratorService implements GeneratorServiceInterface
                 (new ViewComposerGenerator)->generate($request);
             }
 
+            $routeFile = base_path(GeneratorUtils::isGenerateApi() ? 'routes/api.php' : 'routes/web.php');
+            $routeBackup = file_exists($routeFile) ? file_get_contents($routeFile) : null;
+
             (new RouteGenerator)->generate($request);
             (new SeederGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('seeder', $request));
@@ -111,6 +116,7 @@ class GeneratorService implements GeneratorServiceInterface
             }
 
             $this->forgetMigrationRecord($migrationPath);
+            $this->restoreRouteFile($routeFile, $routeBackup);
 
             $this->cleanupCreatedFiles($createdFiles);
 
@@ -189,11 +195,14 @@ class GeneratorService implements GeneratorServiceInterface
      */
     public function apiRouteAlreadyExists(): bool
     {
-        $bootstrapApp = file_get_contents(base_path('/bootstrap/app.php'));
+        $bootstrapApp = $this->readFile(base_path('/bootstrap/app.php'));
+        $composerJson = $this->readFile(base_path('/composer.json'));
 
-        $checkApiRoute = (bool) str_contains($bootstrapApp, 'api') && str_contains($bootstrapApp, 'api.php') && str_contains($bootstrapApp, 'api:');
+        if ($bootstrapApp === '' || $composerJson === '') {
+            return false;
+        }
 
-        $composerJson = file_get_contents(base_path('/composer.json'));
+        $checkApiRoute = str_contains($bootstrapApp, 'api') && str_contains($bootstrapApp, 'api.php') && str_contains($bootstrapApp, 'api:');
 
         $checkLaravelSanctum = str_contains($composerJson, 'sanctum');
 
@@ -395,6 +404,40 @@ class GeneratorService implements GeneratorServiceInterface
         $config = config('database.migrations');
 
         return is_array($config) ? ($config['table'] ?? 'migrations') : ($config ?: 'migrations');
+    }
+
+    /**
+     * Read a file that may not exist, so a missing file is an empty answer instead of a warning.
+     */
+    private function readFile(string $path): string
+    {
+        if (! is_file($path)) {
+            return '';
+        }
+
+        $contents = file_get_contents($path);
+
+        return $contents === false ? '' : $contents;
+    }
+
+    /**
+     * Put the route file back the way it was before this generate ran.
+     */
+    private function restoreRouteFile(?string $routeFile, ?string $backup): void
+    {
+        if ($routeFile === null) {
+            return;
+        }
+
+        if ($backup === null) {
+            if (file_exists($routeFile)) {
+                unlink($routeFile);
+            }
+
+            return;
+        }
+
+        file_put_contents($routeFile, $backup);
     }
 
     /**

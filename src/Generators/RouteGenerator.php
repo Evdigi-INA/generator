@@ -49,12 +49,31 @@ class RouteGenerator
 
         $controllerClass .= GeneratorUtils::checkGeneratorVariant() == GeneratorVariant::SINGLE_FORM->value ? "->only(['index', 'store']);" : ';';
 
-        File::append(base_path(GeneratorUtils::isGenerateApi() ? 'routes/api.php' : 'routes/web.php'), $controllerClass);
+        $routeFile = base_path(GeneratorUtils::isGenerateApi() ? 'routes/api.php' : 'routes/web.php');
+
+        // Append once only, so generating the same model again keeps a single route line.
+        if (! $this->routeExists(routeFile: $routeFile, route: $controllerClass)) {
+            File::append($routeFile, $controllerClass);
+        }
 
         if (isset($request['generate_export']) && $request['generate_export'] == 'on') {
             $exportRoute = "\nRoute::get('/export/$modelNamePluralKebabCase', [$controllerPath, 'export'])->name('$modelNamePluralKebabCase.export');";
 
-            File::append(base_path(GeneratorUtils::isGenerateApi() ? 'routes/api.php' : 'routes/web.php'), $exportRoute);
+            if (! $this->routeExists(routeFile: $routeFile, route: $exportRoute)) {
+                File::append($routeFile, $exportRoute);
+            }
         }
+    }
+
+    /**
+     * Check whether the exact route line is already in the route file.
+     */
+    protected function routeExists(string $routeFile, string $route): bool
+    {
+        if (! file_exists($routeFile)) {
+            return false;
+        }
+
+        return str_contains(file_get_contents($routeFile), trim($route));
     }
 }

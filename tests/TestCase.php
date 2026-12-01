@@ -40,6 +40,12 @@ class TestCase extends \Orchestra\Testbench\TestCase
         // Generating a module rewrites this file, so start every test from the published stub.
         $this->afterApplicationCreated(function () {
             copy(__DIR__.'/../stubs/publish/config/full-version/generator.stub', config_path('generator.php'));
+
+            // Route generation appends to this file, so every test starts from an empty one.
+            file_put_contents(base_path('routes/web.php'), "<?php
+
+use Illuminate\Support\Facades\Route;
+");
         });
     }
 

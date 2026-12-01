@@ -38,6 +38,13 @@ class PermissionGenerator
             }
 
             $content = file_get_contents(filename: $path);
+
+            if (str_contains($content, "'group' => '$modelNamePlural'")) {
+                $this->insertRoleAndPermissions(model: $modelNameSingular);
+
+                return;
+            }
+
             $closingPattern = "\n    ],\n];";
             $pos = strrpos(haystack: $content, needle: $closingPattern);
 

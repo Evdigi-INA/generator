@@ -16,6 +16,13 @@ class ViewComposerGenerator
 
             $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
             $viewPath = GeneratorUtils::getModelLocation(model: $request['model']);
+            $path = app_path(path: 'Providers/ViewComposerServiceProvider.php');
+
+            if (! file_exists($path)) {
+                return;
+            }
+
+            $content = file_get_contents(filename: $path);
 
             foreach ($request['column_types'] as $i => $dataType) {
                 if ($dataType == 'foreignId') {
@@ -35,6 +42,13 @@ class ViewComposerGenerator
 
                     $fieldsSelect = isset($allColumns[1]) ? "'id', '{$allColumns[1]}'" : "'id'";
 
+                    $viewPathKey = $viewPath != '' ? str_replace(search: '\\', replace: '.', subject: strtolower(string: $viewPath)).'.' : '';
+
+                    // Skip a relation that is already composed, so a second run does not duplicate it.
+                    if (str_contains($content, "'{$viewPathKey}".GeneratorUtils::pluralKebabCase(string: $model).".create'")) {
+                        continue;
+                    }
+
                     if ($i > 1) {
                         $template .= "\t\t";
                     }
@@ -52,13 +66,10 @@ class ViewComposerGenerator
                     );
                 }
             }
-            $path = app_path(path: 'Providers/ViewComposerServiceProvider.php');
-
-            if (! file_exists($path)) {
+            if ($template === '') {
                 return;
             }
 
-            $content = file_get_contents(filename: $path);
             $lastBrace = strrpos(haystack: $content, needle: '}');
 
             if ($lastBrace === false) {

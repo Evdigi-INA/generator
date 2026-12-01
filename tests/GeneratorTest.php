@@ -6,6 +6,7 @@ use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Exceptions\GeneratorRollbackException;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
+use EvdigiIna\Generator\Generators\RouteGenerator;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithViews;
 use Illuminate\Support\Facades\DB;
@@ -645,6 +646,66 @@ PHP);
             }
 
             Schema::dropIfExists(GeneratorUtils::pluralSnakeCase($modelName));
+        }
+    }
+
+    #[Test]
+    public function it_does_not_add_the_same_route_twice(): void
+    {
+        $modelName = 'RouteDup'.$this->generateRandomString();
+        $routeFile = base_path('routes/web.php');
+        $existed = file_exists($routeFile);
+        $backup = $existed ? file_get_contents($routeFile) : null;
+
+        $request = $this->generatorPayload($modelName);
+        $route = '/routes/'.GeneratorUtils::pluralKebabCase($modelName);
+
+        try {
+            (new RouteGenerator)->generate($request);
+            (new RouteGenerator)->generate($request);
+
+            $contents = file_get_contents($routeFile);
+
+            $this->assertSame(1, substr_count($contents, "Route::resource('".GeneratorUtils::pluralKebabCase($modelName)."'"));
+            $this->assertSame(1, substr_count($contents, GeneratorUtils::pluralKebabCase($modelName)));
+        } finally {
+            if ($existed) {
+                file_put_contents($routeFile, $backup);
+            } else {
+                @unlink($routeFile);
+            }
+        }
+
+        $this->assertNotSame('', $route);
+    }
+
+    #[Test]
+    public function it_restores_the_route_file_when_the_migration_fails(): void
+    {
+        $modelName = 'RouteRollback'.$this->generateRandomString();
+        $routeFile = base_path('routes/web.php');
+        $backup = file_exists($routeFile) ? file_get_contents($routeFile) : null;
+
+        $request = $this->generatorPayload($modelName);
+        // Two columns with the same name reach the database, so the migration step fails.
+        $request['fields'] = ['name', 'name'];
+        $request['column_types'] = ['string', 'string'];
+        $request['validation_rules'] = ['required', 'required'];
+        $request['input_types'] = ['text', 'text'];
+
+        try {
+            (new GeneratorService)->generate($request);
+
+            $this->fail('The generator should have thrown.');
+        } catch (GeneratorRollbackException) {
+            $current = file_exists($routeFile) ? file_get_contents($routeFile) : null;
+
+            $this->assertSame($backup, $current);
+            $this->assertStringNotContainsString(GeneratorUtils::pluralKebabCase($modelName), (string) $current);
+        } finally {
+            if ($backup !== null) {
+                file_put_contents($routeFile, $backup);
+            }
         }
     }
 
