@@ -96,6 +96,7 @@ class SetSidebarType extends Command
         $bar->advance();
 
         $bar->setMessage(message: 'Writing to file...');
+        GeneratorUtils::checkFolder(path: resource_path(path: 'views/layouts'));
         file_put_contents(filename: resource_path(path: 'views/layouts/sidebar.blade.php'), data: $template);
         $bar->advance();
 
@@ -109,6 +110,7 @@ class SetSidebarType extends Command
         $bar->setMessage(message: 'Configuring dynamic sidebar...');
         $bar->start();
 
+        GeneratorUtils::checkFolder(path: resource_path(path: 'views/layouts'));
         file_put_contents(
             filename: resource_path(path: 'views/layouts/sidebar.blade.php'),
             data: GeneratorUtils::getStub(path: 'sidebar-dynamic')

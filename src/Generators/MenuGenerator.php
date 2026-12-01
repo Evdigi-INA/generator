@@ -14,7 +14,7 @@ class MenuGenerator
     {
         if (empty($request['is_simple_generator']) && ! GeneratorUtils::isGenerateApi()) {
             $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
-            $configSidebar = config(key: 'generator.sidebars');
+            $configSidebar = $this->currentSidebars();
 
             if ($request['header'] == 'new') {
                 $this->generateNewAllMenu(
@@ -57,13 +57,17 @@ class MenuGenerator
             model: $model
         );
 
+        if ($this->routeAlreadyExists(sidebars: $configSidebar, route: $newMenu['submenus'][0]['route'] ?? $newMenu['route'])) {
+            return;
+        }
+
         // push new menu to new config sidebar.menu
         $newConfigSidebar['menus'][] = $newMenu;
 
         // push new config sidebar to old config sidebar
         $configSidebar[] = $newConfigSidebar;
 
-        $stringCode = $this->convertJsonToArrayString(replace: $configSidebar);
+        $stringCode = $this->convertJsonToArrayString(replace: $this->removeDuplicates(sidebars: $configSidebar));
 
         $this->generateFile(jsonToArrayString: $stringCode);
     }
@@ -73,11 +77,7 @@ class MenuGenerator
      */
     protected function generateNewMenu(array $request, string $model, array $configSidebar): void
     {
-        // push to permissions on header
-        $configSidebar[$request['header']]['permissions'][] = GeneratorUtils::cleanSingularLowerCase(string: $model).' view';
-
-        // push new menu
-        $configSidebar[$request['header']]['menus'][] = $this->setNewMenu(
+        $newMenu = $this->setNewMenu(
             title: GeneratorUtils::cleanPluralUcWords(string: $request['new_menu'] ?? $model),
             icon: $request['new_icon'] ?? '<i class="bi bi-collection-fill"></i>',
             route: '/'.GeneratorUtils::pluralKebabCase(string: $model),
@@ -85,7 +85,21 @@ class MenuGenerator
             model: $model
         );
 
-        $stringCode = $this->convertJsonToArrayString(replace: $configSidebar);
+        if (! isset($configSidebar[$request['header']])) {
+            throw new RuntimeException(message: 'The selected sidebar header could not be found in config/generator.php.');
+        }
+
+        if ($this->routeAlreadyExists(sidebars: $configSidebar, route: $newMenu['submenus'][0]['route'] ?? $newMenu['route'])) {
+            return;
+        }
+
+        // push to permissions on header
+        $configSidebar[$request['header']]['permissions'][] = GeneratorUtils::cleanSingularLowerCase(string: $model).' view';
+
+        // push new menu
+        $configSidebar[$request['header']]['menus'][] = $newMenu;
+
+        $stringCode = $this->convertJsonToArrayString(replace: $this->removeDuplicates(sidebars: $configSidebar));
 
         $this->generateFile(jsonToArrayString: $stringCode);
     }
@@ -99,6 +113,15 @@ class MenuGenerator
         $indexMenu = $menu['menus'];
 
         $newPermission = GeneratorUtils::cleanSingularLowerCase(string: $model).' view';
+        $newRoute = '/'.GeneratorUtils::pluralKebabCase(string: $model);
+
+        if (! isset($configSidebar[$indexSidebar]['menus'][$indexMenu])) {
+            throw new RuntimeException(message: 'The selected menu could not be found in config/generator.php.');
+        }
+
+        if ($this->routeAlreadyExists(sidebars: $configSidebar, route: $newRoute)) {
+            return;
+        }
 
         if (count(value: $configSidebar[$indexSidebar]['menus'][$indexMenu]['submenus']) == 0) {
             // convert menu to submenu
@@ -116,7 +139,7 @@ class MenuGenerator
          */
         $configSidebar[$indexSidebar]['menus'][$indexMenu]['submenus'][] = [
             'title' => GeneratorUtils::cleanPluralUcWords(string: $model),
-            'route' => '/'.GeneratorUtils::pluralKebabCase(string: $model),
+            'route' => $newRoute,
             'permission' => $newPermission,
         ];
 
@@ -125,9 +148,136 @@ class MenuGenerator
         $configSidebar[$indexSidebar]['menus'][$indexMenu]['permission'] = null;
         $configSidebar[$indexSidebar]['menus'][$indexMenu]['permissions'][] = $newPermission;
 
-        $stringCode = $this->convertJsonToArrayString(replace: $configSidebar);
+        $stringCode = $this->convertJsonToArrayString(replace: $this->removeDuplicates(sidebars: $configSidebar));
 
         $this->generateFile(jsonToArrayString: $stringCode);
+    }
+
+    /**
+     * Read the sidebars from the config file instead of the boot-time config cache.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function currentSidebars(): array
+    {
+        $path = config_path('generator.php');
+
+        if (is_file($path)) {
+            if (function_exists('opcache_invalidate')) {
+                opcache_invalidate(filename: $path, force: true);
+            }
+
+            $config = include $path;
+
+            if (is_array($config) && is_array($config['sidebars'] ?? null)) {
+                return $config['sidebars'];
+            }
+        }
+
+        return (array) config(key: 'generator.sidebars');
+    }
+
+    /**
+     * Check whether a route is already listed, as a menu or as a submenu.
+     *
+     * @param  array<int, array<string, mixed>>  $sidebars
+     */
+    protected function routeAlreadyExists(array $sidebars, ?string $route): bool
+    {
+        if ($route === null) {
+            return false;
+        }
+
+        foreach ($sidebars as $sidebar) {
+            foreach ($sidebar['menus'] ?? [] as $menu) {
+                if (($menu['route'] ?? null) === $route) {
+                    return true;
+                }
+
+                foreach ($menu['submenus'] ?? [] as $submenu) {
+                    if (($submenu['route'] ?? null) === $route) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Drop repeated routes and permissions, so running a generator twice keeps the menu stable.
+     *
+     * @param  array<int, array<string, mixed>>  $sidebars
+     * @return array<int, array<string, mixed>>
+     */
+    protected function removeDuplicates(array $sidebars): array
+    {
+        $seenRoutes = [];
+
+        foreach ($sidebars as $sidebarIndex => $sidebar) {
+            $seenPermissions = [];
+            $existingPermissions = $sidebar['permissions'] ?? [];
+            $existingMenus = $sidebar['menus'] ?? [];
+
+            $sidebars[$sidebarIndex]['permissions'] = [];
+
+            foreach ($existingPermissions as $permission) {
+                if (is_string($permission) && ! isset($seenPermissions[$permission])) {
+                    $seenPermissions[$permission] = true;
+                    $sidebars[$sidebarIndex]['permissions'][] = $permission;
+                }
+            }
+
+            $menus = [];
+
+            foreach ($existingMenus as $menu) {
+                $route = $menu['route'] ?? null;
+
+                if ($route !== null && isset($seenRoutes[$route])) {
+                    continue;
+                }
+
+                if ($route !== null) {
+                    $seenRoutes[$route] = true;
+                }
+
+                $menuPermissions = [];
+                $menuPermissionsSeen = [];
+
+                foreach ($menu['permissions'] ?? [] as $permission) {
+                    if (is_string($permission) && ! isset($menuPermissionsSeen[$permission])) {
+                        $menuPermissionsSeen[$permission] = true;
+                        $menuPermissions[] = $permission;
+                    }
+                }
+
+                $menu['permissions'] = $menuPermissions;
+
+                $submenus = [];
+
+                foreach ($menu['submenus'] ?? [] as $submenu) {
+                    $submenuRoute = $submenu['route'] ?? null;
+
+                    if ($submenuRoute !== null && isset($seenRoutes[$submenuRoute])) {
+                        continue;
+                    }
+
+                    if ($submenuRoute !== null) {
+                        $seenRoutes[$submenuRoute] = true;
+                    }
+
+                    $submenus[] = $submenu;
+                }
+
+                $menu['submenus'] = $submenus;
+                $menus[] = $menu;
+            }
+
+            $sidebars[$sidebarIndex]['menus'] = $menus;
+        }
+
+        return array_values($sidebars);
     }
 
     /**
@@ -192,7 +342,7 @@ class MenuGenerator
         ] : [
             'title' => GeneratorUtils::cleanPluralUcWords(string: $title),
             'icon' => $icon,
-            'route' => '/'.str(string: GeneratorUtils::pluralKebabCase(string: $route))->remove('/'),
+            'route' => '/'.str(string: $route)->remove('/'),
             'permission' => GeneratorUtils::cleanSingularLowerCase(string: $model).' view',
             'permissions' => [],
             'submenus' => [],
