@@ -2,6 +2,7 @@
 
 namespace EvdigiIna\Generator\Generators;
 
+use Composer\InstalledVersions;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Generators\Interfaces\GeneratorUtilsInterface;
 use Exception;
@@ -476,11 +477,7 @@ class GeneratorUtils implements GeneratorUtilsInterface
      */
     public static function checkPackage(string $name): bool
     {
-        if (self::getComposerPackage($name) == '{') {
-            return false;
-        }
-
-        return true;
+        return InstalledVersions::isInstalled($name);
     }
 
     /**
@@ -511,6 +508,12 @@ class GeneratorUtils implements GeneratorUtilsInterface
     public static function getComposerPackage(string $name): string
     {
         $composer = file_get_contents(base_path('composer.json'));
+
+        // Str::after() returns the whole haystack when the needle is missing, which used
+        // to make every absent package look installed.
+        if (! str_contains($composer, '"'.$name.'"')) {
+            return '{';
+        }
 
         return str($composer)->after('"'.$name.'": "')->before('"');
     }

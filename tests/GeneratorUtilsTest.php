@@ -203,4 +203,19 @@ class GeneratorUtilsTest extends TestCase
         $this->assertSame('Admin\Sub', GeneratorUtils::getModelLocation('Admin/Sub/Category'));
         $this->assertSame('Admin', GeneratorUtils::getModelLocation('Admin\Category'));
     }
+
+    #[Test]
+    public function it_reports_an_absent_package_as_missing(): void
+    {
+        $this->assertFalse(GeneratorUtils::checkPackage(name: 'some/package-that-does-not-exist'));
+        $this->assertSame('{', GeneratorUtils::getComposerPackage(name: 'some/package-that-does-not-exist'));
+    }
+
+    #[Test]
+    public function it_reports_an_installed_package_as_installed(): void
+    {
+        // InstalledVersions knows about the vendor folder, even when the application
+        // composer.json does not declare the package itself.
+        $this->assertTrue(GeneratorUtils::checkPackage(name: 'laravel/framework'));
+    }
 }
