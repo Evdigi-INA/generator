@@ -54,7 +54,7 @@ class ImageServiceV2 implements ImageServiceInterfaceV2
     /**
      * Deletes an image from the specified disk.
      */
-    public function delete(string $path, ?string $image, string $disk = 'storage.local'): bool
+    public function delete(string $path, ?string $image, string $disk = 'storage.public'): bool
     {
         if (! $image) {
             return false;

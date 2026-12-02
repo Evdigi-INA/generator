@@ -124,7 +124,7 @@ class ModelGenerator
                     $castImages .= GeneratorUtils::replaceStub(replaces: [
                         'fieldCamelCase' => str(string: $field)->camel(),
                         'path' => GeneratorUtils::pluralKebabCase(string: $field),
-                        'disk' => config(key: 'generator.image.disk', default: 'storage.local'),
+                        'disk' => config(key: 'generator.image.disk') ?? 'storage.public',
                         'defaultImage' => config(key: 'generator.image.default', default: 'https://placehold.co/300?text=No+Image+Available'),
                         'fieldSnakeCase' => str()->snake($field),
                         'fieldPascalCase' => GeneratorUtils::pascalCase(string: $field),
@@ -163,7 +163,9 @@ class ModelGenerator
             'protectedHidden' => $protectedHidden,
             'pluralSnakeCase' => GeneratorUtils::pluralSnakeCase(string: $model),
             'castImages' => $castImages,
-            'importCastImage' => "use Illuminate\Database\Eloquent\Casts\Attribute;\nuse App\Generators\Services\ImageServiceV2;\n",
+            'importCastImage' => $castImages !== ''
+                ? "use Illuminate\Database\Eloquent\Casts\Attribute;\nuse App\Generators\Services\ImageServiceV2;\n"
+                : '',
             'hasSoftDelete' => ! empty($request['soft_delete'])
                 ? 'use SoftDeletes;'
                 : '',

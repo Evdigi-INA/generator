@@ -133,3 +133,14 @@ Audit Model/Migration/View menemukan 12 masalah; 11 diperbaiki, satu sengaja dil
 - **Stub `option-boolean`**: ada kutip penutup nyasar setelah `</option>`, merusak HTML select boolean.
 - **Dilewati**: `ImageServiceV2` yang direferensikan generator gambar belum ikut di-publish oleh `generator:install`. Perbaikannya menambah file publish baru — di luar cakupan perbaikan.
 - Verifikasi paket: 144 test / 327 assertion, PHPStan "No errors", Pint passed. Test baru: `it_marks_a_migration_unique_and_keeps_a_zero_default`, `it_does_not_treat_a_max_length_as_decimal_precision`, `it_never_overwrites_a_migration_from_the_same_second`, `it_renders_a_default_value_as_a_single_fallback`.
+
+## Status eksekusi: temuan ImageServiceV2 (2026-12-02)
+
+Sisa temuan #10 (dependency model hasil generate) dikerjakan:
+
+- **Import hanya saat ada field file**: `ModelGenerator` dulu selalu menulis `use ...\Casts\Attribute;` + `use App\Generators\Services\ImageServiceV2;` ke setiap model. Sekarang `importCastImage` kosong bila tidak ada field `file`.
+- **Default disk disamakan**: fallback di `ModelGenerator` dan `ControllerGenerator` (termasuk `getFormattedValue` dan `publicOrStorage`) kini `'storage.public'` dan tahan terhadap config `null` (`config(...) ?? 'storage.public'`). `ImageServiceV2::delete()` dan `ImageServiceInterfaceV2::delete()` memakai default yang sama dengan `upload()` (`'storage.public'`), tidak lagi `'storage.local'`/`'local'`.
+- **Exit code publish command tunggal**: `PublishImageServiceV2Command` dan `PublishUtilsCommand` kini mengembalikan `int`, memeriksa exit code `Artisan::call()`, mencetak `Publishing failed: ... (exit code ...)`, dan tidak lagi menampilkan pesan sukses palsu.
+- **Stub mati dihapus**: `stubs/models/cast-image.stub` memakai `ImageService` (v1) dan tidak terjangkau `GeneratorUtils::getStub()`; file itu dihapus. Stub aktif tetap `stubs/shared/model-cast.stub`.
+- Catatan: klaim "ImageServiceV2 belum di-publish" sudah tidak berlaku — `generator-utils` memuat `Services/ImageServiceV2` + interface dan dipublish pada instalasi simple maupun full. `intervention/image` tetap hanya `suggest` karena semua pemakaian dijaga `isInterventionAvailable()`.
+- Verifikasi paket: 147 test / 339 assertion, PHPStan "No errors", Pint passed. Test baru: `it_imports_the_image_service_only_when_a_model_has_a_file_field`, `it_falls_back_to_the_public_disk_when_the_config_is_missing`, `it_reports_a_failed_vendor_publish_from_the_single_tag_commands`.

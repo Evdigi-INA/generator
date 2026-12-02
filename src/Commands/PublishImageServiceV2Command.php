@@ -24,33 +24,45 @@ class PublishImageServiceV2Command extends Command
     /**
      * Execute the console command.
      */
-    public function handle(): void
+    public function handle(): int
     {
         $this->info(string: 'Preparing to publish Image Service v2...');
 
-        $this->executeWithProgress(
+        if ($this->executeWithProgress(
             command: 'vendor:publish --tag=image-service-v2',
             message: 'Publishing Image Service files'
-        );
+        ) === Command::FAILURE) {
+            return Command::FAILURE;
+        }
 
         $this->info(string: 'Image Service v2 published successfully!');
         $this->line(string: 'The enhanced image processing service is now ready for use.');
+
+        return Command::SUCCESS;
     }
 
     /**
      * Execute command with progress feedback.
      */
-    protected function executeWithProgress(string $command, string $message): void
+    protected function executeWithProgress(string $command, string $message): int
     {
         $bar = $this->output->createProgressBar(max: 1);
         $bar->setFormat(format: " %message%\n %current%/%max% [%bar%] %percent:3s%%");
         $bar->setMessage(message: $message);
         $bar->start();
 
-        Artisan::call(command: $command);
+        $exitCode = Artisan::call(command: $command);
         $bar->advance();
 
         $bar->finish();
         $this->newLine();
+
+        if ($exitCode !== Command::SUCCESS) {
+            $this->error(string: "Publishing failed: {$command} (exit code {$exitCode})");
+
+            return Command::FAILURE;
+        }
+
+        return Command::SUCCESS;
     }
 }

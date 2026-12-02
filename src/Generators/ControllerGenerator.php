@@ -304,7 +304,7 @@ class ControllerGenerator
                         'middlewareName' => GeneratorUtils::isGenerateApi() ? "'auth:sanctum'," : "'auth',",
                         'useExportNamespace' => $this->generateExportNamespace(request: $request),
                         'exportFunction' => $this->generateExportFunction(request: $request),
-                        'disk' => config(key: 'generator.image.disk', default: 'storage.local'),
+                        'disk' => config(key: 'generator.image.disk') ?? 'storage.public',
                     ],
                     stubName: GeneratorUtils::getControllerStubByGeneratorVariant(withUploadFile: true)
                 );
@@ -350,7 +350,7 @@ class ControllerGenerator
                     'modelNameCleanSingular' => $modelNameCleanSingular,
                     'modelNameCleanPlural' => $modelNameCleanPlural,
                     'relations' => $relations,
-                    'publicOrStorage' => config(key: 'generator.image.disk', default: 'storage'),
+                    'publicOrStorage' => config(key: 'generator.image.disk') ?? 'storage.public',
                     'middlewareName' => GeneratorUtils::isGenerateApi() ? "'auth:sanctum'," : "'auth',",
                     'exportFunction' => $this->generateExportFunction(request: $request),
                     'useExportNamespace' => $this->generateExportNamespace(request: $request),
@@ -392,7 +392,7 @@ class ControllerGenerator
             'fieldSingularCamelCase' => GeneratorUtils::singularCamelCase(string: $field),
             'defaultImage' => '$'.GeneratorUtils::singularCamelCase(string: $model).'?->'.str(string: $field)->snake(),
             'fieldCamelCase' => GeneratorUtils::singularCamelCase(string: $field),
-            'disk' => config(key: 'generator.image.disk'),
+            'disk' => config(key: 'generator.image.disk') ?? 'storage.public',
         ];
 
         if ($model) {

@@ -840,6 +840,57 @@ PHP);
         }
     }
 
+    #[Test]
+    public function it_imports_the_image_service_only_when_a_model_has_a_file_field(): void
+    {
+        $withoutFile = 'NoImageImport'.$this->generateRandomString();
+        $this->postJson('/simple-generators', $this->generatorPayload($withoutFile))->assertCreated();
+
+        $this->assertStringNotContainsString(
+            'use App\Generators\Services\ImageServiceV2;',
+            (string) file_get_contents(app_path("Models/$withoutFile.php"))
+        );
+
+        $withFile = 'ImageImport'.$this->generateRandomString();
+        $payload = $this->generatorPayload($withFile);
+        $payload['fields'] = ['photo'];
+        $payload['input_types'] = ['file'];
+        $payload['file_types'] = ['image'];
+        $payload['files_sizes'] = ['1024'];
+
+        $this->postJson('/simple-generators', $payload)->assertCreated();
+
+        $model = (string) file_get_contents(app_path("Models/$withFile.php"));
+        $this->assertStringContainsString('use App\Generators\Services\ImageServiceV2;', $model);
+        $this->assertStringContainsString("disk: '", $model);
+    }
+
+    #[Test]
+    public function it_falls_back_to_the_public_disk_when_the_config_is_missing(): void
+    {
+        $config = $this->app['config'];
+        $disk = $config->get('generator.image.disk');
+        $modelName = 'DefaultDisk'.$this->generateRandomString();
+
+        unset($config['generator.image.disk']);
+
+        try {
+            $payload = $this->generatorPayload($modelName);
+            $payload['fields'] = ['photo'];
+            $payload['input_types'] = ['file'];
+            $payload['file_types'] = ['image'];
+            $payload['files_sizes'] = ['1024'];
+
+            $this->postJson('/simple-generators', $payload)->assertCreated();
+
+            $model = (string) file_get_contents(app_path("Models/$modelName.php"));
+            $this->assertStringContainsString("disk: 'storage.public'", $model);
+            $this->assertStringNotContainsString("disk: 'storage.local'", $model);
+        } finally {
+            $config->set('generator.image.disk', $disk);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
