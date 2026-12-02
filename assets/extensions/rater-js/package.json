@@ -29,16 +29,5 @@
     "email": "fredrik.olsson2@outlook.com",
     "url": "https://github.com/fredolss"
   },
-  "license": "MIT",
-  "devDependencies": {
-    "@babel/core": "^7.5.0",
-    "@babel/preset-env": "^7.5.2",
-    "babelify": "^10.0.0",
-    "browserify": "^16.3.0",
-    "browserify-css": "^0.15.0",
-    "ignore-styles": "^5.0.1",
-    "jsdom": "^22.1.0",
-    "mocha": "^12.0.3",
-    "sinon": "^7.3.2"
-  }
+  "license": "MIT"
 }
