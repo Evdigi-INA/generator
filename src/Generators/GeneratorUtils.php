@@ -7,6 +7,7 @@ use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Generators\Interfaces\GeneratorUtilsInterface;
 use Exception;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 
 class GeneratorUtils implements GeneratorUtilsInterface
 {
@@ -34,7 +35,7 @@ class GeneratorUtils implements GeneratorUtilsInterface
             }
         }
 
-        throw new \RuntimeException("Stub not found: {$path} (target: {$target})");
+        throw new RuntimeException("Stub not found: {$path} (target: {$target})");
     }
 
     /**
@@ -548,7 +549,7 @@ class GeneratorUtils implements GeneratorUtilsInterface
         $composer = file_get_contents(base_path('composer.json'));
 
         if ($composer === false) {
-            return '{';
+            throw new RuntimeException(message: 'Unable to read composer.json.');
         }
 
         // Str::after() returns the whole haystack when the needle is missing, which used

@@ -4,6 +4,7 @@ namespace EvdigiIna\Generator\Generators;
 
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 use Illuminate\Support\Facades\File;
+use RuntimeException;
 
 class RouteGenerator
 {
@@ -78,6 +79,10 @@ class RouteGenerator
 
         $content = file_get_contents($routeFile);
 
-        return $content !== false && str_contains($content, trim($route));
+        if ($content === false) {
+            throw new RuntimeException(message: "Unable to read {$routeFile}.");
+        }
+
+        return str_contains($content, trim($route));
     }
 }

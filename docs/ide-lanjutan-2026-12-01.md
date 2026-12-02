@@ -103,15 +103,14 @@ Untuk nilai fitur: **2 (soft deletes)**.
 - **`generate_variant` tak dikenal — selesai**: sebelumnya string sembarang diterima dan menghasilkan CRUD setengah jadi. Sekarang `Rule::enum(GeneratorVariant::class)`. Test: `it_rejects_an_unknown_generate_variant`.
 - **`make:crud` menimpa file lama — selesai**: command tidak memanggil `checkFilesAreSame()`, jadi model/controller yang sudah ada ditimpa dan, bila langkah berikutnya gagal, ikut dihapus saat rollback. Command sekarang berhenti dengan daftar konflik sebelum menulis. Test: `it_refuses_to_overwrite_an_existing_model_from_the_command`.
 - **Rollback file bersama — selesai**: `config/generator.php`, `config/permission.php`, `DatabaseSeeder.php`, `ViewComposerServiceProvider.php`, dan `sidebar.blade.php` ditulis ulang tanpa backup sehingga gagal di tengah meninggalkan file setengah jadi. `GeneratorService` kini mengambil snapshot sebelum generate dan mengembalikannya di catch. Test: `it_restores_the_files_that_were_rewritten_when_the_migration_fails`.
-- **`PublishApiCommand` — selesai sebagian**: tag `generator-request-api` tidak pernah didaftarkan (yang ada `generator-request-auth-api`), jadi memilih "include user and role resources" tidak menyalin request auth. Tag diperbaiki dan append `routes/api.php` (serta `routes/web.php` di `generator:install full`) tidak lagi menggandakan route saat dijalankan ulang. Exit code `Artisan::call()` di dalam progress masih diabaikan.
+- **`PublishApiCommand` — selesai**: tag `generator-request-api` tidak pernah didaftarkan (yang ada `generator-request-auth-api`), jadi memilih "include user and role resources" tidak menyalin request auth. Tag diperbaiki dan append `routes/api.php` (serta `routes/web.php` di `generator:install full`) tidak lagi menggandakan route saat dijalankan ulang. Exit code `Artisan::call()` di dalam progress sekarang dipropagasikan (lihat bagian status di bawah).
 - **Validasi input sidebar — selesai**: judul/header berisi kutip tunggal (mis. `What's new`) merusak `sidebar.blade.php` yang di-generate. Nilai kini di-escape dengan `addcslashes()` sebelum masuk string PHP.
 - **Route & UI kecil**: `get-sidebar-menus/{index}` diberi `whereNumber('index')`; select menu sidebar di-enable lagi saat ajax gagal; pesan error server dirender dengan `.text()` (bukan HTML); pilihan file type `mimes` di form kini benar-benar bisa dipilih (`class="form-select file-types"` + opsi `mimes`).
 - Verifikasi paket: 130 test / 302 assertion, PHPStan "No errors", Pint passed.
 
 ### Sisa yang belum dikerjakan
 
-- PHPStan level 8 (129 error) dan job CI `--prefer-lowest` masih seperti sebelumnya.
-- Audit generator inti (Model/Migration/View) baru dimulai; temuan yang sudah diperbaiki dicatat di bagian berikutnya.
+Daftar ini sudah tidak berlaku: PHPStan level 8, job CI `--prefer-lowest`, dan audit generator inti semuanya selesai. Lihat bagian status di bawah untuk kondisi terakhir.
 
 ## Status eksekusi: rollback permission & exit code publish (2026-12-02)
 
@@ -154,3 +153,10 @@ Sisa temuan #10 (dependency model hasil generate) dikerjakan:
 - **Penjagaan tetap berisik**: file yang gagal dibaca pada `PermissionGenerator`, `SeederGenerator`, dan `ViewComposerGenerator` sekarang melempar `RuntimeException` (dan ikut rollback), bukan dilewati diam-diam. `MenuGenerator` menolak indeks sidebar/menu non-numerik, bukan memakai `0`.
 - **Sisa kecil**: token `publicOrStorage` yang mati dihapus; docblock `checkFilesAreSame()` diperbarui.
 - Verifikasi paket: 148 test / 431 assertion, PHPStan level 8 "No errors", Pint passed. Test baru: `it_rejects_a_menu_index_that_is_not_numeric`; helper `readFile()`/`artisanCommand()` menambah assertion per pembacaan file.
+
+## Status eksekusi: Dependabot, CI strict, dan jalur gagal (2026-12-02)
+
+- **Dependabot Composer tidak pernah jalan**: `.github/dependabot.yml` memakai `directory: "composer.json"`, nilai yang tidak valid untuk ekosistem `composer`. Semua PR Dependabot yang pernah ada hanya `npm_and_yarn` di `assets/extensions/*`, sehingga update `yajra/laravel-datatables-oracle` dan dev-dependency tidak pernah dibuat. Sekarang `directory: "/"`.
+- **Flag strict PHPUnit di CI**: job `test` dan `test-lowest` menjalankan `vendor/bin/phpunit --fail-on-warning --fail-on-deprecation --fail-on-risky --fail-on-notice`. Suite saat ini lolos seluruh flag, jadi deprecation PHPUnit/PHP 8.4 akan menggagalkan PR sejak sekarang.
+- **Jalur gagal-senyap ditutup**: `RouteGenerator::routeExists()` melempar `RuntimeException` bila `routes/*.php` gagal dibaca (sebelumnya dianggap "route belum ada" lalu menambah route duplikat), dan `GeneratorUtils::getComposerPackage()` melempar `RuntimeException` bila `composer.json` gagal dibaca (sebelumnya mengembalikan `'{'` yang membuat `installed:check` melaporkan "package not installed").
+- Verifikasi paket: 148 test / 431 assertion, PHPStan level 8 "No errors", Pint passed.
