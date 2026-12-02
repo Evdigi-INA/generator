@@ -317,6 +317,34 @@ class GeneratorUtils implements GeneratorUtilsInterface
     }
 
     /**
+     * Name Eloquent uses for the belongsTo relation of a foreign key column.
+     * Derived from the column so two foreign keys to the same table stay distinct.
+     */
+    public static function relationNameFromField(string $field): string
+    {
+        $field = str()->snake($field);
+
+        return (string) (str($field)->endsWith('_id') ? str($field)->beforeLast('_id')->camel() : str($field)->camel());
+    }
+
+    /**
+     * A path with the namespace separator used by getModelLocation() turned into a
+     * directory separator, which is what the filesystem helpers expect on every OS.
+     */
+    public static function toDirectorySeparators(string $path): string
+    {
+        return str_replace(search: chr(92), replace: '/', subject: $path);
+    }
+
+    /**
+     * A model location usable as a filesystem path.
+     */
+    public static function getModelLocationPath(string $model): string
+    {
+        return self::toDirectorySeparators(path: self::getModelLocation(model: $model));
+    }
+
+    /**
      * Converts camelCase string to have spaces between each.
      */
     public static function fromCamelCase(string $string): string

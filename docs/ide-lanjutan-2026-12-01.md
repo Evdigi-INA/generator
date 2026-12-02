@@ -94,3 +94,42 @@ Untuk nilai fitur: **2 (soft deletes)**.
 - **Dependency stubs — selesai**: `composer.json` mendapat `suggest` untuk `spatie/laravel-permission`, `laravel/fortify`, `intervention/image-laravel`, dan `maatwebsite/excel`. Paket-paket itu tidak dipakai `src/` (Spatie dan Excel dijaga `class_exists`), hanya oleh stub yang di-publish, jadi tidak dinaikkan ke `require`.
 - **CI dikeraskan**: `concurrency` dengan `cancel-in-progress`, cache Composer di keempat job, dan `composer validate --strict` di job Pint. Job `--prefer-lowest` belum ditambahkan karena matriks Laravel 11 masih diblokir advisory keamanan.
 - Verifikasi paket: 124 test / 286 assertion, PHPStan "No errors", Pint passed.
+
+## Status eksekusi: perbaikan bug batch 2 (2026-12-02)
+
+- **`mimes` crash — selesai**: `RequestGenerator::buildMimesValidation()` memanggil `implode(',', $string)` padahal form web dan command sama-sama mengirim satu string `pdf,docx`, jadi field `file` dengan tipe `mimes` selalu gagal (`TypeError`). Test: `it_generates_a_mimes_file_field_from_the_command`.
+- **Unique pada update — selesai**: rule `'unique:tabel,kolom'` tidak mengabaikan record yang sedang diedit, sehingga menyimpan nilai yang tidak diubah selalu gagal "already taken". Sekarang rule mendapat `,{id}` dari `request()->segment(index: 2|3)` untuk setiap field yang dicentang unique (bukan hanya `email`). Test: `it_ignores_the_current_record_on_update_for_unique_fields`.
+- **Array paralel pendek — selesai**: request hanya memvalidasi `fields`, sehingga `column_types`/`input_types`/`requireds`/dll yang lebih pendek lolos dan generator membaca index yang tidak ada → 500 setelah sebagian file ditulis. `withValidator()` kini membandingkan panjang setiap array yang dikirim dengan `fields` dan mengembalikan 422. Test: `it_rejects_parallel_arrays_that_are_shorter_than_the_fields`.
+- **`generate_variant` tak dikenal — selesai**: sebelumnya string sembarang diterima dan menghasilkan CRUD setengah jadi. Sekarang `Rule::enum(GeneratorVariant::class)`. Test: `it_rejects_an_unknown_generate_variant`.
+- **`make:crud` menimpa file lama — selesai**: command tidak memanggil `checkFilesAreSame()`, jadi model/controller yang sudah ada ditimpa dan, bila langkah berikutnya gagal, ikut dihapus saat rollback. Command sekarang berhenti dengan daftar konflik sebelum menulis. Test: `it_refuses_to_overwrite_an_existing_model_from_the_command`.
+- **Rollback file bersama — selesai**: `config/generator.php`, `config/permission.php`, `DatabaseSeeder.php`, `ViewComposerServiceProvider.php`, dan `sidebar.blade.php` ditulis ulang tanpa backup sehingga gagal di tengah meninggalkan file setengah jadi. `GeneratorService` kini mengambil snapshot sebelum generate dan mengembalikannya di catch. Test: `it_restores_the_files_that_were_rewritten_when_the_migration_fails`.
+- **`PublishApiCommand` — selesai sebagian**: tag `generator-request-api` tidak pernah didaftarkan (yang ada `generator-request-auth-api`), jadi memilih "include user and role resources" tidak menyalin request auth. Tag diperbaiki dan append `routes/api.php` (serta `routes/web.php` di `generator:install full`) tidak lagi menggandakan route saat dijalankan ulang. Exit code `Artisan::call()` di dalam progress masih diabaikan.
+- **Validasi input sidebar — selesai**: judul/header berisi kutip tunggal (mis. `What's new`) merusak `sidebar.blade.php` yang di-generate. Nilai kini di-escape dengan `addcslashes()` sebelum masuk string PHP.
+- **Route & UI kecil**: `get-sidebar-menus/{index}` diberi `whereNumber('index')`; select menu sidebar di-enable lagi saat ajax gagal; pesan error server dirender dengan `.text()` (bukan HTML); pilihan file type `mimes` di form kini benar-benar bisa dipilih (`class="form-select file-types"` + opsi `mimes`).
+- Verifikasi paket: 130 test / 302 assertion, PHPStan "No errors", Pint passed.
+
+### Sisa yang belum dikerjakan
+
+- PHPStan level 8 (129 error) dan job CI `--prefer-lowest` masih seperti sebelumnya.
+- Audit generator inti (Model/Migration/View) baru dimulai; temuan yang sudah diperbaiki dicatat di bagian berikutnya.
+
+## Status eksekusi: rollback permission & exit code publish (2026-12-02)
+
+- **Permission DB ikut di-rollback**: `GeneratorService` menyimpan daftar nama permission sebelum generate (`snapshotPermissionNames()`, membaca `config('permission.table_names.permissions')`, default `permissions`) dan, bila generate gagal, menghapus baris yang namanya belum ada saat snapshot (`deletePermissionsCreatedSince()`). Pivot `role_has_permissions`/`model_has_permissions` ikut dibersihkan dan cache Spatie di-flush bila `PermissionRegistrar` tersedia. Semuanya dijaga `Schema::hasTable()` + `try/catch`, jadi paket tetap jalan tanpa spatie/laravel-permission. Test: `tests/GeneratorServiceRollbackTest.php`.
+- **Exit code `vendor:publish` di progress bar**: `executeWithProgress()` di `PublishAllFiles` dan `PublishApiCommand` kini mengembalikan `Command::FAILURE` bila ada perintah yang gagal, menyebut perintah dan exit code-nya, dan pemanggil berhenti sebelum menambah route atau menaikkan `generator.cache` counter. `PublishApiCommand::handle()` mengembalikan `int` dan `verifyApiInstallation()` mengembalikan `bool` (tidak lagi `exit(1)` di tengah command). `generator:install full/simple` juga meneruskan hasilnya. Test: `tests/PublishCommandTest.php`; test lama `it_can_run_generator_install_full_command` diganti `it_refuses_the_full_install_when_required_packages_are_missing` karena sekarang dependensi yang hilang benar-benar menghasilkan exit 1.
+- Verifikasi paket: 140 test / 318 assertion, PHPStan "No errors", Pint passed.
+
+## Status eksekusi: audit generator inti (2026-12-02)
+
+Audit Model/Migration/View menemukan 12 masalah; 11 diperbaiki, satu sengaja dilewati.
+
+- **Relasi `belongsTo` tanpa `foreignKey`**: `ModelGenerator` hanya memakai nama model relasi, jadi dua foreign key ke tabel yang sama menghasilkan dua method dengan nama identik, dan kolom yang tidak bernama `<model>_id` tidak cocok. Sekarang method dinamai dari kolom (`author_id` → `author()`, `editor_id` → `editor()`) lewat `GeneratorUtils::relationNameFromField()` dan `belongsTo(..., foreignKey: '<kolom>')` selalu eksplisit. Index/Show/Controller/ExportExcel memakai nama relasi yang sama untuk eager load dan `data:` kolom.
+- **Path model memakai separator namespace**: `getModelLocation()` mengembalikan `\` yang hanya berfungsi sebagai pemisah direktori di Windows. Ditambah `GeneratorUtils::getModelLocationPath()` (+ `toDirectorySeparators()`), dipakai semua generator yang menulis ke `app_path()`/`resource_path()`/`database_path()` (Controller, Factory, Seeder, ExportExcel, Create/Edit/Index/Show/Action/Form view).
+- **Default value hilang**: `FormViewGenerator::getFormattedValue()` menghasilkan ternary yang tidak valid (`{{ $model->x ? {{ ... }} : 'draft' }}`), sehingga default tidak pernah tampil. Sekarang satu ekspresi `(model ? nilai : old()) ?? 'default'`, berlaku juga untuk date/time/week/month, textarea, dan range (atribut `value`).
+- **Nilai default `"0"` dibuang migration**: `if ($defaultValue)` menganggap `"0"` kosong. Sekarang dicek `!== null && !== ''`.
+- **`max_lengths` dipakai untuk semua tipe kolom**: `decimal(8)`/`date(8)` rusak. Panjang kini hanya dipasang untuk kolom `string`/`char` dan input selain `range`.
+- **Kolom unik tidak unik di database**: centang "unique" hanya menambah validasi request, bukan index. Migration kini menambahkan `->unique()` (email tetap otomatis).
+- **Migration bertabrakan dalam detik yang sama**: dua modul yang di-generate berurutan menulis nama file yang sama dan file pertama tertimpa. `uniqueMigrationName()` menambahkan sufiks `_1`, `_2`, dst. (memakai `now()` agar bisa diuji dengan `Carbon::setTestNow`).
+- **Stub `option-boolean`**: ada kutip penutup nyasar setelah `</option>`, merusak HTML select boolean.
+- **Dilewati**: `ImageServiceV2` yang direferensikan generator gambar belum ikut di-publish oleh `generator:install`. Perbaikannya menambah file publish baru — di luar cakupan perbaikan.
+- Verifikasi paket: 144 test / 327 assertion, PHPStan "No errors", Pint passed. Test baru: `it_marks_a_migration_unique_and_keeps_a_zero_default`, `it_does_not_treat_a_max_length_as_decimal_precision`, `it_never_overwrites_a_migration_from_the_same_second`, `it_renders_a_default_value_as_a_single_fallback`.

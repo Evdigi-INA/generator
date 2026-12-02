@@ -165,7 +165,10 @@ class RequestGenerator
      */
     protected function buildMimesValidation(string $validation, array $request, int $index): string
     {
-        $mimes = implode(',', $request['mimes'][$index]);
+        // The web form and the command both send one comma separated string per row.
+        $mimes = is_array($request['mimes'][$index])
+            ? implode(',', $request['mimes'][$index])
+            : $request['mimes'][$index];
         $size = $request['files_sizes'][$index];
 
         return $validation."'mimes:$mimes', 'size:$size', ";
@@ -291,8 +294,34 @@ class RequestGenerator
         $updateValidations = $validations;
         $updateValidations = $this->handlePasswordFields($updateValidations, $request);
         $updateValidations = $this->handleImageFields($updateValidations, $request);
+        $updateValidations = $this->handleStringUniqueFields($updateValidations, $request);
 
         return $this->handleEmailFields($updateValidations, $request);
+    }
+
+    /**
+     * Skip the current record when a plain unique rule is checked, so saving an
+     * unchanged value on update does not fail with "already taken".
+     */
+    protected function handleStringUniqueFields(string $validations, array $request): string
+    {
+        $segment = GeneratorUtils::isGenerateApi() ? 3 : 2;
+        $table = GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($request['model'], 'default'));
+
+        foreach ($request['uniques'] ?? [] as $index => $unique) {
+            if (empty($unique) || ($request['input_types'][$index] ?? null) === 'email') {
+                continue;
+            }
+
+            $column = str($request['fields'][$index])->snake();
+            $validations = str_replace(
+                "'unique:{$table},{$column}'",
+                "'unique:{$table},{$column},'.request()->segment(index: {$segment})",
+                $validations
+            );
+        }
+
+        return $validations;
     }
 
     /**

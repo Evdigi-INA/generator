@@ -15,6 +15,7 @@ use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use EvdigiIna\Generator\Generators\TestGenerator;
 use EvdigiIna\Generator\Generators\ViewComposerGenerator;
 use EvdigiIna\Generator\Generators\Views\CreateViewGenerator;
+use EvdigiIna\Generator\Generators\Views\FormViewGenerator;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
@@ -616,5 +617,36 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             'max_lengths' => [null],
             'default_values' => [null],
         ];
+    }
+
+    #[Test]
+    public function it_renders_a_default_value_as_a_single_fallback(): void
+    {
+        $name = 'DefaultForm'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $viewFile = resource_path("views/$plural/include/form.blade.php");
+
+        try {
+            (new FormViewGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'fields' => ['status'],
+                'column_types' => ['string'],
+                'input_types' => ['text'],
+                'requireds' => ['no'],
+                'select_options' => [''],
+                'min_lengths' => [],
+                'max_lengths' => [],
+                'default_values' => ['draft'],
+            ]);
+
+            $contents = file_get_contents($viewFile);
+
+            $this->assertStringContainsString("?? 'draft'", $contents);
+            $this->assertStringNotContainsString('? {{ $', $contents);
+        } finally {
+            @unlink($viewFile);
+            @rmdir(resource_path("views/$plural/include"));
+            @rmdir(resource_path("views/$plural"));
+        }
     }
 }

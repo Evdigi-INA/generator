@@ -13,6 +13,7 @@ class ActionViewGenerator
     {
         $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
         $path = GeneratorUtils::getModelLocation(model: $request['model']);
+        $pathOnDisk = GeneratorUtils::getModelLocationPath(model: $request['model']);
 
         $modelNamePluralKebabCase = GeneratorUtils::pluralKebabCase(string: $model);
         $modelNameSingularLowercase = GeneratorUtils::cleanSingularLowerCase(string: $model);
@@ -26,7 +27,7 @@ class ActionViewGenerator
         );
 
         if ($path != '') {
-            $fullPath = resource_path(path: '/views/'.strtolower(string: $path)."/$modelNamePluralKebabCase/include");
+            $fullPath = resource_path(path: '/views/'.strtolower(string: $pathOnDisk)."/$modelNamePluralKebabCase/include");
 
             GeneratorUtils::checkFolder(path: $fullPath);
 

@@ -10,6 +10,7 @@ class ModelGenerator
     public function generate(array $request): void
     {
         $path = GeneratorUtils::getModelLocation(model: $request['model']);
+        $pathOnDisk = GeneratorUtils::getModelLocationPath(model: $request['model']);
         $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
         $modelNameSingularPascalCase = GeneratorUtils::singularPascalCase(string: $model);
 
@@ -78,11 +79,9 @@ class ModelGenerator
                      * Named after the column, not the related model, so two foreign keys to
                      * the same table do not produce the same method twice.
                      */
-                    $relationName = str($field)->endsWith('_id')
-                        ? str($field)->beforeLast('_id')->camel()
-                        : str($field)->camel();
+                    $relationName = GeneratorUtils::relationNameFromField(field: $field);
 
-                    $foreign_id = isset($request['foreign_ids'][$i]) ? ", '".$request['foreign_ids'][$i]."'" : '';
+                    $foreignKey = $request['foreign_ids'][$i] ?? str()->snake($field);
 
                     if ($i > 0) {
                         $relations .= "\t";
@@ -104,12 +103,12 @@ class ModelGenerator
                      *
                      * public function product()
                      * {
-                     *     return $this->belongsTo(\App\Models\Main\Product::class);
+                     *     return $this->belongsTo(\App\Models\Main\Product::class, foreignKey: 'product_id')
                      *                              or
-                     *     return $this->belongsTo(\App\Models\Product::class);
+                     *     return $this->belongsTo(\App\Models\Product::class, foreignKey: 'product_id')
                      * }
                      */
-                    $relations .= "\n\tpublic function ".$relationName."(): \Illuminate\Database\Eloquent\Relations\BelongsTo\n\t{\n\t\treturn \$this->belongsTo(related: ".$constrainPath.'::class'.$foreign_id.");\n\t}";
+                    $relations .= "\n\tpublic function ".$relationName."(): \Illuminate\Database\Eloquent\Relations\BelongsTo\n\t{\n\t\treturn \$this->belongsTo(related: ".$constrainPath."::class, foreignKey: '".$foreignKey."');\n\t}";
                     break;
             }
 
@@ -176,7 +175,7 @@ class ModelGenerator
         if (! $path) {
             file_put_contents(filename: app_path(path: "/Models/$modelNameSingularPascalCase.php"), data: $template);
         } else {
-            $fullPath = app_path(path: "/Models/$path");
+            $fullPath = app_path(path: "/Models/$pathOnDisk");
             GeneratorUtils::checkFolder(path: $fullPath);
             file_put_contents(filename: "$fullPath/$modelNameSingularPascalCase.php", data: $template);
         }

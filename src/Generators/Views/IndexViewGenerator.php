@@ -13,6 +13,7 @@ class IndexViewGenerator
     {
         $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
         $path = GeneratorUtils::getModelLocation(model: $request['model']);
+        $pathOnDisk = GeneratorUtils::getModelLocationPath(model: $request['model']);
 
         $modelNamePluralUcWords = GeneratorUtils::cleanPluralUcWords($model);
         $modelNamePluralKebabCase = GeneratorUtils::pluralKebabCase($model);
@@ -91,9 +92,11 @@ class IndexViewGenerator
                      *    name: 'user.name'
                      * }
                      */
+                    $relationName = GeneratorUtils::relationNameFromField(field: $field);
+
                     $tdColumns .= "{
-                    data: '".GeneratorUtils::singularSnakeCase($constrainModel)."',
-                    name: '".GeneratorUtils::singularSnakeCase($constrainModel).'.'.GeneratorUtils::getColumnAfterId($constrainModel)."'
+                    data: '".$relationName."',
+                    name: '".$relationName.'.'.GeneratorUtils::getColumnAfterId($constrainModel)."'
                 },";
                 } else {
                     /**
@@ -136,7 +139,7 @@ class IndexViewGenerator
                 file_put_contents(resource_path("/views/$modelNamePluralKebabCase/index.blade.php"), $template);
                 break;
             default:
-                $fullPath = resource_path('/views/'.strtolower($path)."/$modelNamePluralKebabCase");
+                $fullPath = resource_path('/views/'.strtolower(string: $pathOnDisk)."/$modelNamePluralKebabCase");
                 GeneratorUtils::checkFolder($fullPath);
                 file_put_contents("$fullPath/index.blade.php", $template);
                 break;

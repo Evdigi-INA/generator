@@ -3,9 +3,11 @@
 namespace EvdigiIna\Generator\Http\Requests;
 
 use EvdigiIna\Generator\Enums\GeneratorType;
+use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Enum;
+use Illuminate\Validation\Validator;
 
 class StoreSimpleGeneratorRequest extends FormRequest
 {
@@ -15,6 +17,37 @@ class StoreSimpleGeneratorRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Every field row carries one entry in each of these arrays; a short array
+     * would reach an unguarded index in the generators and fail with a 500
+     * after some files were already written.
+     *
+     * @var array<int, string>
+     */
+    protected array $parallelArrays = [
+        'column_types', 'input_types', 'requireds', 'uniques', 'select_options',
+        'constrains', 'foreign_ids', 'on_update_foreign', 'on_delete_foreign',
+        'min_lengths', 'max_lengths', 'steps', 'default_values', 'mimes',
+        'files_sizes', 'file_types',
+    ];
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $fieldCount = count((array) $this->input('fields'));
+
+            foreach ($this->parallelArrays as $key) {
+                if (! $this->has($key)) {
+                    continue;
+                }
+
+                if (count((array) $this->input($key)) !== $fieldCount) {
+                    $validator->errors()->add($key, "The {$key} must have the same number of entries as the fields.");
+                }
+            }
+        });
     }
 
     /**
@@ -67,7 +100,7 @@ class StoreSimpleGeneratorRequest extends FormRequest
             'soft_delete' => ['nullable', 'in:1,0,true,false'],
             'generate_tests' => ['nullable', 'in:1,0,on'],
             'uniques.*' => ['nullable', 'in:1,0,on'],
-            'generate_variant' => ['required'],
+            'generate_variant' => ['required', new Enum(GeneratorVariant::class)],
             'generate_export' => ['nullable'],
             'target' => ['nullable', 'in:blade'],
         ];

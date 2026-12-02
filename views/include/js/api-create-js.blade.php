@@ -326,9 +326,10 @@
 
             $(`#tbl-field tbody tr:eq(${index}) td:eq(4)`).append(`
             <div class="form-group mt-2 form-file-types">
-                <select name="file_types[]" class="form-select" required>
+                <select name="file_types[]" class="form-select file-types" required>
                     <option value="" disabled selected>-- Select file type --</option>
                     <option value="image">Image</option>
+                    <option value="mimes">Mimes</option>
                 </select>
             </div>
             <div class="form-group form-file-sizes mt-2">
@@ -535,10 +536,10 @@
                 $?.each(xhr?.responseJSON?.errors, function(key, value) {
                     if (Array.isArray(value)) {
                         value.forEach((v, i) => {
-                            validationUl.append(`<li class="m-0 p-0">${v}</li>`)
+                            $('<li class="m-0 p-0">').text(v).appendTo(validationUl)
                         })
                     } else {
-                        validationUl.append(`<li class="m-0 p-0">${value}</li>`)
+                        $('<li class="m-0 p-0">').text(value).appendTo(validationUl)
                     }
                 })
                 $('#validation-errors').show()

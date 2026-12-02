@@ -6,10 +6,12 @@ use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Exceptions\GeneratorRollbackException;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
+use EvdigiIna\Generator\Generators\MigrationGenerator;
 use EvdigiIna\Generator\Generators\RouteGenerator;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use EvdigiIna\Generator\Generators\TestGenerator;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithViews;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
@@ -90,6 +92,31 @@ class GeneratorTest extends TestCase
     {
         $this->postJson('/simple-generators', [])
             ->assertStatus(422);
+    }
+
+    #[Test]
+    public function it_rejects_parallel_arrays_that_are_shorter_than_the_fields(): void
+    {
+        $payload = $this->generatorPayload('ShortArray'.$this->generateRandomString());
+        $payload['fields'] = ['name', 'slug'];
+        $payload['input_types'] = ['text', 'text'];
+        $payload['requireds'] = ['yes', 'yes'];
+        $payload['column_types'] = ['string'];
+
+        $this->postJson('/simple-generators', $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('column_types');
+    }
+
+    #[Test]
+    public function it_rejects_an_unknown_generate_variant(): void
+    {
+        $payload = $this->generatorPayload('UnknownVariant'.$this->generateRandomString());
+        $payload['generate_variant'] = 'Default';
+
+        $this->postJson('/simple-generators', $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('generate_variant');
     }
 
     #[Test]
@@ -212,6 +239,43 @@ class GeneratorTest extends TestCase
         $requestContent = file_get_contents($requestPath);
         $this->assertStringContainsString("'unique:", $requestContent);
         $this->assertStringContainsString(",email'", $requestContent);
+    }
+
+    #[Test]
+    public function it_ignores_the_current_record_on_update_for_unique_fields(): void
+    {
+        $modelName = 'UpdateUnique'.$this->generateRandomString();
+
+        $this->postJson('/simple-generators', [
+            'model' => $modelName,
+            'generate_type' => GeneratorType::ALL->value,
+            'generate_variant' => GeneratorVariant::DEFAULT->value,
+            'fields' => ['name', 'slug'],
+            'column_types' => ['string', 'string'],
+            'input_types' => ['text', 'text'],
+            'requireds' => ['yes', 'yes'],
+            'uniques' => ['1', null],
+            'select_options' => [null, null],
+            'constrains' => [null, null],
+            'foreign_ids' => [null, null],
+            'on_update_foreign' => [null, null],
+            'on_delete_foreign' => [null, null],
+            'min_lengths' => [null, null],
+            'max_lengths' => [null, null],
+            'mimes' => [null, null],
+            'files_sizes' => [null, null],
+            'file_types' => [null, null],
+            'steps' => [null, null],
+            'default_values' => [null, null],
+        ])->assertCreated();
+
+        $table = GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($modelName, 'default'));
+        $updateRequest = app_path('Http/Requests/'.GeneratorUtils::pluralPascalCase($modelName)."/Update{$modelName}Request.php");
+
+        $this->assertStringContainsString(
+            "'unique:{$table},name,'.request()->segment(index: 2)",
+            (string) file_get_contents($updateRequest)
+        );
     }
 
     #[Test]
@@ -742,6 +806,40 @@ PHP);
         }
     }
 
+    #[Test]
+    public function it_restores_the_files_that_were_rewritten_when_the_migration_fails(): void
+    {
+        $modelName = 'SharedRollback'.$this->generateRandomString();
+        $configFile = config_path('generator.php');
+        $sidebarFile = resource_path('views/layouts/sidebar.blade.php');
+        $configBackup = (string) file_get_contents($configFile);
+        $sidebarBackup = file_exists($sidebarFile) ? (string) file_get_contents($sidebarFile) : null;
+
+        $request = $this->generatorPayload($modelName);
+        $request['fields'] = ['name', 'name'];
+        $request['column_types'] = ['string', 'string'];
+        $request['input_types'] = ['text', 'text'];
+        $request['requireds'] = ['yes', 'yes'];
+
+        try {
+            (new GeneratorService)->generate($request);
+
+            $this->fail('The generator should have thrown.');
+        } catch (GeneratorRollbackException) {
+            $this->assertSame($configBackup, (string) file_get_contents($configFile));
+
+            if ($sidebarBackup !== null) {
+                $this->assertSame($sidebarBackup, (string) file_get_contents($sidebarFile));
+            }
+        } finally {
+            file_put_contents($configFile, $configBackup);
+
+            if ($sidebarBackup !== null) {
+                file_put_contents($sidebarFile, $sidebarBackup);
+            }
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -922,6 +1020,92 @@ uses(Tests\TestCase::class)->in('Feature');
             @unlink($path);
             @unlink($pestMarker);
             @rmdir(dirname($path));
+        }
+    }
+
+    #[Test]
+    public function it_marks_a_migration_unique_and_keeps_a_zero_default(): void
+    {
+        $name = 'MigrationFlags'.$this->generateRandomString();
+
+        $path = (new MigrationGenerator)->generate([
+            'model' => str($name)->snake()->toString(),
+            'fields' => ['code', 'position'],
+            'column_types' => ['string', 'integer'],
+            'input_types' => ['text', 'number'],
+            'requireds' => ['yes', 'no'],
+            'uniques' => ['1', null],
+            'select_options' => [null, null],
+            'constrains' => [null, null],
+            'default_values' => [null, '0'],
+        ]);
+
+        try {
+            $contents = file_get_contents($path);
+
+            $this->assertStringContainsString("->string('code')->unique()", $contents);
+            $this->assertStringContainsString("->default('0')", $contents);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[Test]
+    public function it_does_not_treat_a_max_length_as_decimal_precision(): void
+    {
+        $name = 'MigrationPrecision'.$this->generateRandomString();
+
+        $path = (new MigrationGenerator)->generate([
+            'model' => str($name)->snake()->toString(),
+            'fields' => ['price'],
+            'column_types' => ['decimal'],
+            'input_types' => ['number'],
+            'requireds' => ['yes'],
+            'uniques' => [null],
+            'select_options' => [null],
+            'constrains' => [null],
+            'max_lengths' => ['8'],
+            'default_values' => [null],
+        ]);
+
+        try {
+            $contents = file_get_contents($path);
+
+            $this->assertStringContainsString("->decimal('price')", $contents);
+            $this->assertStringNotContainsString("->decimal('price', 8)", $contents);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[Test]
+    public function it_never_overwrites_a_migration_from_the_same_second(): void
+    {
+        Carbon::setTestNow('2026-01-01 00:00:00');
+        $name = 'MigrationSame'.$this->generateRandomString();
+        $payload = [
+            'model' => str($name)->snake()->toString(),
+            'fields' => ['title'],
+            'column_types' => ['string'],
+            'input_types' => ['text'],
+            'requireds' => ['yes'],
+            'uniques' => [null],
+            'select_options' => [null],
+            'constrains' => [null],
+            'default_values' => [null],
+        ];
+
+        $first = (new MigrationGenerator)->generate($payload);
+        $second = (new MigrationGenerator)->generate($payload);
+
+        try {
+            $this->assertNotSame($first, $second);
+            $this->assertFileExists($first);
+            $this->assertFileExists($second);
+        } finally {
+            Carbon::setTestNow();
+            @unlink($first);
+            @unlink($second);
         }
     }
 }

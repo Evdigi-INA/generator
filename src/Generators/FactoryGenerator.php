@@ -24,7 +24,7 @@ class FactoryGenerator
             }
 
             $modelPath = $path ? "$path\\" : '';
-            $factoryPath = $path ? "$path/" : '';
+            $factoryPath = $path ? GeneratorUtils::getModelLocationPath(model: $request['model']).'/' : '';
 
             $replaces = [
                 'modelPath' => "App\Models\\$modelPath".$modelNameSingularPascalCase,

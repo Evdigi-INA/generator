@@ -33,6 +33,18 @@ class MakeCrudCommand extends Command
 
         $request = $this->buildRequest($model);
 
+        $existing = $generatorService->checkFilesAreSame($request);
+
+        if (count($existing) > 0) {
+            foreach ($existing as $conflict) {
+                $this->error((string) reset($conflict));
+            }
+
+            $this->line('Delete the existing files or pick another model name.');
+
+            return Command::FAILURE;
+        }
+
         try {
             $generatorService->generate($request);
             $this->info("Module '{$model}' generated successfully!");

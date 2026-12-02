@@ -30,6 +30,7 @@ class FormViewGenerator
     {
         $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
         $path = GeneratorUtils::getModelLocation(model: $request['model']);
+        $pathOnDisk = GeneratorUtils::getModelLocationPath(model: $request['model']);
 
         $template = $this->buildFormTemplate(request: $request, modelNameSingularCamelCase: GeneratorUtils::singularCamelCase(string: $model));
         $this->saveFormTemplate(path: $path, modelNamePluralKebabCase: GeneratorUtils::pluralKebabCase(string: $model), template: $template);
@@ -223,11 +224,12 @@ class FormViewGenerator
                 inputType: $request['input_types'][$index],
                 field: $field,
                 modelNameSingularCamelCase: $modelNameSingularCamelCase,
-                required: $request['requireds'][$index]
+                required: $request['requireds'][$index],
+                defaultValue: $request['default_values'][$index]
             ),
-            'textarea' => $this->generateTextareaInput(field: $field, modelNameSingularCamelCase: $modelNameSingularCamelCase, required: $request['requireds'][$index]),
+            'textarea' => $this->generateTextareaInput(field: $field, modelNameSingularCamelCase: $modelNameSingularCamelCase, required: $request['requireds'][$index], defaultValue: $request['default_values'][$index]),
             'file' => $this->generateFileInput(field: $field, modelNameSingularCamelCase: $modelNameSingularCamelCase, required: $request['requireds'][$index], defaultValue: $request['default_values'][$index]),
-            'range' => $this->generateRangeInput(field: $field, required: $request['requireds'][$index], min: $request['min_lengths'][$index], max: $request['max_lengths'][$index], step: $request['steps'][$index]),
+            'range' => $this->generateRangeInput(field: $field, required: $request['requireds'][$index], min: $request['min_lengths'][$index], max: $request['max_lengths'][$index], step: $request['steps'][$index], defaultValue: $request['default_values'][$index]),
             'hidden' => $this->generateHiddenInput(fieldSnakeCase: $fieldSnakeCase, defaultValue: $request['default_values'][$index]),
             'password' => $this->generatePasswordInput(field: $field, modelNameSingularCamelCase: $modelNameSingularCamelCase, required: $request['requireds'][$index]),
             default => $this->setInputTypeTemplate(
@@ -249,11 +251,11 @@ class FormViewGenerator
      */
     protected function getFormattedValue(?string $defaultValue, string $modelNameSingularCamelCase, string $fieldSnakeCase): string
     {
-        $value = "{{ isset($$modelNameSingularCamelCase) ? $$modelNameSingularCamelCase->$fieldSnakeCase : old(key: '$fieldSnakeCase') }}";
+        $fallback = ($defaultValue !== null && $defaultValue !== '')
+            ? ' ?? '.var_export($defaultValue, true)
+            : '';
 
-        return $defaultValue
-            ? "$value ? $value : '".$defaultValue."' }}"
-            : $value;
+        return "{{ (isset($$modelNameSingularCamelCase) ? $$modelNameSingularCamelCase->$fieldSnakeCase : old(key: '$fieldSnakeCase'))".$fallback.' }}';
     }
 
     /**
@@ -264,7 +266,7 @@ class FormViewGenerator
      * If the default value is empty, the old value will be used as a fallback.
      * If the old value is also empty, the field will be empty.
      */
-    protected function handleDateTimeFields(string $inputType, string $field, string $modelNameSingularCamelCase, string $required): string
+    protected function handleDateTimeFields(string $inputType, string $field, string $modelNameSingularCamelCase, string $required, ?string $defaultValue = null): string
     {
         $fieldSnakeCase = $this->getFieldSnakeCase(field: $field);
         $formatMap = [
@@ -275,7 +277,11 @@ class FormViewGenerator
             'month' => 'Y-m',
         ];
 
-        $formatValue = "{{ isset($$modelNameSingularCamelCase) && $".$modelNameSingularCamelCase."?->$fieldSnakeCase ? $".$modelNameSingularCamelCase.'?->'.$fieldSnakeCase."?->format('".$formatMap[$inputType]."') : old(key: '$fieldSnakeCase') }}";
+        $fallback = ($defaultValue !== null && $defaultValue !== '')
+            ? ' ?? '.var_export($defaultValue, true)
+            : '';
+
+        $formatValue = "{{ (isset($$modelNameSingularCamelCase) && $".$modelNameSingularCamelCase."?->$fieldSnakeCase ? $".$modelNameSingularCamelCase.'?->'.$fieldSnakeCase."?->format('".$formatMap[$inputType]."') : old(key: '$fieldSnakeCase'))".$fallback.' }}';
 
         return $this->setInputTypeTemplate(
             field: $field,
@@ -434,15 +440,22 @@ class FormViewGenerator
      * model attribute. It applies necessary transformations to the field name
      * and model name to fit the required template format.
      */
-    protected function generateTextareaInput(string $field, string $modelNameSingularCamelCase, string $required): string
+    protected function generateTextareaInput(string $field, string $modelNameSingularCamelCase, string $required, ?string $defaultValue = null): string
     {
+        $fieldSnakeCase = $this->getFieldSnakeCase(field: $field);
+
         return GeneratorUtils::replaceStub(
             replaces: [
                 'fieldKebabCase' => $this->getFieldKebabCase(field: $field),
                 'fieldUppercase' => GeneratorUtils::cleanUcWords(string: $field),
                 'modelName' => $modelNameSingularCamelCase,
                 'nullable' => $this->isRequired(required: $required),
-                'fieldSnakeCase' => $this->getFieldSnakeCase(field: $field),
+                'fieldSnakeCase' => $fieldSnakeCase,
+                'formatValue' => $this->getFormattedValue(
+                    defaultValue: $defaultValue,
+                    modelNameSingularCamelCase: $modelNameSingularCamelCase,
+                    fieldSnakeCase: $fieldSnakeCase
+                ),
             ],
             stubName: 'views/forms/textarea'
         );
@@ -479,13 +492,14 @@ class FormViewGenerator
      * If the default value is empty, the old value will be used as a fallback.
      * If the old value is also empty, the field will be empty.
      */
-    protected function generateRangeInput(string $field, string $required, ?string $min, ?string $max, ?string $step): string
+    protected function generateRangeInput(string $field, string $required, ?string $min, ?string $max, ?string $step, ?string $defaultValue = null): string
     {
         return GeneratorUtils::replaceStub(
             replaces: [
                 'min' => $min,
                 'max' => $max,
                 'step' => $step ? 'step="'.$step.'"' : '',
+                'value' => $defaultValue !== null && $defaultValue !== '' ? 'value="'.$defaultValue.'"' : '',
                 'fieldSnakeCase' => GeneratorUtils::singularSnakeCase(string: $field),
                 'fieldUcWords' => GeneratorUtils::cleanUcWords(string: $field),
                 'fieldKebabCase' => $this->getFieldKebabCase(field: $field),
@@ -538,8 +552,10 @@ class FormViewGenerator
      */
     protected function saveFormTemplate(?string $path, string $modelNamePluralKebabCase, string $template): void
     {
+        $folder = $path ? GeneratorUtils::toDirectorySeparators(path: $path) : '';
+
         $fullPath = $path
-            ? resource_path(path: '/views/'.strtolower(string: $path)."/$modelNamePluralKebabCase/include")
+            ? resource_path(path: '/views/'.strtolower(string: $folder)."/$modelNamePluralKebabCase/include")
             : resource_path(path: "/views/$modelNamePluralKebabCase/include");
 
         GeneratorUtils::checkFolder(path: $fullPath);

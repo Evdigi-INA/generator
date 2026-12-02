@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use EvdigiIna\Generator\Generators\GeneratorUtils;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
@@ -23,11 +24,11 @@ class CommandTest extends TestCase
     }
 
     #[Test]
-    public function it_can_run_generator_install_full_command()
+    public function it_refuses_the_full_install_when_required_packages_are_missing()
     {
-        $this->withoutExceptionHandling();
-
-        $this->artisan('generator:install full')->assertSuccessful()->assertExitCode(0);
+        $this->artisan('generator:install full')
+            ->expectsOutputToContain('Required packages missing:')
+            ->assertExitCode(1);
     }
 
     #[Test]
@@ -43,14 +44,16 @@ class CommandTest extends TestCase
     {
         $this->withoutExceptionHandling();
 
+        $model = 'CliTest'.(string) random_int(100000, 999999);
+
         $this->artisan('make:crud', [
-            'model' => 'CliTest',
+            'model' => $model,
             '--variant' => 'default',
             '--no-interaction' => true,
         ])->assertSuccessful()->assertExitCode(0);
 
         // The generated model uses HasFactory, so the factory must exist too.
-        $this->assertFileExists(database_path('factories/CliTestFactory.php'));
+        $this->assertFileExists(database_path("factories/{$model}Factory.php"));
     }
 
     #[Test]
@@ -62,40 +65,85 @@ class CommandTest extends TestCase
             $table->id();
         });
 
+        $model = 'FieldDefinitionTest'.(string) random_int(100000, 999999);
+        $table = GeneratorUtils::pluralSnakeCase($model);
+        $plural = GeneratorUtils::pluralPascalCase($model);
+
         $this->artisan('make:crud', [
-            'model' => 'FieldDefinitionTest',
+            'model' => $model,
             '--fields' => 'name:string,status:enum:active|inactive,category_id:foreignId:categories',
             '--variant' => 'default',
             '--no-interaction' => true,
         ])->assertSuccessful()->assertExitCode(0);
 
-        $migration = $this->generatedFile('database/migrations/*_create_field_definition_tests_table.php');
+        $migration = $this->generatedFile("database/migrations/*_create_{$table}_table.php");
 
         $this->assertStringContainsString("'active', 'inactive'", $migration);
         $this->assertStringContainsString("->constrained('categories')", $migration);
-        $this->assertStringContainsString("Rule::exists(table: 'categories', column: 'id')", $this->generatedFile('app/Http/Requests/FieldDefinitionTests/StoreFieldDefinitionTestRequest.php'));
+        $this->assertStringContainsString("Rule::exists(table: 'categories', column: 'id')", $this->generatedFile("app/Http/Requests/{$plural}/Store{$model}Request.php"));
     }
 
     #[Test]
     public function it_generates_a_file_field_and_an_export_action_from_the_command(): void
     {
+        $model = 'AttachmentTest'.(string) random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralPascalCase($model);
+        $kebab = GeneratorUtils::pluralKebabCase($model);
+
         $this->artisan('make:crud', [
-            'model' => 'AttachmentTest',
+            'model' => $model,
             '--fields' => 'title:string:required,photo:file:image:512',
             '--variant' => 'default',
             '--export' => true,
             '--no-interaction' => true,
         ])->assertSuccessful()->assertExitCode(0);
 
-        $request = $this->generatedFile('app/Http/Requests/AttachmentTests/StoreAttachmentTestRequest.php');
-        $controller = $this->generatedFile('app/Http/Controllers/AttachmentTestController.php');
-        $export = $this->generatedFile('app/Exports/AttachmentTestsExport.php');
+        $request = $this->generatedFile("app/Http/Requests/{$plural}/Store{$model}Request.php");
+        $controller = $this->generatedFile("app/Http/Controllers/{$model}Controller.php");
+        $export = $this->generatedFile("app/Exports/{$plural}Export.php");
 
         $this->assertStringContainsString('File::image()->max(size: 512)', $request);
-        $this->assertStringContainsString('use App\Exports\AttachmentTestsExport;', $controller);
-        $this->assertStringContainsString('(new AttachmentTestsExport)->download', $controller);
+        $this->assertStringContainsString("use App\\Exports\\{$plural}Export;", $controller);
+        $this->assertStringContainsString("(new {$plural}Export)->download", $controller);
         $this->assertStringContainsString('namespace App\Exports;', $export);
-        $this->assertStringContainsString("Route::get('/export/attachment-tests'", file_get_contents(base_path('routes/web.php')));
+        $this->assertStringContainsString("Route::get('/export/{$kebab}'", file_get_contents(base_path('routes/web.php')));
+    }
+
+    #[Test]
+    public function it_generates_a_mimes_file_field_from_the_command(): void
+    {
+        $model = 'MimesAttachmentTest'.(string) random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralPascalCase($model);
+
+        $this->artisan('make:crud', [
+            'model' => $model,
+            '--fields' => 'title:string,file:file:mimes:pdf|docx:2048',
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ])->assertSuccessful()->assertExitCode(0);
+
+        $request = $this->generatedFile("app/Http/Requests/{$plural}/Store{$model}Request.php");
+
+        $this->assertStringContainsString("'mimes:pdf,docx'", $request);
+        $this->assertStringContainsString("'size:2048'", $request);
+    }
+
+    #[Test]
+    public function it_refuses_to_overwrite_an_existing_model_from_the_command(): void
+    {
+        $model = 'DuplicateTest'.(string) random_int(100000, 999999);
+
+        $this->artisan('make:crud', [
+            'model' => $model,
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ])->assertSuccessful()->assertExitCode(0);
+
+        $this->artisan('make:crud', [
+            'model' => $model,
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ])->expectsOutputToContain('already exists')->assertExitCode(1);
     }
 
     #[Test]

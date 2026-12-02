@@ -52,46 +52,21 @@ class MigrationGenerator
                 $setFields .= ', '.$enum;
             }
 
-            if (isset($request['max_lengths'][$i]) && $request['max_lengths'][$i] >= 0) {
-                switch ($request['column_types'][$i]) {
-                    case 'enum':
-                        /**
-                         * will generate something like:
-                         * $table->string('name', ['water', 'fire'])
-                         */
-                        $setFields .= ')';
-                        break;
+            $maxLength = $request['max_lengths'][$i] ?? null;
+            $inputType = $request['input_types'][$i] ?? null;
 
-                    default:
-                        /**
-                         * will generate something like:
-                         * $table->string('name', 30)
-                         */
-                        $setFields .= match ($request['input_types'][$i]) {
-                            'range' => ')',
-                            default => ', '.(int) $request['max_lengths'][$i].')',
-                        };
-                        break;
-                }
-            } else {
-                switch ($request['column_types'][$i]) {
-                    case 'enum':
-                        /**
-                         * will generate something like:
-                         * $table->string('name', ['water', 'fire'])
-                         */
-                        $setFields .= ')';
-                        break;
-
-                    default:
-                        /**
-                         * will generate something like:
-                         * $table->string('name')
-                         */
-                        $setFields .= ')';
-                        break;
-                }
+            /**
+             * Only string and char accept a length; decimal/double/float would read
+             * it as precision and date types cannot take one at all.
+             */
+            if ($maxLength !== null && $maxLength !== '' && $maxLength >= 0
+                && in_array($columnType, ['string', 'char'], true)
+                && $inputType !== 'range'
+            ) {
+                $setFields .= ', '.(int) $maxLength;
             }
+
+            $setFields .= ')';
 
             if (($request['requireds'][$i] ?? null) != 'yes') {
                 /**
@@ -103,7 +78,7 @@ class MigrationGenerator
 
             $defaultValue = $request['default_values'][$i] ?? null;
 
-            if ($defaultValue) {
+            if ($defaultValue !== null && $defaultValue !== '') {
                 /**
                  * will generate something like:
                  * $table->string('name', 30)->default('value') or $table->string('name')->default('value')
@@ -117,7 +92,7 @@ class MigrationGenerator
                 $setFields .= '->default('.$exportedDefaultValue.')';
             }
 
-            if ($request['input_types'][$i] === 'email') {
+            if ($request['input_types'][$i] === 'email' || ! empty($request['uniques'][$i])) {
                 /**
                  * will generate something like:
                  * ->unique()
@@ -196,11 +171,27 @@ class MigrationGenerator
                 : '',
         ], stubName: 'migration');
 
-        $migrationName = date('Y_m_d_His').'_create_'.$tableNamePluralLowercase.'_table.php';
+        $migrationName = $this->uniqueMigrationName($tableNamePluralLowercase);
         $migrationPath = database_path("/migrations/$migrationName");
 
         file_put_contents(filename: $migrationPath, data: $template);
 
         return $migrationPath;
+    }
+
+    /**
+     * Two modules generated within the same second would share a filename and the
+     * second migration would silently replace the first.
+     */
+    protected function uniqueMigrationName(string $table): string
+    {
+        $timestamp = now()->format('Y_m_d_His');
+        $name = "{$timestamp}_create_{$table}_table.php";
+
+        for ($suffix = 1; file_exists(database_path("/migrations/$name")); $suffix++) {
+            $name = "{$timestamp}_create_{$table}_table_{$suffix}.php";
+        }
+
+        return $name;
     }
 }

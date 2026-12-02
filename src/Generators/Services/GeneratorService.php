@@ -57,6 +57,8 @@ class GeneratorService implements GeneratorServiceInterface
         $routeBackup = null;
         $tableName = GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($request['model'], 'default'));
         $tableExistedBefore = Schema::hasTable($tableName);
+        $sharedFiles = $this->snapshotSharedFiles();
+        $permissionsBefore = $this->snapshotPermissionNames();
 
         try {
             (new PermissionGenerator)->generate($request);
@@ -124,6 +126,8 @@ class GeneratorService implements GeneratorServiceInterface
 
             $this->forgetMigrationRecord($migrationPath);
             $this->restoreRouteFile($routeFile, $routeBackup);
+            $this->restoreSharedFiles($sharedFiles);
+            $this->deletePermissionsCreatedSince($permissionsBefore);
 
             $this->cleanupCreatedFiles($createdFiles);
 
@@ -457,6 +461,115 @@ class GeneratorService implements GeneratorServiceInterface
         $contents = file_get_contents($path);
 
         return $contents === false ? '' : $contents;
+    }
+
+    /**
+     * Permission rows are the one thing `PermissionGenerator` writes outside files.
+     * Snapshot the names first so a failed run can drop only what it added.
+     *
+     * @return array<int, string>|null null when there is no permissions table
+     */
+    private function snapshotPermissionNames(): ?array
+    {
+        $table = $this->permissionTable();
+
+        if ($table === null) {
+            return null;
+        }
+
+        try {
+            return array_values(DB::table($table)->pluck('name')->all());
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $permissionsBefore
+     */
+    private function deletePermissionsCreatedSince(?array $permissionsBefore): void
+    {
+        $table = $this->permissionTable();
+
+        if ($permissionsBefore === null || $table === null) {
+            return;
+        }
+
+        try {
+            $created = DB::table($table)->whereNotIn('name', $permissionsBefore)->pluck('id');
+
+            if ($created->isEmpty()) {
+                return;
+            }
+
+            $pivots = [
+                (string) config('permission.table_names.role_has_permissions', 'role_has_permissions'),
+                (string) config('permission.table_names.model_has_permissions', 'model_has_permissions'),
+            ];
+
+            foreach ($pivots as $pivot) {
+                if (Schema::hasTable($pivot)) {
+                    DB::table($pivot)->whereIn('permission_id', $created->all())->delete();
+                }
+            }
+
+            DB::table($table)->whereIn('id', $created->all())->delete();
+
+            $registrar = 'Spatie\Permission\PermissionRegistrar';
+
+            if (class_exists($registrar) && app()->bound($registrar)) {
+                app($registrar)->forgetCachedPermissions();
+            }
+        } catch (Throwable) {
+            // best effort: files are already restored by restoreSharedFiles()
+        }
+    }
+
+    /**
+     * The table spatie/laravel-permission stores permissions in, if it exists.
+     */
+    private function permissionTable(): ?string
+    {
+        $table = (string) config('permission.table_names.permissions', 'permissions');
+
+        return Schema::hasTable($table) ? $table : null;
+    }
+
+    /**
+     * Files the generators rewrite in place instead of creating. A failed run must
+     * put them back, otherwise the next boot reads a half written config or seeder.
+     *
+     * @return array<string, string>
+     */
+    private function snapshotSharedFiles(): array
+    {
+        $files = [
+            config_path('generator.php'),
+            config_path('permission.php'),
+            database_path('seeders/DatabaseSeeder.php'),
+            app_path('Providers/ViewComposerServiceProvider.php'),
+            resource_path('views/layouts/sidebar.blade.php'),
+        ];
+
+        $snapshot = [];
+
+        foreach ($files as $file) {
+            if (is_file($file)) {
+                $snapshot[$file] = (string) file_get_contents($file);
+            }
+        }
+
+        return $snapshot;
+    }
+
+    /**
+     * @param  array<string, string>  $snapshot
+     */
+    private function restoreSharedFiles(array $snapshot): void
+    {
+        foreach ($snapshot as $file => $content) {
+            file_put_contents($file, $content);
+        }
     }
 
     /**

@@ -1,7 +1,7 @@
  	<div class="col-md-6">
         <div class="form-group">
         	<label for="{{fieldKebabCase}}" class="form-label">{{ __(key: '{{fieldUcWords}}') }}</label>
-			<input type="range" name="{{fieldSnakeCase}}" class="form-range @error('{{fieldSnakeCase}}') is-invalid @enderror" min="{{min}}" max="{{max}}" {{step}} id="{{fieldKebabCase}}" {{nullable}}>
+			<input type="range" name="{{fieldSnakeCase}}" class="form-range @error('{{fieldSnakeCase}}') is-invalid @enderror" min="{{min}}" max="{{max}}" {{step}} id="{{fieldKebabCase}}" {{value}} {{nullable}}>
             @error('{{fieldSnakeCase}}')
                 <span class="text-danger">
                     {{ $message }}

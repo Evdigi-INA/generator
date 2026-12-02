@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', TheGeneratorOnlyWorksInTheLocalEnv::class])->group(function () {
     Route::get('/generators/get-sidebar-menus/{index}', [GeneratorController::class, 'getSidebarMenus'])
+        ->whereNumber('index')
         ->name('generators.get-sidebar-menus');
 
     Route::resource('simple-generators', SimpleGeneratorController::class)

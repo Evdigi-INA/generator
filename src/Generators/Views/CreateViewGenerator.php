@@ -14,6 +14,7 @@ class CreateViewGenerator
     {
         $model = GeneratorUtils::setModelName($request['model'], 'default');
         $path = GeneratorUtils::getModelLocation($request['model']);
+        $pathOnDisk = GeneratorUtils::getModelLocationPath(model: $request['model']);
 
         $modelNamePluralUcWords = GeneratorUtils::cleanPluralUcWords($model);
         $modelNamePluralKebabCase = GeneratorUtils::pluralKebabCase($model);
@@ -41,7 +42,7 @@ class CreateViewGenerator
                 'modelNameSingularLowerCase' => $modelNameSingularLowerCase,
                 'modelNamePluralKebabCase' => $modelNamePluralKebabCase,
                 'enctype' => in_array(needle: 'file', haystack: $request['input_types']) ? ' enctype="multipart/form-data"' : '',
-                'viewPath' => $path != '' ? str_replace(search: '\\', replace: '.', subject: strtolower(string: $path)).'.' : '',
+                'viewPath' => $path != '' ? str_replace(search: '\\', replace: '.', subject: strtolower(string: $pathOnDisk)).'.' : '',
                 'alertForSingleForm' => $alertCode,
                 'exportButton' => $request['generate_variant'] == GeneratorVariant::SINGLE_FORM->value
                     ? (new IndexViewGenerator)->generateExportButton(request: $request) : '',
@@ -50,7 +51,7 @@ class CreateViewGenerator
         );
 
         if ($path) {
-            $fullPath = resource_path(path: '/views/'.strtolower(string: $path)."/$modelNamePluralKebabCase");
+            $fullPath = resource_path(path: '/views/'.strtolower(string: $pathOnDisk)."/$modelNamePluralKebabCase");
 
             GeneratorUtils::checkFolder(path: $fullPath);
 

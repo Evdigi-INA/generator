@@ -27,9 +27,11 @@ class PublishApiCommand extends Command
     /**
      * Execute the console command.
      */
-    public function handle(): void
+    public function handle(): int
     {
-        $this->verifyApiInstallation();
+        if (! $this->verifyApiInstallation()) {
+            return Command::FAILURE;
+        }
 
         $this->info(string: 'Preparing to publish API files...');
 
@@ -42,7 +44,7 @@ class PublishApiCommand extends Command
 
         if ($this->confirm(question: 'Include user and role resources? (requires spatie/laravel-permission)', default: false)) {
             $commands = array_merge($commands, [
-                'vendor:publish --tag=generator-request-api',
+                'vendor:publish --tag=generator-request-auth-api',
                 'vendor:publish --tag=generator-request-role',
                 'vendor:publish --tag=generator-request-user',
                 'vendor:publish --tag=generator-resource-api',
@@ -54,9 +56,16 @@ class PublishApiCommand extends Command
             $isPublishUserRoles = true;
         }
 
-        $this->executeWithProgress(commands: $commands);
+        if ($this->executeWithProgress(commands: $commands) === Command::FAILURE) {
+            return Command::FAILURE;
+        }
 
-        File::append(path: base_path(path: 'routes/api.php'), data: $template);
+        $routeFile = base_path(path: 'routes/api.php');
+
+        // Re-running the command must not register the same routes twice.
+        if (! str_contains((string) file_get_contents($routeFile), 'Api\\AuthController')) {
+            File::append(path: $routeFile, data: $template);
+        }
 
         $this->info(string: 'API files published successfully!');
 
@@ -84,25 +93,30 @@ class PublishApiCommand extends Command
         }
 
         $this->line(string: 'API endpoints are now ready for use.');
+
+        return Command::SUCCESS;
     }
 
     /**
      * Verify API is properly installed before proceeding.
      */
-    protected function verifyApiInstallation(): void
+    protected function verifyApiInstallation(): bool
     {
         if (! (new GeneratorService)->apiRouteAlreadyExists()) {
             $this->error(string: 'API installation not detected.');
             $this->line(string: 'To use this feature, please first install the API by running:');
             $this->line(string: 'php artisan install:api');
-            exit(1);
+
+            return false;
         }
+
+        return true;
     }
 
     /**
      * Execute commands with progress feedback.
      */
-    protected function executeWithProgress(array $commands): void
+    protected function executeWithProgress(array $commands): int
     {
         // Flatten the commands array in case any elements are arrays themselves
         $flatCommands = [];
@@ -119,9 +133,16 @@ class PublishApiCommand extends Command
         $bar->setMessage(message: 'Initializing...');
         $bar->start();
 
+        $failures = [];
+
         foreach ($flatCommands as $command) {
             $bar->setMessage(message: "Publishing: {$command}");
-            Artisan::call(command: $command);
+            $exitCode = Artisan::call(command: $command);
+
+            if ($exitCode !== Command::SUCCESS) {
+                $failures[$command] = $exitCode;
+            }
+
             $bar->advance();
             usleep(microseconds: 200000);
         }
@@ -129,5 +150,11 @@ class PublishApiCommand extends Command
         $bar->setMessage(message: 'Finalizing...');
         $bar->finish();
         $this->newLine();
+
+        foreach ($failures as $command => $exitCode) {
+            $this->error(string: "Publishing failed: {$command} (exit code {$exitCode})");
+        }
+
+        return $failures === [] ? Command::SUCCESS : Command::FAILURE;
     }
 }

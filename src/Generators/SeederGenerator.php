@@ -36,7 +36,7 @@ class SeederGenerator
                 stubName: 'seeder'
             );
 
-            $seederPath = $path ? $path.'/' : '';
+            $seederPath = $path ? GeneratorUtils::getModelLocationPath(model: $request['model']).'/' : '';
             GeneratorUtils::checkFolder(database_path(path: 'seeders/'.$seederPath));
 
             file_put_contents(filename: database_path(path: 'seeders/'.$seederPath.$modelNameSingularPascalCase.'Seeder.php'), data: $template);

@@ -26,37 +26,37 @@ class PublishAllFiles extends Command
     /**
      * Execute the console command.
      */
-    public function handle(): void
+    public function handle(): int
     {
         $type = $this->argument(key: 'type');
 
         if (! in_array(needle: $type, haystack: ['full', 'simple'])) {
             $this->error(string: "Invalid type. Please specify either 'full' for the complete version or 'simple' for basic functionality.");
 
-            return;
+            return Command::FAILURE;
         }
 
         if ($type === 'full') {
-            $this->handleFullInstallation();
-        } else {
-            $this->handleSimpleInstallation();
+            return $this->handleFullInstallation();
         }
+
+        return $this->handleSimpleInstallation();
     }
 
     /**
      * Handle full version installation.
      */
-    protected function handleFullInstallation(): void
+    protected function handleFullInstallation(): int
     {
         if (! $this->verifyPackageRequirements()) {
-            return;
+            return Command::FAILURE;
         }
 
         $runCount = $this->getRunCount(type: 'full_version_publish_count');
 
         if ($runCount >= 1) {
             if (! $this->confirm(question: 'The full version is already installed. Continue anyway?')) {
-                return;
+                return Command::SUCCESS;
             }
 
             if (
@@ -65,22 +65,27 @@ class PublishAllFiles extends Command
                     $runCount
                 ))
             ) {
-                return;
+                return Command::SUCCESS;
             }
         }
 
         if (! $this->confirm(question: 'This will publish all files and may overwrite existing ones. Continue?')) {
-            return;
+            return Command::SUCCESS;
+        }
+
+        if ($this->executeFullInstallation() === Command::FAILURE) {
+            return Command::FAILURE;
         }
 
         $this->incrementRunCount(type: 'full_version_publish_count');
-        $this->executeFullInstallation();
+
+        return Command::SUCCESS;
     }
 
     /**
      * Handle simple version installation.
      */
-    protected function handleSimpleInstallation(): void
+    protected function handleSimpleInstallation(): int
     {
         $runCount = $this->getRunCount(type: 'simple_version_publish_count');
         $fullRunCount = $this->getRunCount(type: 'full_version_publish_count');
@@ -88,7 +93,7 @@ class PublishAllFiles extends Command
         if ($fullRunCount >= 1) {
             $this->info(string: 'Note: The full version includes all simple version features. No additional installation needed.');
 
-            return;
+            return Command::SUCCESS;
         }
 
         if ($runCount >= 1) {
@@ -97,15 +102,13 @@ class PublishAllFiles extends Command
                 $runCount
             ));
 
-            return;
+            return Command::SUCCESS;
         }
-
-        $this->incrementRunCount(type: 'simple_version_publish_count');
 
         $this->info(string: 'Starting simple version installation...');
         $this->info(string: 'This may take a few moments. Please wait...');
 
-        $this->executeWithProgress(commands: [
+        $failed = $this->executeWithProgress(commands: [
             'vendor:publish --tag=generator-simple-config',
             'vendor:publish --tag=generator-simple-provider',
             'vendor:publish --provider="Intervention\Image\Laravel\ServiceProvider"',
@@ -114,7 +117,15 @@ class PublishAllFiles extends Command
             'vendor:publish --tag=generator-bootstrap-app-simple',
         ]);
 
+        if ($failed === Command::FAILURE) {
+            return Command::FAILURE;
+        }
+
+        $this->incrementRunCount(type: 'simple_version_publish_count');
+
         $this->info(string: 'Simple version installed successfully!');
+
+        return Command::SUCCESS;
     }
 
     /**
@@ -148,16 +159,23 @@ class PublishAllFiles extends Command
     /**
      * Execute commands with progress feedback.
      */
-    protected function executeWithProgress(array $commands): void
+    protected function executeWithProgress(array $commands): int
     {
         $bar = $this->output->createProgressBar(max: count(value: $commands));
         $bar->setFormat(format: ' %current%/%max% [%bar%] %percent:3s%% %message%');
         $bar->setMessage(message: 'Starting...');
         $bar->start();
 
+        $failures = [];
+
         foreach ($commands as $command) {
             $bar->setMessage(message: "Running: {$command}");
-            Artisan::call(command: $command);
+            $exitCode = Artisan::call(command: $command);
+
+            if ($exitCode !== Command::SUCCESS) {
+                $failures[$command] = $exitCode;
+            }
+
             $bar->advance();
             usleep(microseconds: 200000); // 0.2s delay for smoother progress
         }
@@ -165,6 +183,12 @@ class PublishAllFiles extends Command
         $bar->setMessage(message: 'Complete!');
         $bar->finish();
         $this->newLine();
+
+        foreach ($failures as $command => $exitCode) {
+            $this->error(string: "Publishing failed: {$command} (exit code {$exitCode})");
+        }
+
+        return $failures === [] ? Command::SUCCESS : Command::FAILURE;
     }
 
     /**
@@ -218,7 +242,7 @@ class PublishAllFiles extends Command
     /**
      * Execute full version installation.
      */
-    protected function executeFullInstallation(): void
+    protected function executeFullInstallation(): int
     {
         $this->info(string: 'Beginning full version installation...');
         $this->info(string: 'This process may take a few minutes. Thank you for your patience.');
@@ -241,13 +265,21 @@ class PublishAllFiles extends Command
             'vendor:publish --provider="Intervention\Image\Laravel\ServiceProvider" --force',
         ];
 
-        $this->executeWithProgress(commands: $commands);
+        if ($this->executeWithProgress(commands: $commands) === Command::FAILURE) {
+            return Command::FAILURE;
+        }
 
-        // Append routes
+        // Re-running the command must not register the same routes twice.
+        $routeFile = base_path(path: 'routes/web.php');
         $template = GeneratorUtils::getStub(path: 'route');
-        File::append(path: base_path(path: 'routes/web.php'), data: $template);
+
+        if (! str_contains((string) file_get_contents($routeFile), "Route::resource('users'")) {
+            File::append(path: $routeFile, data: $template);
+        }
 
         $this->info(string: 'Full version installed successfully!');
         $this->line(string: 'Thank you for using our generator package!');
+
+        return Command::SUCCESS;
     }
 }

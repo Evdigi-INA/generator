@@ -13,6 +13,7 @@ class ControllerGenerator
     {
         $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
         $path = GeneratorUtils::getModelLocation(model: $request['model']);
+        $pathOnDisk = GeneratorUtils::getModelLocationPath(model: $request['model']);
 
         $modelNameSingularCamelCase = GeneratorUtils::singularCamelCase(string: $model);
         $modelNamePluralCamelCase = GeneratorUtils::pluralCamelCase(string: $model);
@@ -99,12 +100,12 @@ class ControllerGenerator
             foreach ($request['constrains'] as $i => $constrain) {
                 if ($constrain != null) {
                     $constrainName = GeneratorUtils::setModelName(model: $request['constrains'][$i]);
-                    $constrainSnakeCase = GeneratorUtils::singularSnakeCase(string: $constrainName);
+                    $relationName = GeneratorUtils::relationNameFromField(field: $request['fields'][$i]);
                     $selectedColumns = GeneratorUtils::selectColumnAfterIdAndIdItself(table: $constrainName);
                     $columnAfterId = GeneratorUtils::getColumnAfterId(table: $constrainName);
 
-                    $constrainRelations[] = "'$constrainSnakeCase:$selectedColumns'";
-                    $addColumns .= "->addColumn(name: '$constrainSnakeCase', content: fn(\$row): ?string => \$row?->".$constrainSnakeCase."?->$columnAfterId ?? '')\n\t\t\t\t";
+                    $constrainRelations[] = "'$relationName:$selectedColumns'";
+                    $addColumns .= "->addColumn(name: '$relationName', content: fn(\$row): ?string => \$row?->".$relationName."?->$columnAfterId ?? '')\n\t\t\t\t";
                 }
             }
 
@@ -374,7 +375,7 @@ class ControllerGenerator
 
             file_put_contents(filename: app_path(path: "/Http/Controllers$controllerPath"), data: $template);
         } else {
-            $fullPath = GeneratorUtils::isGenerateApi() ? app_path(path: "/Http/Controllers/Api/$path/") : app_path(path: "/Http/Controllers/$path/");
+            $fullPath = GeneratorUtils::isGenerateApi() ? app_path(path: "/Http/Controllers/Api/$pathOnDisk/") : app_path(path: "/Http/Controllers/$pathOnDisk/");
             GeneratorUtils::checkFolder(path: $fullPath);
 
             file_put_contents(filename: "$fullPath{$modelNameSingularPascalCase}Controller.php", data: $template);
@@ -445,6 +446,7 @@ class ControllerGenerator
     {
         if (isset($request['generate_export']) && $request['generate_export'] == 'on') {
             $path = GeneratorUtils::getModelLocation(model: $request['model']);
+            $pathOnDisk = GeneratorUtils::getModelLocationPath(model: $request['model']);
             $namespace = $path ? "App\\Exports\\$path" : 'App\\Exports';
             $exportClass = GeneratorUtils::pluralPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default'));
 

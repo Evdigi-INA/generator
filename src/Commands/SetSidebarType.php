@@ -144,7 +144,7 @@ class SetSidebarType extends Command
     protected function generateSidebarHeader(array $sidebar): string
     {
         return "
-            <li class=\"sidebar-title\">{{ __(key: '{$sidebar['header']}') }}</li>
+            <li class=\"sidebar-title\">{{ __(key: '".addcslashes((string) $sidebar['header'], "\\'")."') }}</li>
             @canany([";
     }
 
@@ -177,7 +177,7 @@ class SetSidebarType extends Command
                 <li class=\"sidebar-item{{ is_active_menu(route: '{$menu['route']}') }}\">
                     <a href=\"{{ route(name: '{$route}') }}\" class=\"sidebar-link\">
                         {$menu['icon']}
-                        <span>{{ __(key: '{$menu['title']}') }}</span>
+                        <span>{{ __(key: '".addcslashes((string) $menu['title'], "\\'")."') }}</span>
                     </a>
                 </li>
             @endcan\n";
@@ -192,7 +192,7 @@ class SetSidebarType extends Command
             <li class=\"sidebar-item has-sub{{ is_active_menu(route: [{$permissionString}]) }}\">
                 <a href=\"#\" class=\"sidebar-link\">
                     {$menu['icon']}
-                    <span>{{ __(key: '{$menu['title']}') }}</span>
+                    <span>{{ __(key: '".addcslashes((string) $menu['title'], "\\'")."') }}</span>
                 </a>
                 <ul class=\"submenu\">
                 @canany([{$permissionString}])";
@@ -202,7 +202,7 @@ class SetSidebarType extends Command
             $code .= "
                     @can('{$submenu['permission']}')
                         <li class=\"submenu-item{{ is_active_menu(route: '{$submenu['route']}') }}\">
-                            <a href=\"{{ route(name: '{$route}') }}\">{{ __(key: '{$submenu['title']}') }}</a>
+                            <a href=\"{{ route(name: '{$route}') }}\">{{ __(key: '".addcslashes((string) $submenu['title'], "\\'")."') }}</a>
                         </li>
                     @endcan";
         }

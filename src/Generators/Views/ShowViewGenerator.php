@@ -13,6 +13,7 @@ class ShowViewGenerator
     {
         $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
         $path = GeneratorUtils::getModelLocation(model: $request['model']);
+        $pathOnDisk = GeneratorUtils::getModelLocationPath(model: $request['model']);
 
         $modelNamePluralKebabCase = GeneratorUtils::pluralKebabCase(string: $model);
         $modelNameSingularCamelCase = GeneratorUtils::singularCamelCase(string: $model);
@@ -150,10 +151,11 @@ class ShowViewGenerator
     private function generateForeignIdRow(array $request, int $i, string $modelName): string
     {
         $constrainModel = GeneratorUtils::setModelName(model: $request['constrains'][$i], style: 'default');
+        $relationName = GeneratorUtils::relationNameFromField(field: $request['fields'][$i]);
 
         return "<tr>
                     <td class=\"fw-bold\">{{ __(key: '".GeneratorUtils::cleanSingularUcWords(string: $constrainModel)."') }}</td>
-                    <td>{{ $".$modelName.'->'.GeneratorUtils::singularSnakeCase(string: $constrainModel).' ? $'.$modelName.'->'.GeneratorUtils::singularSnakeCase(string: $constrainModel).'->'.GeneratorUtils::getColumnAfterId($constrainModel)." : '' }}</td>
+                    <td>{{ $".$modelName.'->'.$relationName.' ? $'.$modelName.'->'.$relationName.'->'.GeneratorUtils::getColumnAfterId($constrainModel)." : '' }}</td>
                 </tr>";
     }
 
@@ -191,7 +193,8 @@ class ShowViewGenerator
      */
     private function saveTemplate(string $template, string $path, string $modelName): void
     {
-        $viewPath = $path ? resource_path(path: '/views/'.strtolower(string: $path)."/$modelName") : resource_path(path: "/views/$modelName");
+        $folder = str_replace(search: '\\', replace: '/', subject: $path);
+        $viewPath = $path ? resource_path(path: '/views/'.strtolower(string: $folder)."/$modelName") : resource_path(path: "/views/$modelName");
         GeneratorUtils::checkFolder(path: $viewPath);
         file_put_contents(filename: "$viewPath/show.blade.php", data: $template);
     }

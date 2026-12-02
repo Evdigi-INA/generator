@@ -13,6 +13,7 @@ class EditViewGenerator
     {
         $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
         $path = GeneratorUtils::getModelLocation(model: $request['model']);
+        $pathOnDisk = GeneratorUtils::getModelLocationPath(model: $request['model']);
 
         $modelNamePluralKebabCase = GeneratorUtils::pluralKebabCase(string: $model);
         $modelNameSingularLowerCase = GeneratorUtils::cleanSingularLowerCase(string: $model);
@@ -25,7 +26,7 @@ class EditViewGenerator
                 'modelNamePluralKebabCase' => $modelNamePluralKebabCase,
                 'modelNameSingularCamelCase' => $modelNameSingularCamelCase,
                 'enctype' => in_array(needle: 'file', haystack: $request['input_types']) ? ' enctype="multipart/form-data"' : '',
-                'viewPath' => $path != '' ? str_replace(search: '\\', replace: '.', subject: strtolower(string: $path)).'.' : '',
+                'viewPath' => $path != '' ? str_replace(search: '\\', replace: '.', subject: strtolower(string: $pathOnDisk)).'.' : '',
             ],
             stubName: empty($request['is_simple_generator']) ? 'views/edit' : 'views/simple/edit'
         );
@@ -34,7 +35,7 @@ class EditViewGenerator
             GeneratorUtils::checkFolder(path: resource_path(path: "/views/$modelNamePluralKebabCase"));
             file_put_contents(filename: resource_path(path: "/views/$modelNamePluralKebabCase/edit.blade.php"), data: $template);
         } else {
-            $fullPath = resource_path(path: '/views/'.strtolower(string: $path)."/$modelNamePluralKebabCase");
+            $fullPath = resource_path(path: '/views/'.strtolower(string: $pathOnDisk)."/$modelNamePluralKebabCase");
             GeneratorUtils::checkFolder(path: $fullPath);
             file_put_contents(filename: $fullPath.'/edit.blade.php', data: $template);
         }

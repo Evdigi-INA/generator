@@ -23,7 +23,7 @@ class ExportExcelGenerator
                         // remove path or '/' if exists
                         $constrainName = GeneratorUtils::setModelName(model: $request['constrains'][$i]);
 
-                        $constrainSnakeCase = GeneratorUtils::singularSnakeCase(string: $constrainName);
+                        $constrainSnakeCase = GeneratorUtils::relationNameFromField(field: $request['fields'][$i]);
                         $selectedColumns = GeneratorUtils::selectColumnAfterIdAndIdItself(table: $constrainName);
 
                         /**
@@ -55,7 +55,7 @@ class ExportExcelGenerator
                     case 'foreignId':
                         $constrainModel = GeneratorUtils::setModelName(model: $request['constrains'][$i], style: 'default');
 
-                        $map .= '$row->'.GeneratorUtils::singularSnakeCase(string: $constrainModel).'?->'.GeneratorUtils::getColumnAfterId(table: $constrainModel).',';
+                        $map .= '$row->'.GeneratorUtils::relationNameFromField(field: $f).'?->'.GeneratorUtils::getColumnAfterId(table: $constrainModel).',';
                         $headings .= "'".GeneratorUtils::cleanSingularUcWords(string: $constrainModel)."',";
                         break;
                     case 'time':
@@ -104,7 +104,7 @@ class ExportExcelGenerator
                 'dateTimeFormat' => config(key: 'generator.format.datetime', default: 'Y-m-d H:i:s'),
             ]);
 
-            $exportFolder = $path ? "Exports/$path" : 'Exports';
+            $exportFolder = $path ? 'Exports/'.GeneratorUtils::getModelLocationPath(model: $request['model']) : 'Exports';
 
             GeneratorUtils::checkFolder(path: app_path(path: $exportFolder));
 
