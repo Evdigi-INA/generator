@@ -141,6 +141,9 @@ class SetSidebarType extends Command
         return $code."\n\t@endcanany";
     }
 
+    /**
+     * @param  array<string, mixed>  $sidebar
+     */
     protected function generateSidebarHeader(array $sidebar): string
     {
         return "
@@ -148,6 +151,9 @@ class SetSidebarType extends Command
             @canany([";
     }
 
+    /**
+     * @param  array<int, array<string, mixed>>  $menus
+     */
     protected function generateMenuItems(array $menus): string
     {
         $code = '';
@@ -168,6 +174,9 @@ class SetSidebarType extends Command
         return $code."@endcanany\n";
     }
 
+    /**
+     * @param  array<string, mixed>  $menu
+     */
     protected function generateSimpleMenuItem(array $menu): string
     {
         $route = str(string: $menu['route'])->remove(search: '/')->singular()->plural().'.index';
@@ -183,6 +192,9 @@ class SetSidebarType extends Command
             @endcan\n";
     }
 
+    /**
+     * @param  array<string, mixed>  $menu
+     */
     protected function generateSubmenuItem(array $menu): string
     {
         $subPermissions = empty($menu['permission']) ? $menu['permissions'] : [$menu['permission']];

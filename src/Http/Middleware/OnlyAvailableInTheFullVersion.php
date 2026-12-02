@@ -18,7 +18,7 @@ class OnlyAvailableInTheFullVersion
 
         abort_if(! file_exists($dir), Response::HTTP_FORBIDDEN, 'You have not yet selected a version, to use this feature, you must be running the artisan command: "php artisan generator:install full", and then you can use the full version.');
 
-        $cache = file_get_contents($dir);
+        $cache = (string) file_get_contents($dir);
 
         $selectedVersion = json_decode($cache, true);
 

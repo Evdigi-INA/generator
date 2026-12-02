@@ -9,6 +9,8 @@ class MigrationGenerator
 {
     /**
      * Generate a migration file.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): string
     {

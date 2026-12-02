@@ -8,6 +8,7 @@ use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithViews;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Testing\PendingCommand;
 use Orchestra\Testbench\Attributes\WithMigration;
 use Orchestra\Testbench\Concerns\WithWorkbench;
 use PHPUnit\Framework\Attributes\Test;
@@ -17,6 +18,30 @@ use Yajra\DataTables\DataTablesServiceProvider;
 class TestCase extends \Orchestra\Testbench\TestCase
 {
     use InteractsWithViews, RefreshDatabase, WithWorkbench;
+
+    /**
+     * Read a file, failing the test when it cannot be read.
+     */
+    protected function readFile(string $path): string
+    {
+        $contents = file_get_contents($path);
+        $this->assertIsString($contents);
+
+        return $contents;
+    }
+
+    /**
+     * Run an artisan command and return its pending command.
+     *
+     * @param  array<string, mixed>  $parameters
+     */
+    protected function artisanCommand(string $command, array $parameters = []): PendingCommand
+    {
+        $pending = $this->artisan($command, $parameters);
+        $this->assertInstanceOf(PendingCommand::class, $pending);
+
+        return $pending;
+    }
 
     /**
      * Setup the test environment.
@@ -96,25 +121,25 @@ use Illuminate\Support\Facades\Route;
     }
 
     #[Test]
-    public function it_has_generator_utils_test_class()
+    public function it_has_generator_utils_test_class(): void
     {
         $this->assertTrue(class_exists(GeneratorUtilsTest::class));
     }
 
     #[Test]
-    public function it_has_generator_command_test_class()
+    public function it_has_generator_command_test_class(): void
     {
         $this->assertTrue(class_exists(CommandTest::class));
     }
 
     #[Test]
-    public function it_has_generator_test_class()
+    public function it_has_generator_test_class(): void
     {
         $this->assertTrue(class_exists(GeneratorTest::class));
     }
 
     #[Test]
-    public function it_has_generator_helper_test_class()
+    public function it_has_generator_helper_test_class(): void
     {
         $this->assertTrue(class_exists(HelperTest::class));
     }

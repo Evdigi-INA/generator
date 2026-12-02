@@ -10,6 +10,7 @@ use EvdigiIna\Generator\Generators\MigrationGenerator;
 use EvdigiIna\Generator\Generators\RouteGenerator;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use EvdigiIna\Generator\Generators\TestGenerator;
+use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithViews;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -193,7 +194,7 @@ class GeneratorTest extends TestCase
 
         $modelPath = app_path("Models/$modelName.php");
         $this->assertFileExists($modelPath);
-        $modelContent = file_get_contents($modelPath);
+        $modelContent = $this->readFile($modelPath);
         $this->assertStringContainsString('use Illuminate\Database\Eloquent\SoftDeletes;', $modelContent);
         $this->assertStringContainsString('use SoftDeletes;', $modelContent);
     }
@@ -230,13 +231,13 @@ class GeneratorTest extends TestCase
 
         $modelPath = app_path("Models/$modelName.php");
         $this->assertFileExists($modelPath);
-        $modelContent = file_get_contents($modelPath);
+        $modelContent = $this->readFile($modelPath);
         $this->assertStringContainsString("class $modelName extends Model", $modelContent);
 
         $pluralPascal = GeneratorUtils::pluralPascalCase($modelName);
         $requestPath = app_path("Http/Requests/{$pluralPascal}/Store{$modelName}Request.php");
         $this->assertFileExists($requestPath);
-        $requestContent = file_get_contents($requestPath);
+        $requestContent = $this->readFile($requestPath);
         $this->assertStringContainsString("'unique:", $requestContent);
         $this->assertStringContainsString(",email'", $requestContent);
     }
@@ -274,7 +275,7 @@ class GeneratorTest extends TestCase
 
         $this->assertStringContainsString(
             "'unique:{$table},name,'.request()->segment(index: 2)",
-            (string) file_get_contents($updateRequest)
+            (string) $this->readFile($updateRequest)
         );
     }
 
@@ -311,7 +312,7 @@ class GeneratorTest extends TestCase
         $pluralPascal = GeneratorUtils::pluralPascalCase($modelName);
         $testPath = base_path('tests/Feature/'.$pluralPascal.'/'.GeneratorUtils::singularPascalCase($modelName).'Test.php');
         $this->assertFileExists($testPath);
-        $testContent = file_get_contents($testPath);
+        $testContent = $this->readFile($testPath);
         $this->assertStringContainsString("namespace Tests\Feature\\{$pluralPascal};", $testContent);
     }
 
@@ -428,7 +429,7 @@ class GeneratorTest extends TestCase
 
         $this->assertNotNull($migrationFile);
 
-        $migration = file_get_contents($migrationFile);
+        $migration = $this->readFile($migrationFile);
 
         $this->assertStringContainsString("->constrained('categories')", $migration);
         $this->assertStringContainsString('->nullable()', $migration);
@@ -471,7 +472,7 @@ class GeneratorTest extends TestCase
             $response->assertForbidden();
             $this->assertStringContainsString(
                 GeneratorUtils::singularPascalCase($modelName).' model is already exists',
-                $response->getContent()
+                (string) $response->getContent()
             );
         } finally {
             @unlink($modelPath);
@@ -592,7 +593,7 @@ class GeneratorTest extends TestCase
 
         $this->assertNotNull($modelFile);
 
-        $model = file_get_contents($modelFile);
+        $model = $this->readFile($modelFile);
 
         $this->assertStringContainsString('public function category(', $model);
         $this->assertStringContainsString('public function parentCategory(', $model);
@@ -671,7 +672,7 @@ PHP);
             $response = $this->postJson('/generators', $this->generatorPayload($modelName));
 
             $response->assertForbidden();
-            $this->assertStringContainsString('create.blade.php is already exists', $response->getContent());
+            $this->assertStringContainsString('create.blade.php is already exists', (string) $response->getContent());
         } finally {
             @unlink($viewPath);
             @rmdir(dirname($viewPath));
@@ -686,13 +687,13 @@ PHP);
         $plural = GeneratorUtils::pluralPascalCase($modelName);
         $routesPath = base_path('routes/api.php');
         $routesExisted = file_exists($routesPath);
-        $routesBackup = $routesExisted ? file_get_contents($routesPath) : null;
+        $routesBackup = $routesExisted ? $this->readFile($routesPath) : null;
 
         // The API variant refuses to run until the application looks like it installed the API.
         $bootstrapPath = base_path('bootstrap/app.php');
         $composerPath = base_path('composer.json');
-        $bootstrapBackup = file_get_contents($bootstrapPath);
-        $composerBackup = file_get_contents($composerPath);
+        $bootstrapBackup = $this->readFile($bootstrapPath);
+        $composerBackup = $this->readFile($composerPath);
 
         file_put_contents($bootstrapPath, $bootstrapBackup.'
 // api api.php api:
@@ -710,7 +711,7 @@ PHP);
             $this->assertFileExists(app_path("/Http/Resources/$plural/{$singular}Resource.php"));
             $this->assertFileExists(app_path("/Http/Resources/$plural/{$singular}Collection.php"));
             $this->assertFileExists(app_path("/Http/Controllers/Api/{$singular}Controller.php"));
-            $this->assertStringContainsString('Route::apiResource(', file_get_contents($routesPath));
+            $this->assertStringContainsString('Route::apiResource(', $this->readFile($routesPath));
             $this->assertDirectoryDoesNotExist(resource_path('views/'.GeneratorUtils::pluralKebabCase($modelName)));
         } finally {
             foreach ([
@@ -729,7 +730,7 @@ PHP);
             @rmdir(app_path("/Http/Resources/$plural"));
             @rmdir(app_path('/Http/Controllers/Api'));
 
-            foreach (glob(database_path('/migrations/*_create_'.GeneratorUtils::pluralSnakeCase($modelName).'_table.php')) as $file) {
+            foreach (glob(database_path('/migrations/*_create_'.GeneratorUtils::pluralSnakeCase($modelName).'_table.php')) ?: [] as $file) {
                 @unlink($file);
             }
 
@@ -752,7 +753,7 @@ PHP);
         $modelName = 'RouteDup'.$this->generateRandomString();
         $routeFile = base_path('routes/web.php');
         $existed = file_exists($routeFile);
-        $backup = $existed ? file_get_contents($routeFile) : null;
+        $backup = $existed ? $this->readFile($routeFile) : null;
 
         $request = $this->generatorPayload($modelName);
         $route = '/routes/'.GeneratorUtils::pluralKebabCase($modelName);
@@ -761,7 +762,7 @@ PHP);
             (new RouteGenerator)->generate($request);
             (new RouteGenerator)->generate($request);
 
-            $contents = file_get_contents($routeFile);
+            $contents = $this->readFile($routeFile);
 
             $this->assertSame(1, substr_count($contents, "Route::resource('".GeneratorUtils::pluralKebabCase($modelName)."'"));
             $this->assertSame(1, substr_count($contents, GeneratorUtils::pluralKebabCase($modelName)));
@@ -781,7 +782,7 @@ PHP);
     {
         $modelName = 'RouteRollback'.$this->generateRandomString();
         $routeFile = base_path('routes/web.php');
-        $backup = file_exists($routeFile) ? file_get_contents($routeFile) : null;
+        $backup = file_exists($routeFile) ? $this->readFile($routeFile) : null;
 
         $request = $this->generatorPayload($modelName);
         // Two columns with the same name reach the database, so the migration step fails.
@@ -795,7 +796,7 @@ PHP);
 
             $this->fail('The generator should have thrown.');
         } catch (GeneratorRollbackException) {
-            $current = file_exists($routeFile) ? file_get_contents($routeFile) : null;
+            $current = file_exists($routeFile) ? $this->readFile($routeFile) : null;
 
             $this->assertSame($backup, $current);
             $this->assertStringNotContainsString(GeneratorUtils::pluralKebabCase($modelName), (string) $current);
@@ -812,8 +813,8 @@ PHP);
         $modelName = 'SharedRollback'.$this->generateRandomString();
         $configFile = config_path('generator.php');
         $sidebarFile = resource_path('views/layouts/sidebar.blade.php');
-        $configBackup = (string) file_get_contents($configFile);
-        $sidebarBackup = file_exists($sidebarFile) ? (string) file_get_contents($sidebarFile) : null;
+        $configBackup = (string) $this->readFile($configFile);
+        $sidebarBackup = file_exists($sidebarFile) ? (string) $this->readFile($sidebarFile) : null;
 
         $request = $this->generatorPayload($modelName);
         $request['fields'] = ['name', 'name'];
@@ -826,10 +827,10 @@ PHP);
 
             $this->fail('The generator should have thrown.');
         } catch (GeneratorRollbackException) {
-            $this->assertSame($configBackup, (string) file_get_contents($configFile));
+            $this->assertSame($configBackup, (string) $this->readFile($configFile));
 
             if ($sidebarBackup !== null) {
-                $this->assertSame($sidebarBackup, (string) file_get_contents($sidebarFile));
+                $this->assertSame($sidebarBackup, (string) $this->readFile($sidebarFile));
             }
         } finally {
             file_put_contents($configFile, $configBackup);
@@ -848,7 +849,7 @@ PHP);
 
         $this->assertStringNotContainsString(
             'use App\Generators\Services\ImageServiceV2;',
-            (string) file_get_contents(app_path("Models/$withoutFile.php"))
+            (string) $this->readFile(app_path("Models/$withoutFile.php"))
         );
 
         $withFile = 'ImageImport'.$this->generateRandomString();
@@ -860,7 +861,7 @@ PHP);
 
         $this->postJson('/simple-generators', $payload)->assertCreated();
 
-        $model = (string) file_get_contents(app_path("Models/$withFile.php"));
+        $model = (string) $this->readFile(app_path("Models/$withFile.php"));
         $this->assertStringContainsString('use App\Generators\Services\ImageServiceV2;', $model);
         $this->assertStringContainsString("disk: '", $model);
     }
@@ -868,7 +869,9 @@ PHP);
     #[Test]
     public function it_falls_back_to_the_public_disk_when_the_config_is_missing(): void
     {
-        $config = $this->app['config'];
+        $app = $this->app;
+        $this->assertInstanceOf(Application::class, $app);
+        $config = $app['config'];
         $disk = $config->get('generator.image.disk');
         $modelName = 'DefaultDisk'.$this->generateRandomString();
 
@@ -883,7 +886,7 @@ PHP);
 
             $this->postJson('/simple-generators', $payload)->assertCreated();
 
-            $model = (string) file_get_contents(app_path("Models/$modelName.php"));
+            $model = (string) $this->readFile(app_path("Models/$modelName.php"));
             $this->assertStringContainsString("disk: 'storage.public'", $model);
             $this->assertStringNotContainsString("disk: 'storage.local'", $model);
         } finally {
@@ -943,12 +946,12 @@ PHP);
     public function it_protects_the_export_route_only_in_the_full_version(): void
     {
         $routeFile = base_path('routes/web.php');
-        $original = file_get_contents($routeFile);
+        $original = $this->readFile($routeFile);
 
         try {
             (new RouteGenerator)->generate(['model' => 'export-guard', 'generate_export' => 'on']);
 
-            $this->assertStringContainsString("->name('export-guards.export')->middleware('auth');", file_get_contents($routeFile));
+            $this->assertStringContainsString("->name('export-guards.export')->middleware('auth');", $this->readFile($routeFile));
         } finally {
             file_put_contents($routeFile, $original);
         }
@@ -956,8 +959,8 @@ PHP);
         try {
             (new RouteGenerator)->generate(['model' => 'export-simple', 'generate_export' => 'on', 'is_simple_generator' => 1]);
 
-            $this->assertStringContainsString("->name('export-simples.export');", file_get_contents($routeFile));
-            $this->assertStringNotContainsString("export-simples.export')->middleware", file_get_contents($routeFile));
+            $this->assertStringContainsString("->name('export-simples.export');", $this->readFile($routeFile));
+            $this->assertStringNotContainsString("export-simples.export')->middleware", $this->readFile($routeFile));
         } finally {
             file_put_contents($routeFile, $original);
         }
@@ -967,7 +970,7 @@ PHP);
     public function it_leaves_the_api_export_route_unprotected(): void
     {
         $routeFile = base_path('routes/api.php');
-        $original = file_exists($routeFile) ? file_get_contents($routeFile) : null;
+        $original = file_exists($routeFile) ? $this->readFile($routeFile) : null;
         GeneratorUtils::checkFolder(base_path('routes'));
         file_put_contents($routeFile, "<?php
 
@@ -978,7 +981,7 @@ use Illuminate\Support\Facades\Route;
         try {
             (new RouteGenerator)->generate(['model' => 'api-export', 'generate_export' => 'on']);
 
-            $contents = file_get_contents($routeFile);
+            $contents = $this->readFile($routeFile);
 
             $this->assertStringContainsString("->name('api-exports.export');", $contents);
             $this->assertStringNotContainsString("middleware('auth')", $contents);
@@ -1013,7 +1016,7 @@ use Illuminate\Support\Facades\Route;
                 'constrains' => [null, null],
             ]);
 
-            $contents = file_get_contents($path);
+            $contents = $this->readFile($path);
 
             $this->assertStringContainsString("->make()->only(['title'])", $contents);
             $this->assertStringNotContainsString("'price'", $contents);
@@ -1055,14 +1058,14 @@ uses(Tests\TestCase::class)->in('Feature');
 ");
             (new TestGenerator)->generate($request);
 
-            $contents = file_get_contents($path);
+            $contents = $this->readFile($path);
             $this->assertStringContainsString('uses(RefreshDatabase::class);', $contents);
             $this->assertStringContainsString("it('can create a", $contents);
 
             @unlink($pestMarker);
             (new TestGenerator)->generate($request);
 
-            $contents = file_get_contents($path);
+            $contents = $this->readFile($path);
             $this->assertStringContainsString('extends TestCase', $contents);
             $this->assertStringContainsString('public function test_it_can_create_a_', $contents);
             /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
@@ -1092,7 +1095,7 @@ uses(Tests\TestCase::class)->in('Feature');
         ]);
 
         try {
-            $contents = file_get_contents($path);
+            $contents = $this->readFile($path);
 
             $this->assertStringContainsString("->string('code')->unique()", $contents);
             $this->assertStringContainsString("->default('0')", $contents);
@@ -1120,7 +1123,7 @@ uses(Tests\TestCase::class)->in('Feature');
         ]);
 
         try {
-            $contents = file_get_contents($path);
+            $contents = $this->readFile($path);
 
             $this->assertStringContainsString("->decimal('price')", $contents);
             $this->assertStringNotContainsString("->decimal('price', 8)", $contents);

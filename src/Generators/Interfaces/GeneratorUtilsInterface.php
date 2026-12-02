@@ -131,16 +131,22 @@ interface GeneratorUtilsInterface
 
     /**
      * Set default image settings.
+     *
+     * @return array<string, string>
      */
     public static function setDefaultImage(?string $default, string $field, string $model): array;
 
     /**
      * Convert sidebar array to string.
+     *
+     * @param  array<int, string>  $sidebars
      */
     public static function convertArraySidebarToString(array $sidebars): string;
 
     /**
      * Check if menu is active.
+     *
+     * @param  string|array<int, string>  $route
      */
     public static function isActiveMenu(string|array $route): string;
 

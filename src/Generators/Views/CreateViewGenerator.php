@@ -9,6 +9,8 @@ class CreateViewGenerator
 {
     /**
      * Generate a create view.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {

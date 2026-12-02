@@ -8,6 +8,8 @@ class IndexViewGenerator
 {
     /**
      * Generate an index view.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {
@@ -146,6 +148,9 @@ class IndexViewGenerator
         }
     }
 
+    /**
+     * @param  array<string, mixed>  $request
+     */
     public function generateExportButton(array $request): string
     {
         if (isset($request['generate_export']) && $request['generate_export'] == 'on') {

@@ -45,7 +45,7 @@ class GeneratorCoverageTest extends TestCase
             $generator->generate(['model' => 'permission-item', 'column_types' => []]);
             $generator->generate(['model' => 'permission-item', 'column_types' => []]);
 
-            $contents = file_get_contents($this->permissionPath);
+            $contents = $this->readFile($this->permissionPath);
             $config = include $this->permissionPath;
             $plural = GeneratorUtils::pluralSnakeCase(string: 'permission-item');
             $singular = GeneratorUtils::singularSnakeCase(string: 'permission-items');
@@ -112,7 +112,7 @@ return [
         try {
             (new PermissionGenerator)->generate(['model' => 'crlf-item', 'column_types' => []]);
 
-            $contents = file_get_contents($this->permissionPath);
+            $contents = $this->readFile($this->permissionPath);
             $parsed = include $this->permissionPath;
 
             $this->assertStringContainsString("'group' => 'crlf-items'", $contents);
@@ -162,7 +162,7 @@ return [
             (new ViewComposerGenerator)->generate($request);
             (new ViewComposerGenerator)->generate($request);
 
-            $contents = file_get_contents($this->composerPath);
+            $contents = $this->readFile($this->composerPath);
 
             $this->assertSame(1, substr_count($contents, "'composer-items.create'"));
 
@@ -213,8 +213,8 @@ return [
             ]);
 
             $this->assertFileExists($exportPath);
-            $this->assertStringContainsString('namespace App\Exports\Admin;', file_get_contents($exportPath));
-            $this->assertStringContainsString('use App\Models\Admin\SubExportUnit;', file_get_contents($exportPath));
+            $this->assertStringContainsString('namespace App\Exports\Admin;', $this->readFile($exportPath));
+            $this->assertStringContainsString('use App\Models\Admin\SubExportUnit;', $this->readFile($exportPath));
         } finally {
             if (file_exists($exportPath)) {
                 unlink($exportPath);
@@ -242,7 +242,7 @@ return [
                 'generate_export' => 'on',
             ]);
 
-            $contents = file_get_contents($path);
+            $contents = $this->readFile($path);
 
             $this->assertStringContainsString('class CoverageItemsExport', $contents);
             $this->assertStringContainsString("'Name'", $contents);
@@ -283,8 +283,8 @@ return [
 
             $this->assertFileExists($resourcePath);
             $this->assertFileExists($collectionPath);
-            $this->assertStringContainsString('namespace App\Http\Resources\CoverageApis;', file_get_contents($resourcePath));
-            $this->assertStringContainsString("'coverage-apis'", file_get_contents($collectionPath));
+            $this->assertStringContainsString('namespace App\Http\Resources\CoverageApis;', $this->readFile($resourcePath));
+            $this->assertStringContainsString("'coverage-apis'", $this->readFile($collectionPath));
         } finally {
             @unlink($resourcePath);
             @unlink($collectionPath);
@@ -305,7 +305,7 @@ return [
 
     private function readOrNull(string $path): ?string
     {
-        return file_exists($path) ? file_get_contents($path) : null;
+        return file_exists($path) ? $this->readFile($path) : null;
     }
 
     private function restoreFile(string $path, ?string $original): void
@@ -371,10 +371,10 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             (new FactoryGenerator)->generate($request);
             (new ViewComposerGenerator)->generate($request);
 
-            $factory = file_get_contents(base_path('database/factories/SubComposerItemFactory.php'));
+            $factory = $this->readFile(base_path('database/factories/SubComposerItemFactory.php'));
             $this->assertStringContainsString("'sub_composer_category_id' => \App\Models\Admin\SubComposerCategory::factory()", $factory);
 
-            $provider = file_get_contents(app_path('Providers/ViewComposerServiceProvider.php'));
+            $provider = $this->readFile(app_path('Providers/ViewComposerServiceProvider.php'));
             $this->assertStringContainsString('\App\Models\Admin\SubComposerCategory::select', $provider);
             /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
             token_get_all(code: $provider, flags: TOKEN_PARSE);
@@ -418,10 +418,10 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             (new TestGenerator)->generate($request);
             (new CreateViewGenerator)->generate($request);
 
-            $this->assertStringContainsString('namespace App\Http\Requests\Admin\SubUnits;', file_get_contents($requestFile));
-            $this->assertStringContainsString('namespace Database\Factories\Admin;', file_get_contents($factoryFile));
-            $this->assertStringContainsString('use App\Models\Admin\SubUnit;', file_get_contents($factoryFile));
-            $this->assertStringContainsString('use App\Models\Admin\SubUnit;', file_get_contents($testFile));
+            $this->assertStringContainsString('namespace App\Http\Requests\Admin\SubUnits;', $this->readFile($requestFile));
+            $this->assertStringContainsString('namespace Database\Factories\Admin;', $this->readFile($factoryFile));
+            $this->assertStringContainsString('use App\Models\Admin\SubUnit;', $this->readFile($factoryFile));
+            $this->assertStringContainsString('use App\Models\Admin\SubUnit;', $this->readFile($testFile));
             $this->assertFileExists($viewFile);
         } finally {
             @unlink($requestFile);
@@ -450,7 +450,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
 
         $path = database_path('seeders/Admin/SubLedgerSeeder.php');
         $seeder = database_path('seeders/DatabaseSeeder.php');
-        $seederBackup = file_exists($seeder) ? file_get_contents($seeder) : null;
+        $seederBackup = file_exists($seeder) ? $this->readFile($seeder) : null;
 
         if ($seederBackup === null) {
             GeneratorUtils::checkFolder(path: database_path('seeders'));
@@ -460,20 +460,20 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
         try {
             (new SeederGenerator)->generate($request);
 
-            $contents = file_get_contents($path);
+            $contents = $this->readFile($path);
 
             $this->assertStringContainsString('namespace Database\Seeders\Admin;', $contents);
             $this->assertStringContainsString('use App\Models\Admin\SubLedger;', $contents);
             // The record must be created once, not twice with the same values.
             $this->assertSame(1, substr_count($contents, 'SubLedger::create('));
 
-            $databaseSeeder = file_get_contents($seeder);
+            $databaseSeeder = $this->readFile($seeder);
             $this->assertSame(1, substr_count($databaseSeeder, 'SubLedgerSeeder'));
             /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
             token_get_all(code: $databaseSeeder, flags: TOKEN_PARSE);
 
             (new SeederGenerator)->generate($request);
-            $this->assertSame(1, substr_count(file_get_contents($seeder), 'SubLedgerSeeder'));
+            $this->assertSame(1, substr_count($this->readFile($seeder), 'SubLedgerSeeder'));
             /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
             token_get_all(code: $contents, flags: TOKEN_PARSE);
         } finally {
@@ -494,9 +494,9 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
         $routesPath = base_path('routes/api.php');
         $bootstrapPath = base_path('bootstrap/app.php');
         $composerPath = base_path('composer.json');
-        $routesBackup = file_exists($routesPath) ? file_get_contents($routesPath) : null;
-        $bootstrapBackup = file_get_contents($bootstrapPath);
-        $composerBackup = file_get_contents($composerPath);
+        $routesBackup = file_exists($routesPath) ? $this->readFile($routesPath) : null;
+        $bootstrapBackup = $this->readFile($bootstrapPath);
+        $composerBackup = $this->readFile($composerPath);
 
         file_put_contents($bootstrapPath, $bootstrapBackup.'
 // api api.php api:
@@ -520,15 +520,15 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
         try {
             (new GeneratorService)->generate($request);
 
-            $this->assertStringContainsString('namespace App\Http\Controllers\Api\Admin;', file_get_contents(app_path('Http/Controllers/Api/Admin/ApiUnitController.php')));
+            $this->assertStringContainsString('namespace App\Http\Controllers\Api\Admin;', $this->readFile(app_path('Http/Controllers/Api/Admin/ApiUnitController.php')));
             $this->assertStringContainsString(
                 'namespace App\Http\Resources\Admin\ApiUnits;',
-                file_get_contents(app_path('Http/Resources/Admin/ApiUnits/ApiUnitResource.php'))
+                $this->readFile(app_path('Http/Resources/Admin/ApiUnits/ApiUnitResource.php'))
             );
             $this->assertFileExists(app_path('Http/Requests/Admin/ApiUnits/StoreApiUnitRequest.php'));
             $this->assertStringContainsString(
                 "Route::apiResource('api-units', App\\Http\\Controllers\\Api\\Admin\\ApiUnitController::class",
-                file_get_contents($routesPath)
+                $this->readFile($routesPath)
             );
             $this->assertDirectoryDoesNotExist(resource_path('views/admin/api-units'));
         } finally {
@@ -550,7 +550,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             @rmdir(app_path('Http/Controllers/Api/Admin'));
             @rmdir(app_path('Models/Admin'));
 
-            foreach (glob(database_path('/migrations/*_create_api_units_table.php')) as $file) {
+            foreach (glob(database_path('/migrations/*_create_api_units_table.php')) ?: [] as $file) {
                 @unlink($file);
             }
 
@@ -589,7 +589,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
     #[Test]
     public function it_tells_the_command_which_field_needs_a_related_model(): void
     {
-        $this->artisan('make:crud', [
+        $this->artisanCommand('make:crud', [
             'model' => 'OrphanCommand',
             '--fields' => 'title:string,category_id:foreignId',
         ])
@@ -597,6 +597,9 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             ->assertFailed();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function orphanPayload(string $modelName): array
     {
         return [
@@ -639,7 +642,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
                 'default_values' => ['draft'],
             ]);
 
-            $contents = file_get_contents($viewFile);
+            $contents = $this->readFile($viewFile);
 
             $this->assertStringContainsString("?? 'draft'", $contents);
             $this->assertStringNotContainsString('? {{ $', $contents);

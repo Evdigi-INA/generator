@@ -6,6 +6,8 @@ class ResourceApiGenerator
 {
     /**
      * Generate a controller file.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {

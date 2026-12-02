@@ -115,6 +115,8 @@ class PublishApiCommand extends Command
 
     /**
      * Execute commands with progress feedback.
+     *
+     * @param  array<int, string|array<int, string>>  $commands
      */
     protected function executeWithProgress(array $commands): int
     {

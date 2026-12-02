@@ -3,11 +3,14 @@
 namespace EvdigiIna\Generator\Generators;
 
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 
 class ViewComposerGenerator
 {
     /**
      * Generate view composer on viewServiceProvider, if any belongsTo relation.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {
@@ -23,6 +26,10 @@ class ViewComposerGenerator
             }
 
             $content = file_get_contents(filename: $path);
+
+            if ($content === false) {
+                throw new RuntimeException(message: "Unable to read {$path}.");
+            }
 
             foreach ($request['column_types'] as $i => $dataType) {
                 if ($dataType == 'foreignId') {

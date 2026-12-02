@@ -4,6 +4,9 @@ namespace EvdigiIna\Generator\Generators;
 
 class ExportExcelGenerator
 {
+    /**
+     * @param  array<string, mixed>  $request
+     */
     public function generate(array $request): void
     {
         if (isset($request['generate_export']) && $request['generate_export'] == 'on') {

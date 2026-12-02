@@ -26,7 +26,11 @@ class GeneratorUtils implements GeneratorUtilsInterface
 
         foreach ($paths as $stubPath) {
             if (file_exists($stubPath)) {
-                return file_get_contents($stubPath);
+                $contents = file_get_contents($stubPath);
+
+                if ($contents !== false) {
+                    return $contents;
+                }
             }
         }
 
@@ -245,7 +249,7 @@ class GeneratorUtils implements GeneratorUtilsInterface
      */
     public static function cleanUcWords(string $string): string
     {
-        return ucwords(preg_replace(pattern: '/[^A-Za-z0-9() -]/', replacement: ' ', subject: self::fromCamelCase($string)));
+        return ucwords((string) preg_replace(pattern: '/[^A-Za-z0-9() -]/', replacement: ' ', subject: self::fromCamelCase($string)));
     }
 
     /**
@@ -349,7 +353,7 @@ class GeneratorUtils implements GeneratorUtilsInterface
      */
     public static function fromCamelCase(string $string): string
     {
-        $a = preg_split(pattern: '/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/x', subject: $string);
+        $a = preg_split(pattern: '/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/x', subject: $string) ?: [];
 
         return trim(implode(separator: ' ', array: $a));
     }
@@ -383,6 +387,8 @@ class GeneratorUtils implements GeneratorUtilsInterface
 
     /**
      * Set default image and code to controller.
+     *
+     * @return array<string, string>
      */
     public static function setDefaultImage(?string $default, string $field, string $model): array
     {
@@ -405,7 +411,7 @@ class GeneratorUtils implements GeneratorUtilsInterface
 
         if (config('generator.image.default')) {
             return [
-                'image' => config('generator.image.default'),
+                'image' => (string) config('generator.image.default'),
                 /**
                  * Generated code:
                  *
@@ -430,6 +436,8 @@ class GeneratorUtils implements GeneratorUtilsInterface
 
     /**
      * Convert array from config to string like array.
+     *
+     * @param  array<int, string>  $sidebars
      */
     public static function convertArraySidebarToString(array $sidebars): string
     {
@@ -444,6 +452,8 @@ class GeneratorUtils implements GeneratorUtilsInterface
 
     /**
      * Check if menu is active.
+     *
+     * @param  string|array<int, string>  $route
      */
     public static function isActiveMenu(string|array $route): string
     {
@@ -537,6 +547,10 @@ class GeneratorUtils implements GeneratorUtilsInterface
     {
         $composer = file_get_contents(base_path('composer.json'));
 
+        if ($composer === false) {
+            return '{';
+        }
+
         // Str::after() returns the whole haystack when the needle is missing, which used
         // to make every absent package look installed.
         if (! str_contains($composer, '"'.$name.'"')) {
@@ -616,6 +630,9 @@ class GeneratorUtils implements GeneratorUtilsInterface
         };
     }
 
+    /**
+     * @param  array<string, string|int|null>  $replaces
+     */
     public static function replaceStub(array $replaces, string $stubName, string $tokenOpen = '{{', string $tokenClose = '}}'): string
     {
         $stub = self::getStub(path: $stubName);
@@ -627,7 +644,7 @@ class GeneratorUtils implements GeneratorUtilsInterface
 
             $formattedSearch = (! str(string: $search)->startsWith($tokenOpen) && ! str(string: $search)->endsWith($tokenClose)) ? "$tokenOpen$search$tokenClose" : $search;
 
-            $stub = str_replace(search: $formattedSearch, replace: $value, subject: $stub);
+            $stub = str_replace(search: $formattedSearch, replace: (string) $value, subject: $stub);
         }
 
         return $stub;

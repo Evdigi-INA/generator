@@ -144,3 +144,13 @@ Sisa temuan #10 (dependency model hasil generate) dikerjakan:
 - **Stub mati dihapus**: `stubs/models/cast-image.stub` memakai `ImageService` (v1) dan tidak terjangkau `GeneratorUtils::getStub()`; file itu dihapus. Stub aktif tetap `stubs/shared/model-cast.stub`.
 - Catatan: klaim "ImageServiceV2 belum di-publish" sudah tidak berlaku — `generator-utils` memuat `Services/ImageServiceV2` + interface dan dipublish pada instalasi simple maupun full. `intervention/image` tetap hanya `suggest` karena semua pemakaian dijaga `isInterventionAvailable()`.
 - Verifikasi paket: 147 test / 339 assertion, PHPStan "No errors", Pint passed. Test baru: `it_imports_the_image_service_only_when_a_model_has_a_file_field`, `it_falls_back_to_the_public_disk_when_the_config_is_missing`, `it_reports_a_failed_vendor_publish_from_the_single_tag_commands`.
+
+## Status eksekusi: CI dan PHPStan level 8 (2026-12-02)
+
+- **Matriks CI hilang di `dev`**: `main` menguji PHP × Laravel, `dev` hanya PHP. Workflow sekarang menulis dimensi `laravel: ["^12.0"]`, sehingga bentuk matriks sama dengan `main` dan merge berikutnya tidak menghapusnya. Job `concurrency`, cache Composer, Pint, PHPStan, dan Coverage dipertahankan.
+- **Laravel 11 dibuang dari matriks**: Composer 2.9 memblokir seluruh `laravel/framework` 11.x karena advisory `PKSA-*`, dan Laravel 11 sudah lewat masa security support. `composer.json` tidak pernah mengunci `laravel/framework`, jadi tidak ada constraint yang perlu dihapus.
+- **Job `prefer-lowest` ditambahkan**: job terpisah `PHP 8.4 - prefer-lowest` menjalankan `composer update --prefer-lowest --prefer-stable` dengan cache terpisah.
+- **PHPStan level 8**: `phpstan.neon` naik dari level 5 ke 8 dan analisis bersih (0 error) tanpa `ignoreErrors`, baseline, atau `@phpstan-ignore` baru. Perbaikan berupa PHPDoc tipe array, guard `false`/`null`, cast eksplisit, dan `use RuntimeException;`. Dua bentuk request yang sebelumnya presisi (`RequestGenerator::generate`, `FormViewGenerator::generate`) dilonggarkan ke `array<string, mixed>` agar sesuai `$request->validated()`.
+- **Penjagaan tetap berisik**: file yang gagal dibaca pada `PermissionGenerator`, `SeederGenerator`, dan `ViewComposerGenerator` sekarang melempar `RuntimeException` (dan ikut rollback), bukan dilewati diam-diam. `MenuGenerator` menolak indeks sidebar/menu non-numerik, bukan memakai `0`.
+- **Sisa kecil**: token `publicOrStorage` yang mati dihapus; docblock `checkFilesAreSame()` diperbarui.
+- Verifikasi paket: 148 test / 431 assertion, PHPStan level 8 "No errors", Pint passed. Test baru: `it_rejects_a_menu_index_that_is_not_numeric`; helper `readFile()`/`artisanCommand()` menambah assertion per pembacaan file.

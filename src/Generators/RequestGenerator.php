@@ -10,20 +10,7 @@ class RequestGenerator
     /**
      * Generate a request validation class file.
      *
-     * @param array{
-     *     model: string,
-     *     fields: array<string>,
-     *     requireds: array<string>,
-     *     input_types: array<string>,
-     *     file_types?: array<string>,
-     *     files_sizes?: array<int>,
-     *     mimes?: array<string>,
-     *     column_types: array<string>,
-     *     select_options?: array<string|null>,
-     *     min_lengths?: array<int|null>,
-     *     max_lengths?: array<int|null>,
-     *     constrains?: array<string|null>
-     * } $request
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {
@@ -51,6 +38,8 @@ class RequestGenerator
 
     /**
      * Generate validation rules for all fields.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function generateValidations(array $request, string $model): string
     {
@@ -70,6 +59,8 @@ class RequestGenerator
 
     /**
      * Build validation rules for a single field.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function buildFieldValidation(array $request, string $model, int $index, string $field): string
     {
@@ -89,6 +80,8 @@ class RequestGenerator
 
     /**
      * Add validations based on input type.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function addInputTypeValidations(string $validation, array $request, string $model, int $index, string $field): string
     {
@@ -136,6 +129,8 @@ class RequestGenerator
 
     /**
      * Add file specific validations.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function addFileValidations(string $validation, array $request, int $index): string
     {
@@ -152,6 +147,8 @@ class RequestGenerator
 
     /**
      * Build image validation string.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function buildImageValidation(string $validation, array $request, int $index): string
     {
@@ -162,6 +159,8 @@ class RequestGenerator
 
     /**
      * Build mimes validation string.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function buildMimesValidation(string $validation, array $request, int $index): string
     {
@@ -176,6 +175,8 @@ class RequestGenerator
 
     /**
      * Add validations based on column type.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function addColumnTypeValidations(string $validation, array $request, int $index): string
     {
@@ -205,6 +206,8 @@ class RequestGenerator
 
     /**
      * Add foreign key validation.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function addForeignKeyValidation(string $validation, array $request, int $index): string
     {
@@ -215,6 +218,8 @@ class RequestGenerator
 
     /**
      * Add length validations (min, max, between).
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function addLengthValidations(string $validation, array $request, int $index): string
     {
@@ -234,6 +239,8 @@ class RequestGenerator
 
     /**
      * Add unique validation rule for the field if checked.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function addUniqueValidation(string $validation, array $request, string $model, int $index, string $field): string
     {
@@ -248,6 +255,8 @@ class RequestGenerator
 
     /**
      * Check if between rule should be added.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function shouldAddBetweenRule(array $request, int $index): bool
     {
@@ -270,6 +279,8 @@ class RequestGenerator
 
     /**
      * Generate and save the update request file.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function generateUpdateRequest(string $namespace, string $model, string $validations, array $request, string $location = ''): void
     {
@@ -288,6 +299,8 @@ class RequestGenerator
 
     /**
      * Prepare validations for update request.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function prepareUpdateValidations(string $validations, array $request): string
     {
@@ -302,6 +315,8 @@ class RequestGenerator
     /**
      * Skip the current record when a plain unique rule is checked, so saving an
      * unchanged value on update does not fail with "already taken".
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function handleStringUniqueFields(string $validations, array $request): string
     {
@@ -326,6 +341,8 @@ class RequestGenerator
 
     /**
      * Handle password fields for update request.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function handlePasswordFields(string $validations, array $request): string
     {
@@ -344,6 +361,8 @@ class RequestGenerator
 
     /**
      * Handle image fields for update request.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function handleImageFields(string $validations, array $request): string
     {
@@ -366,6 +385,8 @@ class RequestGenerator
 
     /**
      * Handle email fields for update request.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function handleEmailFields(string $validations, array $request): string
     {

@@ -78,7 +78,7 @@ class GeneratorController extends BaseController
     {
         $sidebar = $this->generatorService->getSidebarMenusByIndex($index);
 
-        return response()->json($sidebar['menus'], Response::HTTP_OK);
+        return response()->json($sidebar['menus'] ?? [], Response::HTTP_OK);
     }
 
     public function apiCreate(): View

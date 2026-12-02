@@ -6,16 +6,22 @@ interface GeneratorServiceInterface
 {
     /**
      * Generate all CRUD modules.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void;
 
     /**
      * Generate only model and migration.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function onlyGenerateModelAndMigration(array $request): void;
 
     /**
      * Get sidebar menus by index.
+     *
+     * @return array<int|string, mixed>
      */
     public function getSidebarMenusByIndex(int $index): array;
 
@@ -25,7 +31,11 @@ interface GeneratorServiceInterface
     public function checkSidebarType(): void;
 
     /**
-     * Check to see if any files are the same as the generated files. (will be used in the future)
+     * Check whether the model, migration, or controller of a generation already exists.
      * */
+    /**
+     * @param  array<string, mixed>  $request
+     * @return array<int, array<string, string>>
+     */
     public function checkFilesAreSame(array $request): array;
 }

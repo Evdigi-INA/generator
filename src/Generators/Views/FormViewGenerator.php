@@ -11,20 +11,7 @@ class FormViewGenerator
     /**
      * Generate a form/input for create and edit.
      *
-     * @param array{
-     *     model: string,
-     *     fields: array<string>,
-     *     requireds: array<string>,
-     *     input_types: array<string>,
-     *     file_types?: array<string>,
-     *     files_sizes?: array<int>,
-     *     mimes?: array<string>,
-     *     column_types: array<string>,
-     *     select_options?: array<string>,
-     *     min_lengths: array<int>,
-     *     max_lengths: array<int>,
-     *     constrains?: array<string>
-     * } $request
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {
@@ -38,6 +25,8 @@ class FormViewGenerator
 
     /**
      * Build a form template string.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function buildFormTemplate(array $request, string $modelNameSingularCamelCase): string
     {
@@ -59,6 +48,8 @@ class FormViewGenerator
 
     /**
      * Process a single field.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function processField(array $request, int $index, string $field, string $modelNameSingularCamelCase): string
     {
@@ -75,6 +66,8 @@ class FormViewGenerator
 
     /**
      * Process a single enum field.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function handleEnumField(array $request, int $index, string $field, string $modelNameSingularCamelCase): string
     {
@@ -98,6 +91,8 @@ class FormViewGenerator
 
     /**
      * Builds the HTML options for an enum field based on the input type.
+     *
+     * @param  array<int, string>  $options
      */
     protected function buildEnumOptions(array $options, string $inputType, string $fieldSnakeCase, string $modelNameSingularCamelCase): string
     {
@@ -127,6 +122,8 @@ class FormViewGenerator
 
     /**
      * Process a single foreign id field.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function handleForeignIdField(array $request, int $index, string $field, string $modelNameSingularCamelCase): string
     {
@@ -163,6 +160,8 @@ class FormViewGenerator
 
     /**
      * Process a single year field.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function handleYearField(array $request, int $index, string $field, string $modelNameSingularCamelCase): string
     {
@@ -194,6 +193,8 @@ class FormViewGenerator
 
     /**
      * Process a single boolean field.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function handleBooleanField(array $request, int $index, string $field, string $modelNameSingularCamelCase
     ): string {
@@ -208,6 +209,8 @@ class FormViewGenerator
      * Process a single default field.
      *
      * Handles the following field types: datetime-local, date, time, week, month, textarea, file, range, hidden, password, and other string input types.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function handleDefaultField(array $request, int $index, string $field, string $modelNameSingularCamelCase): string
     {
@@ -342,6 +345,8 @@ class FormViewGenerator
 
     /**
      * Generate a radio input with options.
+     *
+     * @param  array<int, string>  $options
      */
     protected function generateRadioInput(string $field, array $options, string $required, string $modelNameSingularCamelCase): string
     {
@@ -564,6 +569,8 @@ class FormViewGenerator
 
     /**
      * Set input type from .stub file.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function setInputTypeTemplate(string $field, array $request, string $formatValue): string
     {

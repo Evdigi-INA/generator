@@ -9,6 +9,8 @@ class RouteGenerator
 {
     /**
      * Generate a route on web.php.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {
@@ -74,6 +76,8 @@ class RouteGenerator
             return false;
         }
 
-        return str_contains(file_get_contents($routeFile), trim($route));
+        $content = file_get_contents($routeFile);
+
+        return $content !== false && str_contains($content, trim($route));
     }
 }

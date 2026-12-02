@@ -6,6 +6,8 @@ class ModelGenerator
 {
     /**
      * Generate a model file.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {
@@ -183,6 +185,9 @@ class ModelGenerator
         }
     }
 
+    /**
+     * @return array<string, string>
+     */
     public function setReturnComment(string $disk): array
     {
         switch ($disk) {

@@ -26,11 +26,11 @@ class SidebarCommandTest extends TestCase
     #[Test]
     public function it_writes_the_same_dynamic_sidebar_on_every_run(): void
     {
-        $this->artisan('generator:sidebar', ['type' => 'dynamic'])->assertSuccessful();
-        $first = file_get_contents($this->sidebarPath);
+        $this->artisanCommand('generator:sidebar', ['type' => 'dynamic'])->assertSuccessful();
+        $first = $this->readFile($this->sidebarPath);
 
-        $this->artisan('generator:sidebar', ['type' => 'dynamic'])->assertSuccessful();
-        $second = file_get_contents($this->sidebarPath);
+        $this->artisanCommand('generator:sidebar', ['type' => 'dynamic'])->assertSuccessful();
+        $second = $this->readFile($this->sidebarPath);
 
         $this->assertSame($first, $second);
         $this->assertSame(GeneratorUtils::getStub(path: 'sidebar-dynamic'), $second);
@@ -39,11 +39,11 @@ class SidebarCommandTest extends TestCase
     #[Test]
     public function it_writes_the_same_static_sidebar_on_every_run(): void
     {
-        $this->artisan('generator:sidebar', ['type' => 'static'])->assertSuccessful();
-        $first = file_get_contents($this->sidebarPath);
+        $this->artisanCommand('generator:sidebar', ['type' => 'static'])->assertSuccessful();
+        $first = $this->readFile($this->sidebarPath);
 
-        $this->artisan('generator:sidebar', ['type' => 'static'])->assertSuccessful();
-        $second = file_get_contents($this->sidebarPath);
+        $this->artisanCommand('generator:sidebar', ['type' => 'static'])->assertSuccessful();
+        $second = $this->readFile($this->sidebarPath);
 
         $this->assertSame($first, $second);
         $this->assertStringContainsString('@canany', $second);
@@ -53,9 +53,9 @@ class SidebarCommandTest extends TestCase
     #[Test]
     public function it_switches_between_static_and_dynamic(): void
     {
-        $this->artisan('generator:sidebar', ['type' => 'static'])->assertSuccessful();
-        $this->artisan('generator:sidebar', ['type' => 'dynamic'])->assertSuccessful();
+        $this->artisanCommand('generator:sidebar', ['type' => 'static'])->assertSuccessful();
+        $this->artisanCommand('generator:sidebar', ['type' => 'dynamic'])->assertSuccessful();
 
-        $this->assertSame(GeneratorUtils::getStub(path: 'sidebar-dynamic'), file_get_contents($this->sidebarPath));
+        $this->assertSame(GeneratorUtils::getStub(path: 'sidebar-dynamic'), $this->readFile($this->sidebarPath));
     }
 }

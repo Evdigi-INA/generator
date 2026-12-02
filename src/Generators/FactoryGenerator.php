@@ -4,6 +4,9 @@ namespace EvdigiIna\Generator\Generators;
 
 class FactoryGenerator
 {
+    /**
+     * @param  array<string, mixed>  $request
+     */
     public function generate(array $request): void
     {
         if (isset($request['generate_factory'])) {
@@ -43,6 +46,8 @@ class FactoryGenerator
 
     /**
      * Fake value for a field, null when the field must be filled manually (foreign key).
+     *
+     * @param  array<string, mixed>  $request
      */
     private function fakeValue(array $request, int $index): ?string
     {
@@ -66,6 +71,8 @@ class FactoryGenerator
      * Use the related model's factory when it exists, so the generated test can create
      * a record without a hand-written value for the foreign key. A missing factory
      * leaves the column empty instead of pointing at a class that does not exist.
+     *
+     * @param  array<string, mixed>  $request
      */
     private function relatedFactory(array $request, int $index): ?string
     {

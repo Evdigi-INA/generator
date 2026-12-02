@@ -62,6 +62,9 @@ class MakeCrudCommand extends Command
         return Command::SUCCESS;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function buildRequest(string $model): array
     {
         $fields = $this->parseFields($this->option('fields') ?? '');
@@ -96,6 +99,9 @@ class MakeCrudCommand extends Command
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function parseFields(string $fieldString): array
     {
         if (empty($fieldString)) {

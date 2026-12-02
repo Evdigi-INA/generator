@@ -9,6 +9,8 @@ class MenuGenerator
 {
     /**
      * Generate a menu from a given array.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {
@@ -16,6 +18,7 @@ class MenuGenerator
             $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
             $configSidebar = $this->currentSidebars();
 
+            /** @var array<int, array{menus: array<int, array{submenus: array<int, array<string, mixed>>, title: string, route: string|null, permission: string|null, permissions?: array<int, string>}>, permissions?: array<int, string>}> $configSidebar */
             if ($request['header'] == 'new') {
                 $this->generateNewAllMenu(
                     request: $request,
@@ -40,6 +43,9 @@ class MenuGenerator
 
     /**
      * Generate a all new sidebar menu(header, menu and submenu) on config.
+     *
+     * @param  array<string, mixed>  $request
+     * @param  array<int, array<string, mixed>>  $configSidebar
      */
     protected function generateNewAllMenu(array $request, string $model, array $configSidebar): void
     {
@@ -74,6 +80,9 @@ class MenuGenerator
 
     /**
      * Generate a new sidebar menu on config.
+     *
+     * @param  array<string, mixed>  $request
+     * @param  array<int, array<string, mixed>>  $configSidebar
      */
     protected function generateNewMenu(array $request, string $model, array $configSidebar): void
     {
@@ -106,11 +115,21 @@ class MenuGenerator
 
     /**
      * Generate a new sidebar submenu on config.
+     *
+     * @param  array<string, mixed>  $menu
+     * @param  array<int, array{menus: array<int, array{submenus: array<int, array<string, mixed>>, title: string, route: string|null, permission: string|null, permissions?: array<int, string>}>, permissions?: array<int, string>}>  $configSidebar
      */
     protected function generateNewSubMenu(array $menu, string $model, array $configSidebar): void
     {
-        $indexSidebar = $menu['sidebar'];
-        $indexMenu = $menu['menus'];
+        $indexSidebar = $menu['sidebar'] ?? null;
+        $indexMenu = $menu['menus'] ?? null;
+
+        if (! is_numeric($indexSidebar) || ! is_numeric($indexMenu)) {
+            throw new RuntimeException(message: 'The selected menu could not be found in config/generator.php.');
+        }
+
+        $indexSidebar = (int) $indexSidebar;
+        $indexMenu = (int) $indexMenu;
 
         $newPermission = GeneratorUtils::cleanSingularLowerCase(string: $model).' view';
         $newRoute = '/'.GeneratorUtils::pluralKebabCase(string: $model);
@@ -326,6 +345,8 @@ class MenuGenerator
 
     /**
      * Set new menu and check if request submenu exist or not, if exist push submenu to menu.
+     *
+     * @return array<string, mixed>
      */
     protected function setNewMenu(string $title, string $icon, string $route, ?string $submenu, string $model): array
     {
@@ -356,6 +377,8 @@ class MenuGenerator
 
     /**
      * Convert array to string with format like a PHP array.
+     *
+     * @param  array<array-key, mixed>  $replace
      */
     protected function convertJsonToArrayString(array $replace, int $level = 0): string
     {

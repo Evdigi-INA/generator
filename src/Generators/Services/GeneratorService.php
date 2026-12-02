@@ -36,6 +36,8 @@ class GeneratorService implements GeneratorServiceInterface
 {
     /**
      * Generate all CRUD modules(API/Blade).
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {
@@ -99,7 +101,10 @@ class GeneratorService implements GeneratorServiceInterface
             }
 
             $routeFile = base_path(GeneratorUtils::isGenerateApi() ? 'routes/api.php' : 'routes/web.php');
-            $routeBackup = file_exists($routeFile) ? file_get_contents($routeFile) : null;
+            if (file_exists($routeFile)) {
+                $routeContents = file_get_contents($routeFile);
+                $routeBackup = $routeContents === false ? null : $routeContents;
+            }
 
             (new RouteGenerator)->generate($request);
             (new SeederGenerator)->generate($request);
@@ -141,6 +146,8 @@ class GeneratorService implements GeneratorServiceInterface
 
     /**
      * Generate only model and migration.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function onlyGenerateModelAndMigration(array $request): void
     {
@@ -172,6 +179,8 @@ class GeneratorService implements GeneratorServiceInterface
 
     /**
      * Get sidebar menus by index.
+     *
+     * @return array<int|string, mixed>
      */
     public function getSidebarMenusByIndex(int $index): array
     {
@@ -195,7 +204,7 @@ class GeneratorService implements GeneratorServiceInterface
             return;
         }
 
-        $sidebar = file_get_contents($sidebarPath);
+        $sidebar = (string) file_get_contents($sidebarPath);
 
         /** if the sidebar is static, then must be regenerated to update new menus */
         if (! str($sidebar)->contains("\$permissions = empty(\$menu['permission'])")) {
@@ -226,6 +235,9 @@ class GeneratorService implements GeneratorServiceInterface
      * A foreignId without a related model used to crash with a TypeError deep in the model
      * generator, so it is rejected with a message that names the field.
      *
+     *
+     * @param  array<string, mixed>  $request
+     *
      * @throws ValidationException
      */
     private function ensureForeignKeysHaveRelatedModels(array $request): void
@@ -248,7 +260,10 @@ class GeneratorService implements GeneratorServiceInterface
     }
 
     /**
-     * Check to see if any files are the same as the generated files. (will be used in the future)
+     * Check whether the model, migration, or controller of a generation already exists.
+     *
+     * @param  array<string, mixed>  $request
+     * @return array<int, array<string, string>>
      */
     public function checkFilesAreSame(array $request): array
     {
@@ -318,6 +333,8 @@ class GeneratorService implements GeneratorServiceInterface
 
     /**
      * Get all column types.
+     *
+     * @return array<int, string>
      */
     public function columnTypes(): array
     {
@@ -326,6 +343,9 @@ class GeneratorService implements GeneratorServiceInterface
 
     /**
      * Track created files for potential rollback.
+     *
+     * @param  array<string, mixed>  $request
+     * @return array<int, string>
      */
     private function captureCreatedFiles(string $type, array $request): array
     {
@@ -414,6 +434,8 @@ class GeneratorService implements GeneratorServiceInterface
 
     /**
      * Clean up created files during rollback.
+     *
+     * @param  array<int, string>  $files
      */
     private function cleanupCreatedFiles(array $files): void
     {

@@ -8,6 +8,8 @@ class EditViewGenerator
 {
     /**
      * Generate an edit view.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {

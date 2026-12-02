@@ -8,6 +8,8 @@ class ActionViewGenerator
 {
     /**
      * Generate a action(table) view.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {

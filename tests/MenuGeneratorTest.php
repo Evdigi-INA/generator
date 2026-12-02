@@ -8,6 +8,22 @@ use PHPUnit\Framework\Attributes\Test;
 class MenuGeneratorTest extends TestCase
 {
     #[Test]
+    public function it_rejects_a_menu_index_that_is_not_numeric(): void
+    {
+        $reflection = new \ReflectionMethod(MenuGenerator::class, 'generateNewSubMenu');
+        $reflection->setAccessible(true);
+
+        $this->expectException(\RuntimeException::class);
+
+        $reflection->invoke(
+            new MenuGenerator,
+            ['sidebar' => 'first', 'menus' => 0],
+            'RejectedMenu',
+            []
+        );
+    }
+
+    #[Test]
     public function it_does_not_duplicate_a_new_header_when_generated_twice(): void
     {
         $request = [
@@ -20,7 +36,7 @@ class MenuGeneratorTest extends TestCase
         (new MenuGenerator)->generate($request);
 
         $config = include config_path('generator.php');
-        $contents = file_get_contents(config_path('generator.php'));
+        $contents = $this->readFile(config_path('generator.php'));
 
         $this->assertSame(1, substr_count($contents, "'/duplicate-menus'"));
         $this->assertIsArray($config['sidebars']);
@@ -39,7 +55,7 @@ class MenuGeneratorTest extends TestCase
         (new MenuGenerator)->generate($request);
         (new MenuGenerator)->generate($request);
 
-        $contents = file_get_contents(config_path('generator.php'));
+        $contents = $this->readFile(config_path('generator.php'));
 
         $this->assertSame(1, substr_count($contents, "'/header-menus'"));
     }
@@ -57,7 +73,7 @@ class MenuGeneratorTest extends TestCase
         (new MenuGenerator)->generate($request);
         (new MenuGenerator)->generate($request);
 
-        $contents = file_get_contents(config_path('generator.php'));
+        $contents = $this->readFile(config_path('generator.php'));
 
         $this->assertSame(1, substr_count($contents, "'/nested-menus'"));
     }
@@ -72,7 +88,7 @@ class MenuGeneratorTest extends TestCase
         ]);
 
         $this->assertNull(config('generator.sidebars.999'));
-        $this->assertStringContainsString("'/fresh-reads'", file_get_contents(config_path('generator.php')));
+        $this->assertStringContainsString("'/fresh-reads'", $this->readFile(config_path('generator.php')));
     }
 
     #[Test]
@@ -92,7 +108,7 @@ class MenuGeneratorTest extends TestCase
     public function it_keeps_the_line_endings_of_the_config_file(): void
     {
         $path = config_path('generator.php');
-        $contents = file_get_contents($path);
+        $contents = $this->readFile($path);
         $crlf = str_replace("\r\n", "\n", $contents);
         $crlf = str_replace("\n", "\r\n", $crlf);
         file_put_contents($path, $crlf);
@@ -103,7 +119,7 @@ class MenuGeneratorTest extends TestCase
             'generate_variant' => 'default',
         ]);
 
-        $written = file_get_contents($path);
+        $written = $this->readFile($path);
 
         $this->assertStringContainsString("'/crlf-menus'", $written);
         $this->assertDoesNotMatchRegularExpression('/(?<!\r)\n/', $written);

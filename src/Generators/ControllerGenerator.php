@@ -8,6 +8,8 @@ class ControllerGenerator
 {
     /**
      * Generate a controller file.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {
@@ -350,7 +352,6 @@ class ControllerGenerator
                     'modelNameCleanSingular' => $modelNameCleanSingular,
                     'modelNameCleanPlural' => $modelNameCleanPlural,
                     'relations' => $relations,
-                    'publicOrStorage' => config(key: 'generator.image.disk') ?? 'storage.public',
                     'middlewareName' => GeneratorUtils::isGenerateApi() ? "'auth:sanctum'," : "'auth',",
                     'exportFunction' => $this->generateExportFunction(request: $request),
                     'useExportNamespace' => $this->generateExportNamespace(request: $request),
@@ -390,7 +391,7 @@ class ControllerGenerator
         $replaces = [
             'fieldSnakeCase' => str()->snake($field),
             'fieldSingularCamelCase' => GeneratorUtils::singularCamelCase(string: $field),
-            'defaultImage' => '$'.GeneratorUtils::singularCamelCase(string: $model).'?->'.str(string: $field)->snake(),
+            'defaultImage' => '$'.GeneratorUtils::singularCamelCase(string: $model ?? '').'?->'.str(string: $field)->snake(),
             'fieldCamelCase' => GeneratorUtils::singularCamelCase(string: $field),
             'disk' => config(key: 'generator.image.disk') ?? 'storage.public',
         ];
@@ -427,6 +428,8 @@ class ControllerGenerator
 
     /**
      * Generate an export function.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generateExportFunction(array $request): string
     {
@@ -442,6 +445,9 @@ class ControllerGenerator
         return '';
     }
 
+    /**
+     * @param  array<string, mixed>  $request
+     */
     public function generateExportNamespace(array $request): string
     {
         if (isset($request['generate_export']) && $request['generate_export'] == 'on') {

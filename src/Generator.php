@@ -6,6 +6,9 @@ use EvdigiIna\Generator\Generators\GeneratorUtils;
 
 class Generator extends GeneratorUtils
 {
+    /**
+     * @return array<string, string>
+     */
     public static function setDefaultImage(?string $default, string $field, string $model): array
     {
         if ($default) {
@@ -31,11 +34,17 @@ class Generator extends GeneratorUtils
         ];
     }
 
+    /**
+     * @param  array<int, string>  $sidebars
+     */
     public static function convertArraySidebarToString(array $sidebars): string
     {
         return implode("', '", $sidebars);
     }
 
+    /**
+     * @param  string|array<int, string>  $route
+     */
     public static function isActiveMenu(string|array $route): string
     {
         $activeClass = ' active';

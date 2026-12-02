@@ -8,6 +8,8 @@ class ShowViewGenerator
 {
     /**
      * Generate a show view.
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {
@@ -37,6 +39,8 @@ class ShowViewGenerator
 
     /**
      * Generate table rows for the view.
+     *
+     * @param  array<string, mixed>  $request
      */
     private function generateTableRows(array $request, string $model, string $modelName): string
     {
@@ -59,6 +63,8 @@ class ShowViewGenerator
 
     /**
      * Generate a single table row.
+     *
+     * @param  array<string, mixed>  $request
      */
     private function generateTableRow(array $request, int $i, string $field, string $model, string $modelName, string $dateTimeFormat): string
     {
@@ -85,6 +91,9 @@ class ShowViewGenerator
         return $row;
     }
 
+    /**
+     * @param  array<string, mixed>  $request
+     */
     private function generateDefaultRow(array $request, int $i, string $modelName, string $fieldUcWords, string $fieldSnakeCase): string
     {
         if ($request['input_types'][$i] == 'week') {
@@ -147,6 +156,8 @@ class ShowViewGenerator
 
     /**
      * Generate a row for foreign ID fields.
+     *
+     * @param  array<string, mixed>  $request
      */
     private function generateForeignIdRow(array $request, int $i, string $modelName): string
     {
@@ -161,6 +172,8 @@ class ShowViewGenerator
 
     /**
      * Generate a row for date fields.
+     *
+     * @param  array<string, mixed>  $request
      */
     private function generateDateRow(array $request, int $i, string $modelName, string $fieldUcWords, string $fieldSnakeCase): string
     {

@@ -125,6 +125,8 @@ enum RequestGeneratorEnum: string
 
     /**
      * Build in rule
+     *
+     * @param  array<int, string>  $values
      */
     public static function in(array $values): string
     {

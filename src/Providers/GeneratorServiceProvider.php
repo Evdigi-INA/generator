@@ -419,6 +419,9 @@ class GeneratorServiceProvider extends ServiceProvider
 
     /**
      * Helper method to map stub files to their destination paths
+     *
+     * @param  array<int, string>  $files
+     * @return array<string, string>
      */
     protected function mapStubsToPaths(string $category, array $files): array
     {

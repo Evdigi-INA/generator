@@ -8,7 +8,7 @@ parameters:
         - tests/
 
     # Level 9 is the highest level
-    level: 5
+    level: 8
 
     checkModelProperties: true
     checkOctaneCompatibility: true

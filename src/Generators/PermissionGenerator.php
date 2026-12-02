@@ -3,6 +3,7 @@
 namespace EvdigiIna\Generator\Generators;
 
 use EvdigiIna\Generator\Enums\GeneratorVariant;
+use RuntimeException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -27,6 +28,8 @@ class PermissionGenerator
 
     /**
      * Generate new permissions to config.permissions.permissions(used for permissions seeder).
+     *
+     * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {
@@ -38,7 +41,7 @@ class PermissionGenerator
             $stringPermissions = str_replace(
                 search: ['{', '}', ':', '"', ','],
                 replace: ['[', ']', ' => ', "'", ', '],
-                subject: json_encode(value: [
+                subject: (string) json_encode(value: [
                     'group' => $modelNamePlural,
                     'access' => $this->actions($modelNameSingular),
                 ])
@@ -51,6 +54,10 @@ class PermissionGenerator
             }
 
             $content = file_get_contents(filename: $path);
+
+            if ($content === false) {
+                throw new RuntimeException(message: "Unable to read {$path}.");
+            }
 
             if (str_contains($content, "'group' => '$modelNamePlural'")) {
                 $this->insertRoleAndPermissions(model: $modelNameSingular);

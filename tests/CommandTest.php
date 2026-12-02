@@ -16,7 +16,7 @@ class CommandTest extends TestCase
         // Without cleanup, old migration files accumulate across tests and cause
         // "table already exists" errors when a new migration for the same table is created.
         $migrationsDir = __DIR__.'/../vendor/orchestra/testbench-core/laravel/database/migrations';
-        foreach (glob("$migrationsDir/*.php") as $file) {
+        foreach (glob("$migrationsDir/*.php") ?: [] as $file) {
             unlink($file);
         }
 
@@ -24,19 +24,19 @@ class CommandTest extends TestCase
     }
 
     #[Test]
-    public function it_refuses_the_full_install_when_required_packages_are_missing()
+    public function it_refuses_the_full_install_when_required_packages_are_missing(): void
     {
-        $this->artisan('generator:install full')
+        $this->artisanCommand('generator:install full')
             ->expectsOutputToContain('Required packages missing:')
             ->assertExitCode(1);
     }
 
     #[Test]
-    public function it_can_run_generator_install_simple_command()
+    public function it_can_run_generator_install_simple_command(): void
     {
         $this->withoutExceptionHandling();
 
-        $this->artisan('generator:install simple')->assertSuccessful()->assertExitCode(0);
+        $this->artisanCommand('generator:install simple')->assertSuccessful()->assertExitCode(0);
     }
 
     #[Test]
@@ -46,7 +46,7 @@ class CommandTest extends TestCase
 
         $model = 'CliTest'.(string) random_int(100000, 999999);
 
-        $this->artisan('make:crud', [
+        $this->artisanCommand('make:crud', [
             'model' => $model,
             '--variant' => 'default',
             '--no-interaction' => true,
@@ -69,7 +69,7 @@ class CommandTest extends TestCase
         $table = GeneratorUtils::pluralSnakeCase($model);
         $plural = GeneratorUtils::pluralPascalCase($model);
 
-        $this->artisan('make:crud', [
+        $this->artisanCommand('make:crud', [
             'model' => $model,
             '--fields' => 'name:string,status:enum:active|inactive,category_id:foreignId:categories',
             '--variant' => 'default',
@@ -90,7 +90,7 @@ class CommandTest extends TestCase
         $plural = GeneratorUtils::pluralPascalCase($model);
         $kebab = GeneratorUtils::pluralKebabCase($model);
 
-        $this->artisan('make:crud', [
+        $this->artisanCommand('make:crud', [
             'model' => $model,
             '--fields' => 'title:string:required,photo:file:image:512',
             '--variant' => 'default',
@@ -106,7 +106,7 @@ class CommandTest extends TestCase
         $this->assertStringContainsString("use App\\Exports\\{$plural}Export;", $controller);
         $this->assertStringContainsString("(new {$plural}Export)->download", $controller);
         $this->assertStringContainsString('namespace App\Exports;', $export);
-        $this->assertStringContainsString("Route::get('/export/{$kebab}'", file_get_contents(base_path('routes/web.php')));
+        $this->assertStringContainsString("Route::get('/export/{$kebab}'", $this->readFile(base_path('routes/web.php')));
     }
 
     #[Test]
@@ -115,7 +115,7 @@ class CommandTest extends TestCase
         $model = 'MimesAttachmentTest'.(string) random_int(100000, 999999);
         $plural = GeneratorUtils::pluralPascalCase($model);
 
-        $this->artisan('make:crud', [
+        $this->artisanCommand('make:crud', [
             'model' => $model,
             '--fields' => 'title:string,file:file:mimes:pdf|docx:2048',
             '--variant' => 'default',
@@ -133,13 +133,13 @@ class CommandTest extends TestCase
     {
         $model = 'DuplicateTest'.(string) random_int(100000, 999999);
 
-        $this->artisan('make:crud', [
+        $this->artisanCommand('make:crud', [
             'model' => $model,
             '--variant' => 'default',
             '--no-interaction' => true,
         ])->assertSuccessful()->assertExitCode(0);
 
-        $this->artisan('make:crud', [
+        $this->artisanCommand('make:crud', [
             'model' => $model,
             '--variant' => 'default',
             '--no-interaction' => true,
@@ -150,16 +150,16 @@ class CommandTest extends TestCase
     public function it_publishes_the_simple_version_config(): void
     {
         $configPath = config_path('generator.php');
-        $original = file_exists($configPath) ? file_get_contents($configPath) : null;
+        $original = file_exists($configPath) ? $this->readFile($configPath) : null;
 
         try {
-            $this->artisan('vendor:publish', [
+            $this->artisanCommand('vendor:publish', [
                 '--tag' => 'generator-simple-config',
                 '--force' => true,
             ])->assertSuccessful();
 
             $this->assertFileExists($configPath);
-            $this->assertStringContainsString("'size_max' => 1024", (string) file_get_contents($configPath));
+            $this->assertStringContainsString("'size_max' => 1024", (string) $this->readFile($configPath));
         } finally {
             if ($original === null) {
                 unlink($configPath);
@@ -171,10 +171,10 @@ class CommandTest extends TestCase
 
     protected function generatedFile(string $pattern): string
     {
-        $files = glob(base_path($pattern));
+        $files = glob(base_path($pattern)) ?: [];
 
         $this->assertNotEmpty($files, "No generated file matches {$pattern}");
 
-        return (string) file_get_contents($files[0]);
+        return (string) $this->readFile($files[0]);
     }
 }

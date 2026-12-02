@@ -8,6 +8,9 @@ use EvdigiIna\Generator\Enums\GeneratorVariant;
 
 class TestGenerator
 {
+    /**
+     * @param  array<string, mixed>  $request
+     */
     public function generate(array $request): void
     {
         if (empty($request['generate_tests'])) {
@@ -75,6 +78,8 @@ class TestGenerator
     /**
      * Only fields that are actually required are posted, so the test cannot fail
      * on a nullable field or on a field the form does not submit.
+     *
+     * @param  array<string, mixed>  $request
      */
     private function requiredFields(array $request): string
     {
@@ -93,6 +98,9 @@ class TestGenerator
         return implode(', ', array_map(fn (string $field): string => "'".$field."'", $fields));
     }
 
+    /**
+     * @param  array<string, mixed>  $request
+     */
     private function validationTest(array $request, string $requiredFields, string $pluralKebab, bool $pest): string
     {
         $hasRequiredField = false;

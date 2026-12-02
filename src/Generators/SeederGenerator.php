@@ -2,8 +2,13 @@
 
 namespace EvdigiIna\Generator\Generators;
 
+use RuntimeException;
+
 class SeederGenerator
 {
+    /**
+     * @param  array<string, mixed>  $request
+     */
     public function generate(array $request): void
     {
         if (isset($request['generate_seeder'])) {
@@ -58,6 +63,11 @@ class SeederGenerator
         }
 
         $content = file_get_contents(filename: $databaseSeeder);
+
+        if ($content === false) {
+            throw new RuntimeException(message: "Unable to read {$databaseSeeder}.");
+        }
+
         $class = 'Database\\Seeders\\'.($path !== '' ? $path.'\\' : '').$model.'Seeder';
 
         if (str_contains($content, $class)) {

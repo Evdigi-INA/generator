@@ -158,6 +158,8 @@ class PublishAllFiles extends Command
 
     /**
      * Execute commands with progress feedback.
+     *
+     * @param  array<int, string>  $commands
      */
     protected function executeWithProgress(array $commands): int
     {
@@ -213,6 +215,8 @@ class PublishAllFiles extends Command
 
     /**
      * Get all run counts from storage.
+     *
+     * @return array<string, int>
      */
     protected function getRunCounts(): array
     {
@@ -225,11 +229,15 @@ class PublishAllFiles extends Command
             ];
         }
 
-        return json_decode(json: file_get_contents(filename: $file), associative: true) ?? [];
+        $contents = file_get_contents(filename: $file);
+
+        return json_decode(json: $contents === false ? '' : $contents, associative: true) ?? [];
     }
 
     /**
      * Save run counts to storage.
+     *
+     * @param  array<string, int>  $counts
      */
     protected function saveRunCounts(array $counts): void
     {
