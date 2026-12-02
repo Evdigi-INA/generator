@@ -160,3 +160,12 @@ Sisa temuan #10 (dependency model hasil generate) dikerjakan:
 - **Flag strict PHPUnit di CI**: job `test` dan `test-lowest` menjalankan `vendor/bin/phpunit --fail-on-warning --fail-on-deprecation --fail-on-risky --fail-on-notice`. Suite saat ini lolos seluruh flag, jadi deprecation PHPUnit/PHP 8.4 akan menggagalkan PR sejak sekarang.
 - **Jalur gagal-senyap ditutup**: `RouteGenerator::routeExists()` melempar `RuntimeException` bila `routes/*.php` gagal dibaca (sebelumnya dianggap "route belum ada" lalu menambah route duplikat), dan `GeneratorUtils::getComposerPackage()` melempar `RuntimeException` bila `composer.json` gagal dibaca (sebelumnya mengembalikan `'{'` yang membuat `installed:check` melaporkan "package not installed").
 - Verifikasi paket: 148 test / 431 assertion, PHPStan level 8 "No errors", Pint passed.
+
+## Status eksekusi: stub Blade, payload menu, ambang coverage (2026-12-02)
+
+- **`env()` di layout ter-publish**: `stubs/publish/views/layouts/header.blade.stub` memakai `env('APP_NAME')` untuk judul dan `sidebar.blade.stub` memakai `env('APP_ENV') === 'local'`. Setelah `php artisan config:cache`, `env()` mengembalikan `null`, jadi judul kehilangan nama aplikasi dan menu generator hilang di lokal. Keduanya diganti `config('app.name')` dan `app()->environment('local')`. Test: `it_does_not_read_env_in_the_published_layouts`.
+- **Payload `menu` tidak valid**: `StoreGeneratorRequest` hanya mewajibkan `menu` tanpa memeriksa bentuknya; `MenuGenerator` langsung `json_decode()` lalu mengoper hasilnya ke parameter `array` sehingga payload rusak menjadi `TypeError` 500. Aturan `json` ditambahkan dan `MenuGenerator` melempar `RuntimeException('The selected menu payload is invalid.')` bila hasil decode bukan array dengan kunci `sidebar`/`menus`. Test: `it_rejects_a_menu_payload_that_is_not_json`.
+- **Ambang coverage**: job `coverage` sekarang menulis `coverage.xml` dan gagal bila line coverage di bawah 80% (sebelumnya hanya mencetak angka). Baseline saat perubahan: 84,15% line, 63,38% method.
+- **Dokumentasi lama**: angka "129 error" di `docs/status-2026-12-01.md`, `docs/rekomendasi-lanjutan-2026-11-30.md`, dan `docs/fix-priorities-2026-11-29.md` ditandai selesai.
+- **Sampel route**: `stubs/blade/route.stub` tidak lagi memakai `dd()`; route contoh mengembalikan string penjelasan sehingga halaman `/tests` tidak mati.
+- Verifikasi paket: 150 test / 438 assertion, PHPStan level 8 "No errors", Pint passed.

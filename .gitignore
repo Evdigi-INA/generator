@@ -7,3 +7,5 @@ generator.cache
 .idea
 .phpunit.cache
 .phpunit.result.cache
+
+coverage.xml

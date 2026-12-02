@@ -8,6 +8,19 @@ use PHPUnit\Framework\Attributes\Test;
 class MenuGeneratorTest extends TestCase
 {
     #[Test]
+    public function it_rejects_a_menu_payload_that_is_not_json(): void
+    {
+        $this->expectException(\RuntimeException::class);
+
+        (new MenuGenerator)->generate([
+            'model' => 'BrokenMenu',
+            'header' => 0,
+            'menu' => '{broken',
+            'generate_variant' => 'default',
+        ]);
+    }
+
+    #[Test]
     public function it_rejects_a_menu_index_that_is_not_numeric(): void
     {
         $reflection = new \ReflectionMethod(MenuGenerator::class, 'generateNewSubMenu');

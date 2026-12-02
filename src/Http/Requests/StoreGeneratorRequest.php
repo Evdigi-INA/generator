@@ -80,7 +80,7 @@ class StoreGeneratorRequest extends FormRequest
     public function rules(): array
     {
         $menuValidations = [
-            'menu' => ['required_unless:header,new'],
+            'menu' => ['required_unless:header,new', 'json'],
             'header' => ['required'],
         ];
 

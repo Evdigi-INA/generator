@@ -24,6 +24,18 @@ class SidebarCommandTest extends TestCase
     }
 
     #[Test]
+    public function it_does_not_read_env_in_the_published_layouts(): void
+    {
+        $header = $this->readFile(__DIR__.'/../stubs/publish/views/layouts/header.blade.stub');
+        $sidebar = $this->readFile(__DIR__.'/../stubs/publish/views/layouts/sidebar.blade.stub');
+
+        $this->assertStringNotContainsString('env(', $header);
+        $this->assertStringContainsString("config(key: 'app.name')", $header);
+        $this->assertStringNotContainsString('env(', $sidebar);
+        $this->assertStringContainsString("app()->environment('local')", $sidebar);
+    }
+
+    #[Test]
     public function it_writes_the_same_dynamic_sidebar_on_every_run(): void
     {
         $this->artisanCommand('generator:sidebar', ['type' => 'dynamic'])->assertSuccessful();

@@ -32,8 +32,14 @@ class MenuGenerator
                     configSidebar: $configSidebar
                 );
             } else {
+                $menu = json_decode(json: (string) $request['menu'], associative: true);
+
+                if (! is_array($menu) || ! isset($menu['sidebar'], $menu['menus'])) {
+                    throw new RuntimeException(message: 'The selected menu payload is invalid.');
+                }
+
                 $this->generateNewSubMenu(
-                    menu: json_decode(json: $request['menu'], associative: true),
+                    menu: $menu,
                     model: $model,
                     configSidebar: $configSidebar,
                 );

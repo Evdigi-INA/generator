@@ -157,5 +157,7 @@ jobs:
       - name: Install dependencies
         run: composer update --prefer-stable --prefer-dist --no-interaction
 
-      - name: Report coverage
-        run: vendor/bin/phpunit --coverage-text
+      - name: Report coverage and enforce the floor
+        run: |
+          vendor/bin/phpunit --coverage-clover coverage.xml --colors=never
+          php -r '$m = simplexml_load_file("coverage.xml")->project->metrics; $total = (int) $m["statements"]; $covered = (int) $m["coveredstatements"]; $percent = $total > 0 ? 100 * $covered / $total : 0; printf("Line coverage: %.2f%% (floor 80%%)".PHP_EOL, $percent); exit($percent >= 80 ? 0 : 1);'
