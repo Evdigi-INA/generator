@@ -471,7 +471,7 @@ class GeneratorTest extends TestCase
 
             $response->assertForbidden();
             $this->assertStringContainsString(
-                GeneratorUtils::singularPascalCase($modelName).' model is already exists',
+                GeneratorUtils::singularPascalCase($modelName).' model already exists',
                 (string) $response->getContent()
             );
         } finally {
@@ -672,7 +672,7 @@ PHP);
             $response = $this->postJson('/generators', $this->generatorPayload($modelName));
 
             $response->assertForbidden();
-            $this->assertStringContainsString('create.blade.php is already exists', (string) $response->getContent());
+            $this->assertStringContainsString('create.blade.php already exists', (string) $response->getContent());
         } finally {
             @unlink($viewPath);
             @rmdir(dirname($viewPath));

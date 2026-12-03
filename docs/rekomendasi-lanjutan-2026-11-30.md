@@ -33,9 +33,9 @@ CI sekarang hijau karena `composer update` menariknya lewat testbench. Begitu sa
 
 Catatan tambahan: `yajra` hanya dipakai kode yang di-publish (`stubs/blade/controllers/*`, `stubs/publish/controllers/*`), tidak oleh `src/`. Menaruhnya di `suggest` menghentikan pemaksaan paket pada host yang tidak memakai datatables.
 
-## 3. PHPStan level 8 bertahap — M
+## 3. PHPStan level 8 bertahap — M ✅ SELESAI 2026-12-02
 
-129 error pada level 8:
+Saat dokumen ini ditulis ada 129 error pada level 8 (mayoritas `missingType.iterableValue` dari `array $request`). Kini `phpstan.neon` sudah level 8 dan analisis bersih (0 error); detail di `docs/ide-lanjutan-2026-12-01.md` ("Status eksekusi: CI dan PHPStan level 8"). Bagian di bawah ini arsip kondisi 2026-11-30:
 
 | Identifier | Jumlah |
 |---|---|
@@ -61,9 +61,9 @@ Belum ada test untuk:
 - `generator:install simple` lalu generate (cache simple vs full),
 - `MenuGenerator`/`PermissionGenerator` terhadap file yang sudah dimodifikasi user.
 
-## 5. Kesepakatan format `--fields` vs kode — S
+## 5. Kesepakatan format `--fields` vs kode — S ✅ DIPUTUSKAN 2026-12-03: token bebas
 
-`--fields` didokumentasikan sebagai `name:type:params:validation`, tetapi `parseFields()` memakai `in_array('required', $parts)` dan tidak pernah membaca posisi validasi. Akibatnya `name:string:required` mengisi `params` dengan `required` dan **tidak** menandai field sebagai required.
+Keputusan: **token bebas** — parser membaca modifier `required`/`unique` di posisi mana pun (`in_array`, `MakeCrudCommand.php:175-176`). Signature CLI diperbarui menjadi `name:type[:options]` dengan opsi per-tipe: enum → `name:enum:opt1,opt2`, file → `name:file:image[:sizeKB]` / `name:file:mimes:pdf|docx[:sizeKB]`, foreignId → `name:foreignId:RelatedModel`. Dokumen ini (`rekomendasi §5`) dan `docs/ide-lanjutan-2026-12-01.md` yang menyebut format posisi `name:type:params:validation` adalah arsip perdebatan dan tidak berlaku lagi; acuan kini `docs/usage.md` + teks bantuan `make:crud --help`.
 
 Pilih salah satu: perbaiki parser sesuai dokumentasi, atau ubah dokumentasi menjadi `name:type:params` dengan `required`/`unique` sebagai token yang dicari di semua posisi.
 

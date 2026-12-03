@@ -1,7 +1,9 @@
 # CRUD Generator Evolution — Design Spec
 
 **Date:** 2026-06-30
-**Status:** Approved
+**Status:** Approved → ARCHIVED 2026-12-03 (acuan sejarah; keputusan implementasi menyimpang — lihat Catatan arsip di bawah)
+
+> **Catatan arsip (2026-12-03):** dokumen ini mendeskripsikan rencana awal. Kondisi implementasi kini berbeda dan disengaja: hanya target `blade` yang dikirim (`StoreGeneratorRequest`: `in:blade`), `--target/--events/--dry-run` dihapus dari CLI, rollback memakai `forgetMigrationRecord()` + snapshot file/permission (bukan `migrate:rollback`), unique-update-exclude sudah diimplementasikan (`RequestGenerator::handleStringUniqueFields`), dan varian `api`/export Excel/upload file ada tapi tak tercakup spec. Jangan pakai dokumen ini sebagai acuan perilaku kini; lihat `docs/usage.md`.
 **Approach:** Stub-Driven Engine (Pendekatan 1)
 
 ## 1. Target System

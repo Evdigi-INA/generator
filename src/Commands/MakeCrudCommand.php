@@ -13,7 +13,7 @@ class MakeCrudCommand extends Command
 {
     protected $signature = 'make:crud
         {model? : The model name (e.g. Product)}
-        {--fields= : Comma-separated field definitions. Format: name:type:params:validation}
+        {--fields= : Comma-separated field definitions. Format: name:type[:options]. Type-specific options: enum -> name:enum:opt1,opt2, file -> name:file:image[:sizeKB] or name:file:mimes:pdf|docx[:sizeKB], foreignId -> name:foreignId:RelatedModel. Modifiers (any position): required, unique}
         {--variant=default : Generator variant: default, api, single-form}
         {--soft-deletes : Add SoftDeletes trait to the model}
         {--tests : Generate Pest feature tests}
@@ -67,6 +67,15 @@ class MakeCrudCommand extends Command
      */
     private function buildRequest(string $model): array
     {
+        // Same guard as the web form (StoreGeneratorRequest model regex): reject
+        // traversal before setModelName()/getModelLocation() turn it into a path.
+        // Digits are allowed: the suite generates unique names like CliTest123456.
+        if (! preg_match('/^[A-Za-z0-9_\/]+$/', $model)) {
+            throw ValidationException::withMessages([
+                'model' => 'The model may only contain letters, numbers, underscores, and slashes for nesting (e.g. Admin/Product).',
+            ]);
+        }
+
         $fields = $this->parseFields($this->option('fields') ?? '');
 
         return [
@@ -182,7 +191,7 @@ class MakeCrudCommand extends Command
             $minLengths[] = null;
             $maxLengths[] = null;
             $mimes[] = $mime;
-            $fileSizes[] = $fileSize ?? ($type === 'file' ? (string) config(key: 'generator.image.size_max', default: 2048) : null);
+            $fileSizes[] = $fileSize ?? ($type === 'file' ? (string) config(key: 'generator.image.size_max', default: 1024) : null);
             $fileTypes[] = $fileType;
             $steps[] = null;
             $defaultValues[] = null;
@@ -212,8 +221,15 @@ class MakeCrudCommand extends Command
     private function interactiveMode(GeneratorService $generatorService): int
     {
         $model = $this->ask('What is the model name? (e.g. Product)');
+
         if (! $model) {
             $this->error('Model name is required.');
+
+            return Command::FAILURE;
+        }
+
+        if (! preg_match('/^[A-Za-z0-9_\/]+$/', $model)) {
+            $this->error('Model may only contain letters, numbers, underscores, and slashes for nesting (e.g. Admin/Product).');
 
             return Command::FAILURE;
         }
@@ -227,24 +243,78 @@ class MakeCrudCommand extends Command
             if (! $name) {
                 break;
             }
-            $type = $this->anticipate("Type for '{$name}'", ['string', 'integer', 'text', 'boolean', 'date', 'decimal', 'foreignId']);
-            $fields[] = ['name' => $name, 'type' => $type];
+            if (! preg_match('/^[A-Za-z_]+$/', (string) $name) || $name === 'id') {
+                $this->error("Field '{$name}' is invalid. Use letters and underscores only, and not 'id'.");
+
+                continue;
+            }
+            $type = $this->anticipate("Type for '{$name}'", ['string', 'integer', 'text', 'boolean', 'date', 'decimal', 'foreignId', 'enum', 'file']);
+
+            $suffix = '';
+            if ($type === 'enum') {
+                $options = $this->ask("Options for '{$name}' (comma-separated, e.g. draft,published)");
+                if (! $options) {
+                    $this->error("Enum '{$name}' needs options.");
+
+                    continue;
+                }
+                $suffix = ':'.$options;
+            }
+            if ($type === 'foreignId') {
+                $related = $this->ask("Related model for '{$name}' (e.g. Category)");
+                if (! $related) {
+                    $this->error("ForeignId '{$name}' needs a related model.");
+
+                    continue;
+                }
+                $suffix = ':'.$related;
+            }
+            if ($type === 'file') {
+                $fileType = $this->choice("File type for '{$name}'", ['image', 'mimes'], 0);
+                $suffix = $fileType === 'image' ? ':image:'.($this->ask('Max size in KB', '1024') ?: '1024') : ':mimes:'.$this->ask('Allowed mimes (pipe-separated, e.g. pdf|docx)', 'pdf').':'.($this->ask('Max size in KB', '1024') ?: '1024');
+            }
+            $fields[] = $name.':'.$type.$suffix;
         } while (true);
 
-        $parsedFields = $this->parseFields(implode(',', array_map(fn ($f) => $f['name'].':'.$f['type'], $fields)));
+        $parsedFields = $this->parseFields(implode(',', $fields));
 
         $request = array_merge($parsedFields, [
             'model' => $model,
-            'generate_type' => 'all',
+            'generate_type' => GeneratorType::ALL->value,
             'generate_variant' => $variant,
             'is_simple_generator' => true,
             'soft_delete' => $this->option('soft-deletes'),
             'generate_tests' => $this->option('tests'),
             'generate_factory' => 'on',
+            'generate_seeder' => $this->option('seeders'),
+            'generate_export' => $this->option('export') ? 'on' : null,
         ]);
 
-        $generatorService->generate($request);
-        $this->info("Module '{$model}' generated successfully!");
+        $existing = $generatorService->checkFilesAreSame($request);
+
+        if (count($existing) > 0) {
+            foreach ($existing as $conflict) {
+                $this->error((string) reset($conflict));
+            }
+
+            $this->line('Delete the existing files or pick another model name.');
+
+            return Command::FAILURE;
+        }
+
+        try {
+            $generatorService->generate($request);
+            $this->info("Module '{$model}' generated successfully!");
+        } catch (ValidationException $e) {
+            $errors = $e->errors();
+            $this->error('Failed: '.(string) (reset($errors)[0] ?? $e->getMessage()));
+
+            return Command::FAILURE;
+        } catch (\Throwable $e) {
+            $this->error("Failed: {$e->getMessage()}");
+
+            return Command::FAILURE;
+        }
 
         return Command::SUCCESS;
     }

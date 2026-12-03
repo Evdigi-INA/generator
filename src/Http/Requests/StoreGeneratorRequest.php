@@ -57,7 +57,7 @@ class StoreGeneratorRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'model.regex' => 'The model name may only contain letters, underscores, and slashes.',
+            'model.regex' => 'The model name may only contain letters, numbers, underscores, and slashes.',
             'generate_type.required' => 'The generate type field is required.',
             'input_types.*.required' => 'The input types field is required.',
             'fields.*.regex' => 'The field name may only contain letters and underscores.',
@@ -86,7 +86,7 @@ class StoreGeneratorRequest extends FormRequest
 
         $validations = [
             // regex only for string, underscores("_") and slash("/")
-            'model' => ['required', 'regex:/^[A-Za-z_\/]+$/'],
+            'model' => ['required', 'regex:/^[A-Za-z0-9_\/]+$/'],
             'generate_type' => ['required', new Enum(GeneratorType::class)],
             'input_types.*' => ['required'],
             'foreign_ids.*' => ['nullable'],

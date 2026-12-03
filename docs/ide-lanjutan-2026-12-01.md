@@ -20,7 +20,7 @@ Batch pertama ada di `docs/rekomendasi-lanjutan-2026-11-30.md`; audit di `docs/a
 
 ## C. Keamanan & ketahanan
 
-10. **Path traversal di nama model** — `setModelName()` mengambil segmen terakhir dan `getModelLocation()` menyusun path; input `../../evil` perlu diuji eksplisit.
+10. **Path traversal di nama model** — regex `^[A-Za-z_\/]+$` menolak traversal pada jalur HTTP (`StoreGeneratorRequest`, `StoreSimpleGeneratorRequest`). ⚠️ Celah sisa: `make:crud` CLI (`MakeCrudCommand::buildRequest()`) tidak memvalidasi nama model yang sama; `GeneratorUtils::setModelName()` hanya `explode('/')` tanpa guard `\`. Perlu test + guard CLI.
 11. **Nama tabel bentrok** — generate dua model yang pluralisasinya sama (`Medium`/`Media`) menimpa migration tanpa peringatan.
 12. **File yang sudah ada** — generator menimpa controller/route/view user tanpa konfirmasi; `checkSidebarType()` yang lama crash, sekarang diam-diam skip. Perlu keputusan: tanya, atau tulis `.bak`.
 
@@ -49,7 +49,7 @@ Untuk nilai fitur: **2 (soft deletes)**.
 
 ## Status eksekusi (2026-12-01)
 
-- **Item 6 — selesai** (commit `2760f72`): kedua controller menangkap `GeneratorRollbackException` dan mengembalikan `message` + `rolled_back_files`; handler error di `views/include/js/create-js.blade.php` dan `api-create-js.blade.php` menampilkannya (sebelumnya `$.parseJSON` pada respons non-JSON bisa melempar error sebelum Swal tampil).
+- **Item 6 — selesai** (commit `2760f72`): kedua controller menangkap `GeneratorRollbackException` dan mengembalikan `message` + `rolled_back_files`; handler error di `views/include/js/create-js.blade.php` dan `views/include/js/api-create-js.blade.php` menampilkannya (sebelumnya `$.parseJSON` pada respons non-JSON bisa melempar error sebelum Swal tampil).
 - **Item 12 — selesai** (commit `2760f72`): `GeneratorController::store` kini memanggil `checkFilesAreSame()` seperti versi simple, sehingga model/migration/controller yang sudah ada ditolak dengan 403 + daftar file (tidak lagi menimpa diam-diam). Ditutup test `it_refuses_to_overwrite_an_existing_model`. `checkSidebarType()` sudah tidak crash sejak P0.
 - **Item 2 — ternyata sudah ada**: soft delete sudah didukung (`--soft-deletes`, opsi form, test `it_can_generate_module_with_soft_deletes`) sejak commit `9483d96`, jadi catatan "belum terlihat opsi deleted_at" tidak akurat.
 - **Item 11 — sebagian tertutup** oleh item 12: nama tabel bentrok (mis. `Medium` vs `Media`) kini ditolak oleh `checkFilesAreSame`, walau pesannya menyebut "model"/"migration" alih-alih bentrok nama.
@@ -104,13 +104,13 @@ Untuk nilai fitur: **2 (soft deletes)**.
 - **`make:crud` menimpa file lama — selesai**: command tidak memanggil `checkFilesAreSame()`, jadi model/controller yang sudah ada ditimpa dan, bila langkah berikutnya gagal, ikut dihapus saat rollback. Command sekarang berhenti dengan daftar konflik sebelum menulis. Test: `it_refuses_to_overwrite_an_existing_model_from_the_command`.
 - **Rollback file bersama — selesai**: `config/generator.php`, `config/permission.php`, `DatabaseSeeder.php`, `ViewComposerServiceProvider.php`, dan `sidebar.blade.php` ditulis ulang tanpa backup sehingga gagal di tengah meninggalkan file setengah jadi. `GeneratorService` kini mengambil snapshot sebelum generate dan mengembalikannya di catch. Test: `it_restores_the_files_that_were_rewritten_when_the_migration_fails`.
 - **`PublishApiCommand` — selesai**: tag `generator-request-api` tidak pernah didaftarkan (yang ada `generator-request-auth-api`), jadi memilih "include user and role resources" tidak menyalin request auth. Tag diperbaiki dan append `routes/api.php` (serta `routes/web.php` di `generator:install full`) tidak lagi menggandakan route saat dijalankan ulang. Exit code `Artisan::call()` di dalam progress sekarang dipropagasikan (lihat bagian status di bawah).
-- **Validasi input sidebar — selesai**: judul/header berisi kutip tunggal (mis. `What's new`) merusak `sidebar.blade.php` yang di-generate. Nilai kini di-escape dengan `addcslashes()` sebelum masuk string PHP.
+- **Validasi input sidebar — selesai**: judul/header berisi kutip tunggal (mis. `What's new`) merusak `sidebar.blade.php` yang di-generate. Nilai kini di-escape dengan `addcslashes()` di `SetSidebarType.php` sebelum masuk string PHP.
 - **Route & UI kecil**: `get-sidebar-menus/{index}` diberi `whereNumber('index')`; select menu sidebar di-enable lagi saat ajax gagal; pesan error server dirender dengan `.text()` (bukan HTML); pilihan file type `mimes` di form kini benar-benar bisa dipilih (`class="form-select file-types"` + opsi `mimes`).
 - Verifikasi paket: 130 test / 302 assertion, PHPStan "No errors", Pint passed.
 
 ### Sisa yang belum dikerjakan
 
-Daftar ini sudah tidak berlaku: PHPStan level 8, job CI `--prefer-lowest`, dan audit generator inti semuanya selesai. Lihat bagian status di bawah untuk kondisi terakhir.
+Daftar ini sudah tidak berlaku: PHPStan level 8, job CI `--prefer-lowest`, dan audit generator inti semuanya selesai. Lihat bagian status di bawah untuk kondisi terakhir. Sisa terbuka: guard path traversal CLI (item 10) dan kesepakatan format `--fields` (lihat `docs/rekomendasi-lanjutan-2026-11-30.md` §5).
 
 ## Status eksekusi: rollback permission & exit code publish (2026-12-02)
 

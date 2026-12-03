@@ -80,7 +80,7 @@ Jika tidak, dokumentasikan batas rollback secara eksplisit agar tidak dianggap j
 
 P0 dan P1 sudah dikerjakan di working tree paket (80 → 81 test lulus).
 
-- P0.1 rollback: hanya migration yang digenerate yang dijalankan (`Artisan::call('migrate', ['--path' => ...])`), rollback menjalankan `migrate:rollback --path` lalu menghapus file; tabel baru di-drop bila sebelumnya belum ada. Batas rollback: `routes/web.php`, `config/generator.php`, `ViewComposerServiceProvider`, dan baris permission **tidak** dikembalikan.
+- P0.1 rollback (diperbarui 2026-12-02, lihat `docs/ide-lanjutan-2026-12-01.md`): hanya migration yang digenerate yang dijalankan; rollback memakai `forgetMigrationRecord()` (hapus satu baris `migrations`), bukan `migrate:rollback --path`; tabel baru di-drop bila sebelumnya belum ada. `routes/web.php`, `config/generator.php`, `config/permission.php`, `DatabaseSeeder.php`, `ViewComposerServiceProvider.php`, dan baris permission ikut di-snapshot dan dikembalikan/dihapus.
 - P0.2 escaping: `MigrationGenerator`, `RequestGeneratorEnum::in()`, `FactoryGenerator` memakai `var_export()`; tipe kolom divalidasi terhadap `GeneratorUtils::columnTypes()`, `max_lengths` di-cast `(int)`.
 - P0.3 foreignId: `->nullable()` mengikuti `on_delete_foreign = null` termasuk untuk field terakhir; action foreign di-cast `(int)` karena form mengirim string.
 - P0.4 `app()->environment('local')`; P0.5 bypass `for_test` dihapus, cache invalid → 403 dengan pesan.
@@ -93,7 +93,7 @@ P0 dan P1 sudah dikerjakan di working tree paket (80 → 81 test lulus).
 
 Test package: `cd packages/evdigi-ina/generator && ./vendor/bin/phpunit`. Test baru: `it_generates_nullable_foreign_id_on_the_last_field`. Test lingkungan memakai `app['env'] = 'local'` + `withoutMiddleware(ValidateCsrfToken)`, dan `tests/CommandTest.php` tidak lagi memakai `--target`.
 
-Sisa: item 16 (dedupe rules & `MenuGenerator`), opsi CLI target livewire/inertia yang belum punya stub, dan PHPStan level 8.
+Sisa: item 16 (dedupe rules & `MenuGenerator`) dan opsi CLI target livewire/inertia yang belum punya stub. PHPStan level 8 selesai 2026-12-02 (lihat `docs/ide-lanjutan-2026-12-01.md`).
 
 ### P2 (2026-11-30)
 

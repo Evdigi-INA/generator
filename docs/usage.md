@@ -10,17 +10,18 @@ Generate a complete CRUD module from the terminal without the web UI.
 php artisan make:crud Product
 ```
 
-This generates a `Product` CRUD module with a single `name` field (string, text input, required).
+This generates a `Product` CRUD module with a single `name` field (string, text input, required). The bare name `name` defaults to a required string; add explicit modifiers for anything else (e.g. `title:string`, `email:string:unique`).
 
 ### Options
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--fields=` | `name:string:required` | Field definitions (see syntax below) |
+| `--fields=` | `name` | Field definitions (see syntax below) |
 | `--variant=` | `default` | Generator variant: `default`, `api`, `single-form` |
 | `--soft-deletes` | — | Add `SoftDeletes` trait + `softDeletes()` column |
 | `--tests` | — | Generate Pest feature tests |
 | `--seeders` | — | Generate a seeder with one sample row, registered in `DatabaseSeeder` |
+| `--export` | — | Generate an Excel export action and route |
 
 ### Field Syntax
 
@@ -40,10 +41,13 @@ Field names must be unique and may not be `id`; the generator creates the primar
 
 **Input type** is inferred from column type:
 - `text` → `textarea`
-- `boolean` → `select`
+- `boolean`, `enum`, `foreignId` → `select`
 - `date`, `dateTime` → `date`
 - `decimal`, `double`, `float`, `integer` → `number`
+- `file` → `file`
 - Everything else → `text`
+
+**File fields** use the `file` type: `photo:file:image:1024` (image, max KB) or `doc:file:mimes:pdf|docx:2048` (mimes + max KB). Size falls back to `generator.image.size_max` when omitted.
 
 ### Examples
 
@@ -91,6 +95,8 @@ Field name (or empty to finish)
 Module 'Product' generated successfully!
 ```
 
+For `enum`, `foreignId`, and `file` types the prompt asks follow-ups (options, related model, file type/size) so the generated field is never missing its required companion data.
+
 ### API Variant
 
 The `--variant=api` flag generates API-only output:
@@ -113,7 +119,8 @@ php artisan make:crud Product --variant=api
 
 ### Notes
 
-- **No `--fields` provided:** defaults to a single `name:string:required` field
+- **No `--fields` provided:** defaults to a single `name` field (required string)
+- **Test dialect:** `--tests` generates Pest tests when the host app has `tests/Pest.php`, otherwise PHPUnit (`TestGenerator::usesPest()` picks the `test`/`test-phpunit` stub pair, or `test-single-form` for the single-form variant). With `--soft-deletes` the generated test also covers soft delete (`assertSoftDeleted`).
 - **CLI vs Web UI:** CLI sets `is_simple_generator: true` internally, which skips sidebar menu setup and permission generation. Generated modules from CLI are fully functional but won't appear in the sidebar — add them manually or use the web UI for sidebar integration
 
 ---
@@ -415,7 +422,6 @@ stubs/blade/{name}.stub         → fallback (e.g. stubs/blade/route.stub)
 | `{{ hasSoftDelete }}` | from `soft_delete` | `use SoftDeletes;` | ✅ |
 | `{{ importSoftDelete }}` | from `soft_delete` | `use Illuminate\Database\Eloquent\SoftDeletes;` | ✅ |
 | `{{ softDeleteColumn }}` | from `soft_delete` | `$table->softDeletes();` | ✅ |
-| `{{ uniqueRules }}` | from `uniques[]` | `'unique:products,slug'` | ✅ |
 | `{{ protectedHidden }}` | from password fields | `protected $hidden = [...]` | ✅ |
 | `{{ tableNamePluralLowercase }}` | from model | `products` | ✅ |
 | `{{ castImages }}` | from file inputs | cast code for images | ✅ |
@@ -442,7 +448,7 @@ Any valid PHP code works in stubs — the generator does simple string replaceme
 
 ## File Conflict Detection
 
-The generator checks for existing files before generating. If a model, controller, or migration with the same name already exists, the request returns a `403` response listing the conflicting files:
+The generator checks for existing files before generating. Model/controller/migration conflicts, duplicate table names, and existing request, seeder, factory, test, export, and view files are all rejected. The request returns a `403` response listing the conflicting files:
 
 ```json
 [

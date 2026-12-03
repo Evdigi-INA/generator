@@ -4,6 +4,8 @@
 
 **Goal:** Refactor stub system to be target-aware, add soft deletes + unique validation + test scaffolding, and create `make:crud` CLI command.
 
+> **Catatan arsip (2026-12-03):** rencana Fase 1 ini sebagian dilaksanakan dengan penyimpangan yang disengaja: target non-blade tidak dikirim, `--events/--dry-run` dihapus, rollback diganti mekanisme transaksional. Lihat `docs/usage.md` untuk perilaku kini dan `docs/ide-lanjutan-2026-12-01.md` untuk status eksekusi.
+
 **Architecture:** Target-aware `getStub()` resolves from `stubs/{target}/` first, falling back to `stubs/shared/` then `stubs/blade/`. Feature toggles (soft deletes, uniques, tests) are pure stub variables — no PHP changes in generators.
 
 **Tech Stack:** PHP 8.2+, Laravel 13, Pest, spatie/laravel-permission, yajra/laravel-datatables

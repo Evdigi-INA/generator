@@ -277,7 +277,7 @@ class GeneratorService implements GeneratorServiceInterface
             file_exists(app_path("/Models/$path")."/{$model}.php")
         ) {
             $sameFile[] = [
-                'model' => "The $model model is already exists",
+                'model' => "The $model model already exists",
             ];
         }
 
@@ -300,7 +300,7 @@ class GeneratorService implements GeneratorServiceInterface
             file_exists(app_path("/Http/Controllers/$path")."/{$model}Controller.php")
         ) {
             $sameFile[] = [
-                'controller' => "The {$model}Controller is already exists",
+                'controller' => "The {$model}Controller already exists",
             ];
         }
 
@@ -322,7 +322,7 @@ class GeneratorService implements GeneratorServiceInterface
             foreach ($this->captureCreatedFiles($type, $request) as $file) {
                 if (file_exists($file)) {
                     $sameFile[] = [
-                        $type => basename($file).' is already exists',
+                        $type => basename($file).' already exists',
                     ];
                 }
             }
