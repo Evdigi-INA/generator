@@ -3,6 +3,8 @@
 namespace EvdigiIna\Generator\Generators;
 
 use EvdigiIna\Generator\Enums\GeneratorVariant;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -27,9 +29,23 @@ class PermissionGenerator
     }
 
     /**
+     * Names in $wanted that already exist. Pure helper so the collision
+     * rule is unit-testable without the spatie models installed.
+     *
+     * @param  array<int, string>  $wanted
+     * @param  array<int, string>  $existing
+     * @return array<int, string>
+     */
+    public static function collidingNames(array $wanted, array $existing): array
+    {
+        return array_values(array_intersect($wanted, $existing));
+    }
+
+    /**
      * The exact permission names a generate run creates for this request.
      * Mirrors generate(): nothing when is_simple_generator (CLI), otherwise
-     * the four "<singular> <action>" rows insertRoleAndPermissions writes.
+     * the "<singular> <action>" rows insertRoleAndPermissions writes
+     * (two for single-form, four for full CRUD).
      *
      * @param  array<string, mixed>  $request
      * @return array<int, string>
@@ -47,8 +63,13 @@ class PermissionGenerator
         }
 
         $singular = GeneratorUtils::cleanSingularLowerCase(GeneratorUtils::setModelName($model, 'default'));
+        $variant = (string) ($request['generate_variant'] ?? request()->get('generate_variant', ''));
 
-        return array_map(fn (string $action): string => "{$singular} {$action}", ['view', 'create', 'edit', 'delete']);
+        $actions = $variant === GeneratorVariant::SINGLE_FORM->value || $variant === 'single'
+            ? ['view', 'create']
+            : ['view', 'create', 'edit', 'delete'];
+
+        return array_map(fn (string $action): string => "{$singular} {$action}", $actions);
     }
 
     /**
@@ -64,6 +85,10 @@ class PermissionGenerator
             $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
             $modelNamePlural = GeneratorUtils::cleanPluralLowerCase(string: $model);
             $modelNameSingular = GeneratorUtils::cleanSingularLowerCase(string: $model);
+
+            // Reusing a manual row (same name, different owner) makes delete
+            // ownership ambiguous, so abort before any file is touched.
+            $this->abortOnNameCollision($request);
 
             $stringPermissions = str_replace(
                 search: ['{', '}', ':', '"', ','],
@@ -116,6 +141,33 @@ class PermissionGenerator
     }
 
     /**
+     * Abort when any wanted permission name already exists: firstOrCreate
+     * would silently reuse that manual row (and grant it to admin), leaving
+     * rollback/revert unable to tell who owns it.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function abortOnNameCollision(array $request): void
+    {
+        $table = (string) config('permission.table_names.permissions', 'permissions');
+
+        if (! Schema::hasTable($table)) {
+            return;
+        }
+
+        $wanted = self::expectedPermissionNames($request);
+        $existing = DB::table($table)->whereIn('name', $wanted)->pluck('name')->all();
+        $collisions = self::collidingNames($wanted, $existing);
+
+        if ($collisions !== []) {
+            throw new RuntimeException(
+                message: 'Permission name(s) already exist, refusing to reuse manual rows: '.implode(', ', $collisions)
+                    .'. Rename or delete them first, or revert the previous generate run.',
+            );
+        }
+    }
+
+    /**
      * Insert new role & permissions then give an admin that permissions.
      *
      * Returns the IDs this run created, so rollback/revert can delete by ID
@@ -135,12 +187,12 @@ class PermissionGenerator
             return [];
         }
 
-        $permissions = [
-            ['name' => "$model view", 'guard_name' => 'web'],
-            ['name' => "$model create", 'guard_name' => 'web'],
-            ['name' => "$model edit", 'guard_name' => 'web'],
-            ['name' => "$model delete", 'guard_name' => 'web'],
-        ];
+        $permissions = array_map(
+            fn (string $action): array => ['name' => "{$model} {$action}", 'guard_name' => 'web'],
+            GeneratorUtils::checkGeneratorVariant() === GeneratorVariant::SINGLE_FORM->value
+                ? ['view', 'create']
+                : ['view', 'create', 'edit', 'delete'],
+        );
 
         $createdIds = [];
 

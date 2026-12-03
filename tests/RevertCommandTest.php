@@ -124,6 +124,58 @@ class RevertCommandTest extends TestCase
     }
 
     #[Test]
+    public function it_aborts_generation_when_a_permission_name_already_exists(): void
+    {
+        $model = 'Clash'.(string) random_int(100000, 999999);
+        $table = GeneratorUtils::pluralSnakeCase($model);
+        $singular = GeneratorUtils::cleanSingularLowerCase($model);
+
+        Schema::create('permissions', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name')->default('web');
+        });
+
+        try {
+            // A manual row using a name this run would also create (web path
+            // has no is_simple_generator flag): the run must refuse instead
+            // of silently reusing and later deleting it.
+            \DB::table('permissions')->insert(['name' => "{$singular} view", 'guard_name' => 'web']);
+
+            $response = $this->postJson('/generators', [
+                'model' => $model,
+                'generate_type' => 'all',
+                'generate_variant' => 'default',
+                'header' => 'new',
+                'fields' => ['name'],
+                'column_types' => ['string'],
+                'input_types' => ['text'],
+                'requireds' => ['yes'],
+                'select_options' => [null],
+                'constrains' => [null],
+                'foreign_ids' => [null],
+                'on_update_foreign' => [null],
+                'on_delete_foreign' => [null],
+                'min_lengths' => [null],
+                'max_lengths' => [null],
+                'mimes' => [null],
+                'files_sizes' => [null],
+                'file_types' => [null],
+                'steps' => [null],
+                'default_values' => [null],
+            ]);
+
+            $this->assertSame(500, $response->status(), (string) $response->getContent());
+            $this->assertStringContainsString('already exist', (string) $response->getContent());
+            $this->assertDatabaseHas('permissions', ['name' => "{$singular} view"]);
+            $this->assertFileDoesNotExist(app_path("Models/{$model}.php"));
+            $this->assertFalse(Schema::hasTable($table));
+        } finally {
+            Schema::dropIfExists('permissions');
+        }
+    }
+
+    #[Test]
     public function it_cleans_up_permissions_for_a_legacy_manifest_without_created_names(): void
     {
         $model = 'LegacyPerm'.(string) random_int(100000, 999999);

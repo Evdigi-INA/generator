@@ -238,10 +238,11 @@ class MakeCrudRevertCommand extends Command
 
         if (! is_array($names) || $names === []) {
             // Old manifests predate permissions_created and carry no flags,
-            // so rebuild assuming the full web run; the permissions_before
+            // so rebuild honoring the stored variant; the permissions_before
             // guard below still filters out any name that pre-existed.
             $names = PermissionGenerator::expectedPermissionNames([
                 'model' => (string) ($manifest['model'] ?? ''),
+                'generate_variant' => (string) ($manifest['generate_variant'] ?? ''),
             ]);
         }
 

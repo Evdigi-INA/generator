@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use EvdigiIna\Generator\Generators\PermissionGenerator;
 use EvdigiIna\Generator\Generators\Services\RollbackManager;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -45,6 +46,40 @@ class GeneratorServiceRollbackTest extends TestCase
     }
 
     #[Test]
+    public function it_detects_name_collisions_without_touching_the_database(): void
+    {
+        $wanted = ['collision view', 'collision create', 'collision edit', 'collision delete'];
+
+        $this->assertSame(
+            ['collision view', 'collision delete'],
+            PermissionGenerator::collidingNames($wanted, ['collision view', 'other row', 'collision delete']),
+        );
+        $this->assertSame([], PermissionGenerator::collidingNames($wanted, ['other row']));
+        $this->assertSame(
+            ['collision view', 'collision delete'],
+            (function (): array {
+                $request = ['model' => 'Collision', 'generate_variant' => 'default'];
+                $existing = ['collision view', 'collision delete'];
+
+                return PermissionGenerator::collidingNames(PermissionGenerator::expectedPermissionNames($request), $existing);
+            })(),
+        );
+    }
+
+    #[Test]
+    public function generate_variant_changes_the_expected_permission_set(): void
+    {
+        $this->assertSame(
+            ['widget view', 'widget create'],
+            PermissionGenerator::expectedPermissionNames(['model' => 'Widget', 'generate_variant' => 'single-form']),
+        );
+        $this->assertCount(
+            4,
+            PermissionGenerator::expectedPermissionNames(['model' => 'Widget', 'generate_variant' => 'default']),
+        );
+    }
+
+    #[Test]
     public function it_keeps_a_manual_permission_when_the_names_collide(): void
     {
         Schema::create('permissions', function (Blueprint $table): void {
@@ -68,11 +103,17 @@ class GeneratorServiceRollbackTest extends TestCase
             // A manual row using a name the generator would also create.
             $manualId = $this->insertPermission('collision view');
 
-            // Without spatie models installed, insertRoleAndPermissions
-            // returns no IDs, so a same-name manual row is never deleted.
+            // Same owner, same name: only recorded IDs are deleted, so a
+            // different-ID manual row always survives an ID-based delete.
             $rollback = new RollbackManager;
             $rollback->deletePermissionsByIds([]);
             $this->assertDatabaseHas('permissions', ['id' => $manualId]);
+
+            $rollback->deletePermissionsByIds([$manualId + 999]);
+            $this->assertDatabaseHas('permissions', ['id' => $manualId]);
+
+            $rollback->deletePermissionsByIds([$manualId]);
+            $this->assertDatabaseMissing('permissions', ['id' => $manualId]);
         } finally {
             Schema::dropIfExists('role_has_permissions');
             Schema::dropIfExists('roles');

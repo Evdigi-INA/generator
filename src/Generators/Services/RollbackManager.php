@@ -85,6 +85,7 @@ class RollbackManager
         $manifest = [
             'model' => $model,
             'table' => $table,
+            'generate_variant' => (string) ($request['generate_variant'] ?? ''),
             'migration' => $migrationPath ? basename($migrationPath) : null,
             'route_file' => $routeFile,
             'route_backup' => $routeBackup,
