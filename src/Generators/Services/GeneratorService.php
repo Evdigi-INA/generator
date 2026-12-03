@@ -281,7 +281,8 @@ class GeneratorService implements GeneratorServiceInterface
             ];
         }
 
-        $checkMigrationFile = array_diff(scandir(database_path('/migrations')), ['.', '..']);
+        $migrationDir = scandir(database_path('/migrations'));
+        $checkMigrationFile = array_diff($migrationDir === false ? [] : $migrationDir, ['.', '..']);
         $table = GeneratorUtils::pluralSnakeCase($model);
         $migrationSuffix = '_create_'.$table.'_table';
 
@@ -308,7 +309,7 @@ class GeneratorService implements GeneratorServiceInterface
          * The remaining files are checked through the same path builder that writes them, so
          * adding a generator here is a one line change instead of another copy of the paths.
          */
-        $types = ['request', 'seeder', 'factory', 'test', 'export'];
+        $types = ['request', 'resource', 'seeder', 'factory', 'test', 'export'];
 
         if (($request['generate_variant'] ?? '') !== GeneratorVariant::API->value) {
             $types = array_merge($types, ['view-create', 'view-form']);
@@ -362,8 +363,6 @@ class GeneratorService implements GeneratorServiceInterface
                 } else {
                     $files[] = app_path("/Models/$modelName.php");
                 }
-                break;
-            case 'migration':
                 break;
             case 'controller':
                 if ($path) {
@@ -441,7 +440,12 @@ class GeneratorService implements GeneratorServiceInterface
     {
         foreach ($files as $file) {
             if ($file && file_exists($file)) {
-                unlink($file);
+                // Never let a failed delete mask the original generate error mid-rollback.
+                try {
+                    unlink($file);
+                } catch (Throwable) {
+                    report("Generator rollback: could not delete {$file}");
+                }
             }
         }
     }
@@ -561,7 +565,7 @@ class GeneratorService implements GeneratorServiceInterface
      * Files the generators rewrite in place instead of creating. A failed run must
      * put them back, otherwise the next boot reads a half written config or seeder.
      *
-     * @return array<string, string>
+     * @return array<string, string|null>
      */
     private function snapshotSharedFiles(): array
     {
@@ -576,21 +580,27 @@ class GeneratorService implements GeneratorServiceInterface
         $snapshot = [];
 
         foreach ($files as $file) {
-            if (is_file($file)) {
-                $snapshot[$file] = (string) file_get_contents($file);
-            }
+            // Missing or unreadable file stays null: restore skips it instead
+            // of truncating the target with an empty string.
+            $snapshot[$file] = is_file($file) ? $this->readFile($file) : null;
         }
 
         return $snapshot;
     }
 
     /**
-     * @param  array<string, string>  $snapshot
+     * @param  array<string, string|null>  $snapshot
      */
     private function restoreSharedFiles(array $snapshot): void
     {
         foreach ($snapshot as $file => $content) {
-            file_put_contents($file, $content);
+            if ($content === null) {
+                continue;
+            }
+
+            if (file_put_contents($file, $content) === false) {
+                report("Generator rollback: could not restore {$file}");
+            }
         }
     }
 
@@ -605,13 +615,19 @@ class GeneratorService implements GeneratorServiceInterface
 
         if ($backup === null) {
             if (file_exists($routeFile)) {
-                unlink($routeFile);
+                try {
+                    unlink($routeFile);
+                } catch (Throwable) {
+                    report("Generator rollback: could not delete {$routeFile}");
+                }
             }
 
             return;
         }
 
-        file_put_contents($routeFile, $backup);
+        if (file_put_contents($routeFile, $backup) === false) {
+            report("Generator rollback: could not restore {$routeFile}");
+        }
     }
 
     /**

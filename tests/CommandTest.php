@@ -147,6 +147,53 @@ class CommandTest extends TestCase
     }
 
     #[Test]
+    public function it_rejects_a_traversal_model_name_from_the_command(): void
+    {
+        $this->artisanCommand('make:crud', [
+            'model' => '../Evil',
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ])->expectsOutputToContain('letters, numbers, underscores')->assertExitCode(1);
+    }
+
+    #[Test]
+    public function it_rejects_invalid_field_definitions_from_the_command(): void
+    {
+        $this->artisanCommand('make:crud', [
+            'model' => 'FieldGuardTest'.(string) random_int(100000, 999999),
+            '--fields' => 'name:string,name:string',
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ])->expectsOutputToContain('Duplicate field name')->assertExitCode(1);
+    }
+
+    #[Test]
+    public function it_rejects_a_reserved_field_name_from_the_command(): void
+    {
+        $this->artisanCommand('make:crud', [
+            'model' => 'FieldGuardTest'.(string) random_int(100000, 999999),
+            '--fields' => 'id:integer',
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ])->expectsOutputToContain('invalid')->assertExitCode(1);
+    }
+
+    #[Test]
+    public function it_skips_the_seeder_without_the_flag(): void
+    {
+        $model = 'NoSeederTest'.(string) random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralPascalCase($model);
+
+        $this->artisanCommand('make:crud', [
+            'model' => $model,
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ])->assertSuccessful()->assertExitCode(0);
+
+        $this->assertFileDoesNotExist(database_path("seeders/{$model}Seeder.php"));
+    }
+
+    #[Test]
     public function it_publishes_the_simple_version_config(): void
     {
         $configPath = config_path('generator.php');

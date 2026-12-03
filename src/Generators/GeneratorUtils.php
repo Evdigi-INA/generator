@@ -52,7 +52,9 @@ class GeneratorUtils implements GeneratorUtilsInterface
     public static function checkFolder(string $path): void
     {
         if (! file_exists($path)) {
-            mkdir(directory: $path, permissions: 0777, recursive: true);
+            if (! mkdir(directory: $path, permissions: 0755, recursive: true)) {
+                throw new RuntimeException("Could not create directory: {$path}");
+            }
         }
     }
 

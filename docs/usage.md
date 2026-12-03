@@ -10,7 +10,7 @@ Generate a complete CRUD module from the terminal without the web UI.
 php artisan make:crud Product
 ```
 
-This generates a `Product` CRUD module with a single `name` field (string, text input, required). The bare name `name` defaults to a required string; add explicit modifiers for anything else (e.g. `title:string`, `email:string:unique`).
+This generates a `Product` CRUD module with a single `name` field (string, text input). A bare field name is nullable unless `required` is added explicitly (e.g. `title:string`, `email:string:required:unique`). Only the no-`--fields` fallback defaults to a required `name`.
 
 ### Options
 
@@ -29,15 +29,15 @@ This generates a `Product` CRUD module with a single `name` field (string, text 
 --fields=name,email:string:required:unique,qty:integer:required,description:text:required
 ```
 
-Each field is `name:type:modifiers` separated by commas:
+Fields are separated by commas; parts within a field are separated by colons (`name:type:options`):
 
 | Part | Required | Description |
 |------|----------|-------------|
 | `name` | ✅ | Field name (e.g. `title`, `email`) |
 | `type` | — | Column type: `string`, `text`, `integer`, `boolean`, `date`, `decimal`, `foreignId`, etc. Defaults to `string`. |
-| `modifiers` | — | Comma-separated flags: `required`, `unique` |
+| `modifiers` | — | Colon-separated flags after the type: `required`, `unique` |
 
-Field names must be unique and may not be `id`; the generator creates the primary key itself. Duplicate or reserved names are rejected before any file is written.
+Field names must be unique and may not be `id`; the generator creates the primary key itself. The web UI rejects duplicate or reserved names before any file is written; the CLI validates the model name but not field names yet.
 
 **Input type** is inferred from column type:
 - `text` → `textarea`
@@ -119,8 +119,8 @@ php artisan make:crud Product --variant=api
 
 ### Notes
 
-- **No `--fields` provided:** defaults to a single `name` field (required string)
-- **Test dialect:** `--tests` generates Pest tests when the host app has `tests/Pest.php`, otherwise PHPUnit (`TestGenerator::usesPest()` picks the `test`/`test-phpunit` stub pair, or `test-single-form` for the single-form variant). With `--soft-deletes` the generated test also covers soft delete (`assertSoftDeleted`).
+- **No `--fields` provided:** defaults to a single required `name` field. Explicit fields are nullable unless `required` is added.
+- **Test dialect:** `--tests` generates Pest tests when the host app has `tests/Pest.php`, otherwise PHPUnit (`TestGenerator::usesPest()` picks the `test`/`test-phpunit` pair, or `test-single-form`/`test-single-form-phpunit` for the single-form variant). With `--soft-deletes` the full-variant test also covers soft delete (`assertSoftDeleted`); single-form registers only `index`+`store` routes, so its test has no delete case.
 - **CLI vs Web UI:** CLI sets `is_simple_generator: true` internally, which skips sidebar menu setup and permission generation. Generated modules from CLI are fully functional but won't appear in the sidebar — add them manually or use the web UI for sidebar integration
 
 ---
@@ -448,7 +448,7 @@ Any valid PHP code works in stubs — the generator does simple string replaceme
 
 ## File Conflict Detection
 
-The generator checks for existing files before generating. Model/controller/migration conflicts, duplicate table names, and existing request, seeder, factory, test, export, and view files are all rejected. The request returns a `403` response listing the conflicting files:
+The generator checks for existing files before generating. Model/controller/migration conflicts, duplicate table names, and existing request, resource, seeder, factory, test, export, and view files are all rejected. The web UI returns a `403` response listing the conflicting files (the CLI prints the same errors and exits non-zero instead):
 
 ```json
 [

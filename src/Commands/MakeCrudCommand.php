@@ -13,7 +13,7 @@ class MakeCrudCommand extends Command
 {
     protected $signature = 'make:crud
         {model? : The model name (e.g. Product)}
-        {--fields= : Comma-separated field definitions. Format: name:type[:options]. Type-specific options: enum -> name:enum:opt1,opt2, file -> name:file:image[:sizeKB] or name:file:mimes:pdf|docx[:sizeKB], foreignId -> name:foreignId:RelatedModel. Modifiers (any position): required, unique}
+        {--fields= : Field definitions separated by commas. Format: name:type[:options]. Type-specific options: enum -> name:enum:opt1|opt2, file -> name:file:image[:sizeKB] or name:file:mimes:pdf|docx[:sizeKB], foreignId -> name:foreignId:RelatedModel. Modifiers (any position): required, unique}
         {--variant=default : Generator variant: default, api, single-form}
         {--soft-deletes : Add SoftDeletes trait to the model}
         {--tests : Generate Pest feature tests}
@@ -31,7 +31,27 @@ class MakeCrudCommand extends Command
             return $this->interactiveMode($generatorService);
         }
 
-        $request = $this->buildRequest($model);
+        try {
+            $request = $this->buildRequest($model);
+        } catch (ValidationException $e) {
+            $errors = $e->errors();
+            $first = reset($errors);
+            $this->error('Failed: '.(string) ($first[0] ?? $e->getMessage()));
+
+            return Command::FAILURE;
+        }
+
+        return $this->runGeneration($generatorService, $request);
+    }
+
+    /**
+     * Shared conflict check + generate + error reporting for both CLI paths.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function runGeneration(GeneratorService $generatorService, array $request): int
+    {
+        $model = (string) ($request['model'] ?? '');
 
         $existing = $generatorService->checkFilesAreSame($request);
 
@@ -63,20 +83,29 @@ class MakeCrudCommand extends Command
     }
 
     /**
-     * @return array<string, mixed>
+     * Reject traversal before setModelName()/getModelLocation() turn it into a path.
+     * Digits are allowed: the suite generates unique names like CliTest123456.
      */
-    private function buildRequest(string $model): array
+    private function assertValidModelName(string $model): void
     {
-        // Same guard as the web form (StoreGeneratorRequest model regex): reject
-        // traversal before setModelName()/getModelLocation() turn it into a path.
-        // Digits are allowed: the suite generates unique names like CliTest123456.
         if (! preg_match('/^[A-Za-z0-9_\/]+$/', $model)) {
             throw ValidationException::withMessages([
                 'model' => 'The model may only contain letters, numbers, underscores, and slashes for nesting (e.g. Admin/Product).',
             ]);
         }
+    }
 
-        $fields = $this->parseFields($this->option('fields') ?? '');
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildRequest(string $model): array
+    {
+        $this->assertValidModelName($model);
+
+        $fieldString = $this->option('fields') ?? '';
+        $this->assertValidFieldString($fieldString);
+
+        $fields = $this->parseFields($fieldString);
 
         return [
             'model' => $model,
@@ -86,7 +115,7 @@ class MakeCrudCommand extends Command
             'soft_delete' => $this->option('soft-deletes'),
             'generate_tests' => $this->option('tests'),
             'generate_factory' => 'on',
-            'generate_seeder' => $this->option('seeders'),
+            'generate_seeder' => $this->option('seeders') ? 'on' : null,
             'generate_export' => $this->option('export') ? 'on' : null,
             'fields' => $fields['fields'],
             'column_types' => $fields['column_types'],
@@ -106,6 +135,37 @@ class MakeCrudCommand extends Command
             'steps' => $fields['steps'],
             'default_values' => $fields['default_values'],
         ];
+    }
+
+    /**
+     * Same rules as the web form: names unique, letters/underscores only, never 'id' (web also
+     * requires each name and type, but the CLI default type is string by design).
+     */
+    private function assertValidFieldString(string $fieldString): void
+    {
+        if ($fieldString === '') {
+            return;
+        }
+
+        $names = [];
+
+        foreach (explode(',', $fieldString) as $raw) {
+            $name = explode(':', $raw)[0];
+
+            if ($name === '' || ! preg_match('/^[A-Za-z_]+$/', $name) || $name === 'id') {
+                throw ValidationException::withMessages([
+                    'fields' => "Field '{$name}' is invalid. Use letters and underscores only, and not 'id'.",
+                ]);
+            }
+
+            if (in_array($name, $names, true)) {
+                throw ValidationException::withMessages([
+                    'fields' => "Duplicate field name: '{$name}'.",
+                ]);
+            }
+
+            $names[] = $name;
+        }
     }
 
     /**
@@ -228,8 +288,12 @@ class MakeCrudCommand extends Command
             return Command::FAILURE;
         }
 
-        if (! preg_match('/^[A-Za-z0-9_\/]+$/', $model)) {
-            $this->error('Model may only contain letters, numbers, underscores, and slashes for nesting (e.g. Admin/Product).');
+        try {
+            $this->assertValidModelName($model);
+        } catch (ValidationException $e) {
+            $errors = $e->errors();
+            $first = reset($errors);
+            $this->error((string) ($first[0] ?? 'Invalid model name.'));
 
             return Command::FAILURE;
         }
@@ -252,7 +316,7 @@ class MakeCrudCommand extends Command
 
             $suffix = '';
             if ($type === 'enum') {
-                $options = $this->ask("Options for '{$name}' (comma-separated, e.g. draft,published)");
+                $options = $this->ask("Options for '{$name}' (pipe-separated, e.g. draft|published)");
                 if (! $options) {
                     $this->error("Enum '{$name}' needs options.");
 
@@ -286,36 +350,10 @@ class MakeCrudCommand extends Command
             'soft_delete' => $this->option('soft-deletes'),
             'generate_tests' => $this->option('tests'),
             'generate_factory' => 'on',
-            'generate_seeder' => $this->option('seeders'),
+            'generate_seeder' => $this->option('seeders') ? 'on' : null,
             'generate_export' => $this->option('export') ? 'on' : null,
         ]);
 
-        $existing = $generatorService->checkFilesAreSame($request);
-
-        if (count($existing) > 0) {
-            foreach ($existing as $conflict) {
-                $this->error((string) reset($conflict));
-            }
-
-            $this->line('Delete the existing files or pick another model name.');
-
-            return Command::FAILURE;
-        }
-
-        try {
-            $generatorService->generate($request);
-            $this->info("Module '{$model}' generated successfully!");
-        } catch (ValidationException $e) {
-            $errors = $e->errors();
-            $this->error('Failed: '.(string) (reset($errors)[0] ?? $e->getMessage()));
-
-            return Command::FAILURE;
-        } catch (\Throwable $e) {
-            $this->error("Failed: {$e->getMessage()}");
-
-            return Command::FAILURE;
-        }
-
-        return Command::SUCCESS;
+        return $this->runGeneration($generatorService, $request);
     }
 }
