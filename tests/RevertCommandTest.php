@@ -165,8 +165,9 @@ class RevertCommandTest extends TestCase
                 'default_values' => [null],
             ]);
 
-            $this->assertSame(500, $response->status(), (string) $response->getContent());
+            $this->assertSame(409, $response->status(), (string) $response->getContent());
             $this->assertStringContainsString('already exist', (string) $response->getContent());
+            $this->assertSame('permission_collision', $response->json('error_code'));
             $this->assertDatabaseHas('permissions', ['name' => "{$singular} view"]);
             $this->assertFileDoesNotExist(app_path("Models/{$model}.php"));
             $this->assertFalse(Schema::hasTable($table));

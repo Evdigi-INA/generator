@@ -52,10 +52,15 @@ class SimpleGeneratorController extends Controller
                     break;
             }
         } catch (GeneratorRollbackException $exception) {
+            $status = $exception->reason === GeneratorRollbackException::REASON_PERMISSION_COLLISION
+                ? Response::HTTP_CONFLICT
+                : Response::HTTP_INTERNAL_SERVER_ERROR;
+
             return response()->json([
                 'message' => $exception->getMessage(),
+                'error_code' => $exception->reason,
                 'rolled_back_files' => array_map('basename', $exception->createdFiles),
-            ], Response::HTTP_INTERNAL_SERVER_ERROR);
+            ], $status);
         }
 
         $model = GeneratorUtils::setModelName($request->model, 'default');

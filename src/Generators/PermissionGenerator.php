@@ -3,6 +3,7 @@
 namespace EvdigiIna\Generator\Generators;
 
 use EvdigiIna\Generator\Enums\GeneratorVariant;
+use EvdigiIna\Generator\Exceptions\GeneratorRollbackException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
@@ -160,9 +161,10 @@ class PermissionGenerator
         $collisions = self::collidingNames($wanted, $existing);
 
         if ($collisions !== []) {
-            throw new RuntimeException(
-                message: 'Permission name(s) already exist, refusing to reuse manual rows: '.implode(', ', $collisions)
+            throw new GeneratorRollbackException(
+                message: 'Permission name(s) already exist: '.implode(', ', $collisions)
                     .'. Rename or delete them first, or revert the previous generate run.',
+                reason: GeneratorRollbackException::REASON_PERMISSION_COLLISION,
             );
         }
     }

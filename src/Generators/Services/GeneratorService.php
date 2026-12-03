@@ -149,6 +149,7 @@ class GeneratorService implements GeneratorServiceInterface
             throw new GeneratorRollbackException(
                 message: 'Generator failed and rolled back: '.$e->getMessage(),
                 createdFiles: $createdFiles,
+                reason: $e instanceof GeneratorRollbackException ? $e->reason : null,
                 previous: $e,
             );
         }
