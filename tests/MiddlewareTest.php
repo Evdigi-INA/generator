@@ -65,7 +65,7 @@ class MiddlewareTest extends TestCase
     {
         file_put_contents(storage_path('generator.cache'), '{"simple_version_publish_count":0,"full_version_publish_count":1}');
 
-        $this->postJson('/generators', $this->middlewarePayload('FullVersionGate'))
+        $this->postJson('/generators', $this->middlewarePayload('FullVersionGate'.random_int(100000, 999999)))
             ->assertCreated();
     }
 

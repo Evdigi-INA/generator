@@ -70,4 +70,68 @@ class SidebarCommandTest extends TestCase
 
         $this->assertSame(GeneratorUtils::getStub(path: 'sidebar-dynamic'), $this->readFile($this->sidebarPath));
     }
+
+    #[Test]
+    public function it_rejects_an_unknown_sidebar_type(): void
+    {
+        $this->artisan('generator:sidebar', ['type' => 'floating'])
+            ->expectsOutputToContain('Invalid type')
+            ->assertSuccessful();
+
+        $this->assertFileDoesNotExist($this->sidebarPath);
+    }
+
+    #[Test]
+    public function it_requires_the_full_version_sidebar_config(): void
+    {
+        config()->set('generator.sidebars', []);
+
+        $this->artisan('generator:sidebar', ['type' => 'static'])
+            ->expectsOutputToContain('requires the full version')
+            ->assertSuccessful();
+
+        $this->assertFileDoesNotExist($this->sidebarPath);
+    }
+
+    #[Test]
+    public function it_escapes_apostrophes_in_static_sidebar_titles(): void
+    {
+        config()->set('generator.sidebars', [
+            [
+                'header' => "Operator's Panel",
+                'permissions' => ['test view'],
+                'menus' => [
+                    [
+                        'title' => "Operator's Data",
+                        'icon' => '<i></i>',
+                        'route' => '/tests',
+                        'permission' => 'test view',
+                        'permissions' => [],
+                        'submenus' => [],
+                    ],
+                ],
+            ],
+        ]);
+
+        $this->artisanCommand('generator:sidebar', ['type' => 'static'])->assertSuccessful();
+
+        $contents = $this->readFile($this->sidebarPath);
+
+        $this->assertStringContainsString("Operator\\'s Panel", $contents);
+        $this->assertStringContainsString("Operator\\'s Data", $contents);
+        $this->assertStringNotContainsString("', ]", $contents);
+    }
+
+    #[Test]
+    public function it_renders_submenu_items_in_the_static_sidebar(): void
+    {
+        $this->artisanCommand('generator:sidebar', ['type' => 'static'])->assertSuccessful();
+
+        $contents = $this->readFile($this->sidebarPath);
+
+        // Default config ships one submenu (Main Data → Tests).
+        $this->assertStringContainsString('submenu', $contents);
+        $this->assertStringContainsString('has-sub', $contents);
+        $this->assertStringContainsString('test view', $contents);
+    }
 }

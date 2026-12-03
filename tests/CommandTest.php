@@ -215,6 +215,39 @@ class CommandTest extends TestCase
     }
 
     #[Test]
+    public function it_rejects_an_unknown_install_type(): void
+    {
+        $this->artisanCommand('generator:install enterprise')
+            ->expectsOutputToContain('Invalid type')
+            ->assertExitCode(1);
+    }
+
+    #[Test]
+    public function it_starts_from_zero_when_the_run_cache_is_corrupt(): void
+    {
+        file_put_contents(storage_path('generator.cache'), 'not-json{{{');
+
+        $this->artisanCommand('generator:install simple')->assertSuccessful()->assertExitCode(0);
+
+        $counts = json_decode((string) file_get_contents(storage_path('generator.cache')), true);
+
+        $this->assertSame(1, $counts['simple_version_publish_count']);
+    }
+
+    #[Test]
+    public function it_skips_simple_install_when_full_is_already_installed(): void
+    {
+        file_put_contents(storage_path('generator.cache'), json_encode([
+            'simple_version_publish_count' => 0,
+            'full_version_publish_count' => 1,
+        ]));
+
+        $this->artisanCommand('generator:install simple')
+            ->expectsOutputToContain('No additional installation needed')
+            ->assertSuccessful();
+    }
+
+    #[Test]
     public function it_publishes_the_simple_version_config(): void
     {
         $configPath = config_path('generator.php');
