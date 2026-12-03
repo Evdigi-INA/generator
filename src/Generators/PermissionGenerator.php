@@ -27,8 +27,31 @@ class PermissionGenerator
     }
 
     /**
-     * Generate new permissions to config.permissions.permissions(used for permissions seeder).
+     * The exact permission names a generate run creates for this request.
+     * Mirrors generate(): nothing when is_simple_generator (CLI), otherwise
+     * the four "<singular> <action>" rows insertRoleAndPermissions writes.
      *
+     * @param  array<string, mixed>  $request
+     * @return array<int, string>
+     */
+    public static function expectedPermissionNames(array $request): array
+    {
+        if (! empty($request['is_simple_generator'])) {
+            return [];
+        }
+
+        $model = (string) ($request['model'] ?? '');
+
+        if ($model === '') {
+            return [];
+        }
+
+        $singular = GeneratorUtils::cleanSingularLowerCase(GeneratorUtils::setModelName($model, 'default'));
+
+        return array_map(fn (string $action): string => "{$singular} {$action}", ['view', 'create', 'edit', 'delete']);
+    }
+
+    /**     *
      * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void

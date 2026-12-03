@@ -215,20 +215,36 @@ class MakeCrudRevertCommand extends Command
      */
     private function deleteCreatedPermissions(array $manifest, RollbackManager $rollback): void
     {
-        $before = $manifest['permissions_before'] ?? null;
-
-        if (! is_array($before)) {
-            return;
-        }
-
-        // Reuse the failure-path primitive: it diffs current rows against the
-        // snapshot and deletes only what this run added, including pivots.
-        $rollback->deletePermissionsCreatedSince($before);
-
         if (GeneratorUtils::isGenerateApi()) {
             return;
         }
 
-        $this->line('Removed generated permissions created since the manifest snapshot.');
+        // Explicit names only: a snapshot diff would also delete permissions
+        // the user created manually after the generate run.
+        $names = $manifest['permissions_created'] ?? [];
+
+        if (! is_array($names) || $names === []) {
+            $model = (string) ($manifest['model'] ?? '');
+
+            $this->line($model === ''
+                ? 'No generated permissions recorded in the manifest.'
+                : "No generated permissions recorded for '{$model}'.");
+
+            return;
+        }
+
+        // Guard: never delete a name that already existed before generation
+        // (old manifests without permissions_created take this path).
+        $before = $manifest['permissions_before'] ?? null;
+        $names = is_array($before) ? array_values(array_diff($names, $before)) : array_values($names);
+
+        if ($names === []) {
+            $this->line('All recorded permission names pre-existed generation; nothing to delete.');
+
+            return;
+        }
+
+        $rollback->deletePermissionsByNames($names);
+        $this->line('Removed generated permissions recorded in the manifest.');
     }
 }

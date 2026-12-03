@@ -3,11 +3,25 @@
 namespace Tests;
 
 use EvdigiIna\Generator\Generators\GeneratorUtils;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
 
 class RevertCommandTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->afterApplicationCreated(function (): void {
+            file_put_contents(storage_path('generator.cache'), '{"simple_version_publish_count":0,"full_version_publish_count":2}');
+        });
+
+        $this->beforeApplicationDestroyed(function (): void {
+            file_put_contents(storage_path('generator.cache'), '{"simple_version_publish_count":0,"full_version_publish_count":2}');
+        });
+    }
+
     #[Test]
     public function it_reverts_everything_a_generate_run_created(): void
     {
@@ -47,6 +61,66 @@ class RevertCommandTest extends TestCase
             database_path('migrations'),
             fn (string $file): bool => str_contains($file, "_create_{$table}_table.php"),
         );
+    }
+
+    #[Test]
+    public function it_keeps_a_manually_created_permission_outside_the_generated_names(): void
+    {
+        $model = 'ManualPerm'.(string) random_int(100000, 999999);
+        $singular = GeneratorUtils::cleanSingularLowerCase($model);
+
+        Schema::create('permissions', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name')->default('web');
+        });
+
+        try {
+            // A permission the user created by hand: not one of the four
+            // "<singular> <action>" names, so the revert must keep it.
+            \DB::table('permissions')->insert(['name' => "{$singular} publish", 'guard_name' => 'web']);
+
+            $response = $this->postJson('/generators', [
+                'model' => $model,
+                'generate_type' => 'all',
+                'generate_variant' => 'default',
+                'header' => 'new',
+                'fields' => ['name'],
+                'column_types' => ['string'],
+                'input_types' => ['text'],
+                'requireds' => ['yes'],
+                'select_options' => [null],
+                'constrains' => [null],
+                'foreign_ids' => [null],
+                'on_update_foreign' => [null],
+                'on_delete_foreign' => [null],
+                'min_lengths' => [null],
+                'max_lengths' => [null],
+                'mimes' => [null],
+                'files_sizes' => [null],
+                'file_types' => [null],
+                'steps' => [null],
+                'default_values' => [null],
+            ]);
+            $this->assertSame(201, $response->status(), (string) $response->getContent());
+
+            $manifest = json_decode((string) file_get_contents(
+                storage_path("app/generator-manifests/{$model}.json")
+            ), true);
+
+            $this->assertIsArray($manifest);
+            $this->assertContains("{$singular} delete", $manifest['permissions_created'] ?? []);
+            $this->assertNotContains("{$singular} publish", $manifest['permissions_created'] ?? []);
+
+            $this->artisanCommand('make:crud:revert', [
+                'model' => $model,
+                '--force' => true,
+            ])->assertSuccessful();
+
+            $this->assertDatabaseHas('permissions', ['name' => "{$singular} publish"]);
+        } finally {
+            Schema::dropIfExists('permissions');
+        }
     }
 
     #[Test]

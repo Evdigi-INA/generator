@@ -138,7 +138,21 @@ class GeneratorService implements GeneratorServiceInterface
             $rollback->forgetMigrationRecord($migrationPath);
             $rollback->restoreRouteFile($routeFile, $routeBackup);
             $rollback->restoreSharedFiles($sharedFiles);
-            $rollback->deletePermissionsCreatedSince($permissionsBefore);
+
+            // Delete the four names this run would create; the snapshot guard
+            // covers a permission row the user re-created manually by then.
+            $expected = PermissionGenerator::expectedPermissionNames($request);
+
+            if ($expected !== []) {
+                $before = is_array($permissionsBefore) ? $permissionsBefore : [];
+                $missing = array_values(array_diff($expected, $before));
+
+                if ($missing === []) {
+                    report('Generator rollback: expected permissions already existed before this run, keeping them.');
+                } else {
+                    $rollback->deletePermissionsByNames($missing);
+                }
+            }
 
             $rollback->cleanupCreatedFiles($createdFiles);
 

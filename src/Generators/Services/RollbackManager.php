@@ -3,6 +3,7 @@
 namespace EvdigiIna\Generator\Generators\Services;
 
 use EvdigiIna\Generator\Generators\GeneratorUtils;
+use EvdigiIna\Generator\Generators\PermissionGenerator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
@@ -74,6 +75,8 @@ class RollbackManager
             return null;
         }
 
+        $permissionsCreated = PermissionGenerator::expectedPermissionNames($request);
+
         $table = class_exists(GeneratorUtils::class)
             ? GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($model, 'default'))
             : $model;
@@ -87,6 +90,7 @@ class RollbackManager
             'files' => [],
             'shared_files' => $sharedFiles,
             'permissions_before' => $permissionsBefore,
+            'permissions_created' => $permissionsCreated,
         ];
 
         foreach ($createdFiles as $file) {
@@ -264,6 +268,50 @@ class RollbackManager
 
         try {
             $created = DB::table($table)->whereNotIn('name', $permissionsBefore)->pluck('id');
+
+            if ($created->isEmpty()) {
+                return;
+            }
+
+            $pivots = [
+                (string) config('permission.table_names.role_has_permissions', 'role_has_permissions'),
+                (string) config('permission.table_names.model_has_permissions', 'model_has_permissions'),
+            ];
+
+            foreach ($pivots as $pivot) {
+                if (Schema::hasTable($pivot)) {
+                    DB::table($pivot)->whereIn('permission_id', $created->all())->delete();
+                }
+            }
+
+            DB::table($table)->whereIn('id', $created->all())->delete();
+
+            $registrar = 'Spatie\Permission\PermissionRegistrar';
+
+            if (class_exists($registrar) && app()->bound($registrar)) {
+                app($registrar)->forgetCachedPermissions();
+            }
+        } catch (Throwable) {
+            // best effort: files are already restored by restoreSharedFiles()
+        }
+    }
+
+    /**
+     * Delete exactly the named permissions (plus their pivot rows), never a
+     * snapshot diff, so permissions created manually after the run survive.
+     *
+     * @param  array<int, string>  $names
+     */
+    public function deletePermissionsByNames(array $names): void
+    {
+        $table = $this->permissionTable();
+
+        if ($names === [] || $table === null) {
+            return;
+        }
+
+        try {
+            $created = DB::table($table)->whereIn('name', $names)->pluck('id');
 
             if ($created->isEmpty()) {
                 return;
