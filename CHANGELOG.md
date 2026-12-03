@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this pr
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-03
+
+### Added
+
+- `make:crud --seeders` and `--export` flags, matching the web-form options.
+- CLI field validation: duplicate names, the reserved `id` name, and unknown column types are rejected before any file is written, with traversal-safe model names in both interactive and non-interactive mode.
+- Interactive mode prompts for enum options, the foreign-key related model, and file field details (type, size, mimes).
+- Conflict detection covers generated resource files, and the check names the table when two models map to the same table.
+- Single-form modules generate a test covering only `index` and `store`, the two routes they register.
+- Rollback restores the permission rows created during a failed generation, in addition to files, route content, and shared-file snapshots.
+- Test suite grew to 156 tests / 456 assertions, with CLI guards for variant, traversal, fields, and seeder behaviour.
+
 ### Fixed
 
 - The generated export route now carries the same `auth` middleware as the resource route, except for the simple and API variants.
