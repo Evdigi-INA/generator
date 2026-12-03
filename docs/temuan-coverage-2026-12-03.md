@@ -14,7 +14,7 @@
 - Rusak = fallback image di setiap generated index/form pecah; bug concat string tak terlihat sampai app hasil generate di-render.
 - Murah: pure unit.
 
-## 3. `convertArraySidebarToString` — ✅ SELESAI (`it_appends_a_separator_per_permission_for_the_sidebar_cleanup`; temuan sampingan: trailing separator by-design, `cleanSidebarCode` yang merapikan)
+## 3. `convertArraySidebarToString` — ✅ SELESAI + DIPERBAIKI (`454bb13`: helper kembalikan `implode(', ', quoted)` bersih, override `Generator::` delegasi ke implementasi tunggal, `cleanSidebarCode` dihapus; test assert bentuk bersih)
 
 - `src/Generator.php:40` (`implode("', '")`) vs `src/Generators/GeneratorUtils.php:451` (loop append `"', "`); nol test; `SetSidebarType` pakai versi `GeneratorUtils`.
 - Rusak = daftar permission `@canany([...])` malformed (quote depan/belakang) di sidebar hasil generate.
