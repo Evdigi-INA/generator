@@ -4,6 +4,7 @@ namespace Tests;
 
 use EvdigiIna\Generator\Providers\GeneratorServiceProvider;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithViews;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,7 +61,17 @@ class TestCase extends \Orchestra\Testbench\TestCase
 
         // The app runs as "local" here (see defineEnvironment), so the CSRF bypass
         // that Laravel enables for the "testing" environment does not apply.
-        $this->withoutMiddleware(ValidateCsrfToken::class);
+        // Laravel 13 renamed the web-group CSRF middleware to PreventRequestForgery;
+        // excluding both keeps the suite green on Laravel 12 and 13.
+        // class_exists guard: PHPStan analyses one framework version at a time,
+        // and PreventRequestForgery only exists on Laravel 13+.
+        $excluded = [ValidateCsrfToken::class];
+
+        if (class_exists(PreventRequestForgery::class)) {
+            $excluded[] = PreventRequestForgery::class;
+        }
+
+        $this->withoutMiddleware($excluded);
 
         // Generating a module rewrites this file, so start every test from the published stub.
         $this->afterApplicationCreated(function () {
