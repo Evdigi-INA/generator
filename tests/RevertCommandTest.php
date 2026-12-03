@@ -124,6 +124,53 @@ class RevertCommandTest extends TestCase
     }
 
     #[Test]
+    public function it_cleans_up_permissions_for_a_legacy_manifest_without_created_names(): void
+    {
+        $model = 'LegacyPerm'.(string) random_int(100000, 999999);
+        $singular = GeneratorUtils::cleanSingularLowerCase($model);
+
+        Schema::create('permissions', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name')->default('web');
+        });
+
+        try {
+            $this->artisanCommand('make:crud', [
+                'model' => $model,
+                '--variant' => 'default',
+                '--no-interaction' => true,
+            ])->assertSuccessful();
+
+            $path = storage_path("app/generator-manifests/{$model}.json");
+            $manifest = json_decode((string) file_get_contents($path), true);
+            $this->assertIsArray($manifest);
+
+            // Simulate a manifest written before permissions_created existed:
+            // only the before-snapshot survives, no explicit names.
+            unset($manifest['permissions_created']);
+            file_put_contents($path, json_encode($manifest));
+
+            foreach (['view', 'create', 'edit', 'delete'] as $action) {
+                \DB::table('permissions')->insert(['name' => "{$singular} {$action}", 'guard_name' => 'web']);
+            }
+            \DB::table('permissions')->insert(['name' => "{$singular} publish", 'guard_name' => 'web']);
+
+            $this->artisanCommand('make:crud:revert', [
+                'model' => $model,
+                '--force' => true,
+            ])->assertSuccessful();
+
+            foreach (['view', 'create', 'edit', 'delete'] as $action) {
+                $this->assertDatabaseMissing('permissions', ['name' => "{$singular} {$action}"]);
+            }
+            $this->assertDatabaseHas('permissions', ['name' => "{$singular} publish"]);
+        } finally {
+            Schema::dropIfExists('permissions');
+        }
+    }
+
+    #[Test]
     public function it_refuses_to_revert_without_a_manifest(): void
     {
         $this->artisanCommand('make:crud:revert', [

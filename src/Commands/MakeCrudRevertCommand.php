@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EvdigiIna\Generator\Commands;
 
 use EvdigiIna\Generator\Generators\GeneratorUtils;
+use EvdigiIna\Generator\Generators\PermissionGenerator;
 use EvdigiIna\Generator\Generators\Services\RollbackManager;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
@@ -220,17 +221,18 @@ class MakeCrudRevertCommand extends Command
         }
 
         // Explicit names only: a snapshot diff would also delete permissions
-        // the user created manually after the generate run.
+        // the user created manually after the generate run. Old manifests
+        // (written before permissions_created existed) rebuild the same
+        // four names from the model instead of skipping the cleanup.
         $names = $manifest['permissions_created'] ?? [];
 
         if (! is_array($names) || $names === []) {
-            $model = (string) ($manifest['model'] ?? '');
-
-            $this->line($model === ''
-                ? 'No generated permissions recorded in the manifest.'
-                : "No generated permissions recorded for '{$model}'.");
-
-            return;
+            // Old manifests predate permissions_created and carry no flags,
+            // so rebuild assuming the full web run; the permissions_before
+            // guard below still filters out any name that pre-existed.
+            $names = PermissionGenerator::expectedPermissionNames([
+                'model' => (string) ($manifest['model'] ?? ''),
+            ]);
         }
 
         // Guard: never delete a name that already existed before generation
