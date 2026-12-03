@@ -32,6 +32,7 @@ class MakeCrudCommand extends Command
         }
 
         try {
+            $this->assertValidVariant((string) $this->option('variant'));
             $request = $this->buildRequest($model);
         } catch (ValidationException $e) {
             $errors = $e->errors();
@@ -80,6 +81,20 @@ class MakeCrudCommand extends Command
         }
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * WebUI validates variant against the same three values (variant rule
+     * in StoreGeneratorRequest), so an unknown CLI value must fail loudly
+     * instead of silently generating the default variant.
+     */
+    private function assertValidVariant(string $variant): void
+    {
+        if (! in_array($variant, ['default', 'api', 'single-form'], true)) {
+            throw ValidationException::withMessages([
+                'variant' => "Unknown variant '{$variant}'. Choose default, api, or single-form.",
+            ]);
+        }
     }
 
     /**
@@ -214,10 +229,20 @@ class MakeCrudCommand extends Command
         $steps = [];
         $defaultValues = [];
 
+        $columnTypes = (new GeneratorService)->columnTypes();
+
         foreach ($fields as $raw) {
             $parts = explode(':', $raw);
             $type = $parts[1] ?? 'string';
             $param = $parts[2] ?? null;
+
+            // Same whitelist the web UI enforces on column_types; an unknown CLI type
+            // would otherwise sail through into the migration as-is.
+            if (! in_array($type, $columnTypes, true) && $type !== 'file') {
+                throw ValidationException::withMessages([
+                    'fields' => "Unknown column type '{$type}'.",
+                ]);
+            }
 
             $fileType = null;
             $mime = null;

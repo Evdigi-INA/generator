@@ -26,7 +26,6 @@ use EvdigiIna\Generator\Generators\Views\FormViewGenerator;
 use EvdigiIna\Generator\Generators\Views\IndexViewGenerator;
 use EvdigiIna\Generator\Generators\Views\ShowViewGenerator;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -59,8 +58,9 @@ class GeneratorService implements GeneratorServiceInterface
         $routeBackup = null;
         $tableName = GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($request['model'], 'default'));
         $tableExistedBefore = Schema::hasTable($tableName);
-        $sharedFiles = $this->snapshotSharedFiles();
-        $permissionsBefore = $this->snapshotPermissionNames();
+        $rollback = new RollbackManager;
+        $sharedFiles = $rollback->snapshotSharedFiles();
+        $permissionsBefore = $rollback->snapshotPermissionNames();
 
         try {
             (new PermissionGenerator)->generate($request);
@@ -129,12 +129,12 @@ class GeneratorService implements GeneratorServiceInterface
                 Schema::dropIfExists($tableName);
             }
 
-            $this->forgetMigrationRecord($migrationPath);
-            $this->restoreRouteFile($routeFile, $routeBackup);
-            $this->restoreSharedFiles($sharedFiles);
-            $this->deletePermissionsCreatedSince($permissionsBefore);
+            $rollback->forgetMigrationRecord($migrationPath);
+            $rollback->restoreRouteFile($routeFile, $routeBackup);
+            $rollback->restoreSharedFiles($sharedFiles);
+            $rollback->deletePermissionsCreatedSince($permissionsBefore);
 
-            $this->cleanupCreatedFiles($createdFiles);
+            $rollback->cleanupCreatedFiles($createdFiles);
 
             throw new GeneratorRollbackException(
                 message: 'Generator failed and rolled back: '.$e->getMessage(),
@@ -167,7 +167,7 @@ class GeneratorService implements GeneratorServiceInterface
             (new FactoryGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('factory', $request));
         } catch (Throwable $e) {
-            $this->cleanupCreatedFiles($createdFiles);
+            (new RollbackManager)->cleanupCreatedFiles($createdFiles);
 
             throw new GeneratorRollbackException(
                 message: 'Generator failed and rolled back: '.$e->getMessage(),
@@ -432,25 +432,6 @@ class GeneratorService implements GeneratorServiceInterface
     }
 
     /**
-     * Clean up created files during rollback.
-     *
-     * @param  array<int, string>  $files
-     */
-    private function cleanupCreatedFiles(array $files): void
-    {
-        foreach ($files as $file) {
-            if ($file && file_exists($file)) {
-                // Never let a failed delete mask the original generate error mid-rollback.
-                try {
-                    unlink($file);
-                } catch (Throwable) {
-                    report("Generator rollback: could not delete {$file}");
-                }
-            }
-        }
-    }
-
-    /**
      * Run only the generated migration, leaving unrelated pending migrations untouched.
      */
     private function runMigration(?string $migrationPath): void
@@ -466,193 +447,10 @@ class GeneratorService implements GeneratorServiceInterface
     }
 
     /**
-     * Name of the migrations table, which Laravel stores as a string or as an array.
-     */
-    private function migrationTable(): string
-    {
-        $config = config('database.migrations');
-
-        return is_array($config) ? ($config['table'] ?? 'migrations') : ($config ?: 'migrations');
-    }
-
-    /**
      * Read a file that may not exist, so a missing file is an empty answer instead of a warning.
      */
     private function readFile(string $path): string
     {
-        if (! is_file($path)) {
-            return '';
-        }
-
-        $contents = file_get_contents($path);
-
-        return $contents === false ? '' : $contents;
-    }
-
-    /**
-     * Permission rows are the one thing `PermissionGenerator` writes outside files.
-     * Snapshot the names first so a failed run can drop only what it added.
-     *
-     * @return array<int, string>|null null when there is no permissions table
-     */
-    private function snapshotPermissionNames(): ?array
-    {
-        $table = $this->permissionTable();
-
-        if ($table === null) {
-            return null;
-        }
-
-        try {
-            return array_values(DB::table($table)->pluck('name')->all());
-        } catch (Throwable) {
-            return null;
-        }
-    }
-
-    /**
-     * @param  array<int, string>  $permissionsBefore
-     */
-    private function deletePermissionsCreatedSince(?array $permissionsBefore): void
-    {
-        $table = $this->permissionTable();
-
-        if ($permissionsBefore === null || $table === null) {
-            return;
-        }
-
-        try {
-            $created = DB::table($table)->whereNotIn('name', $permissionsBefore)->pluck('id');
-
-            if ($created->isEmpty()) {
-                return;
-            }
-
-            $pivots = [
-                (string) config('permission.table_names.role_has_permissions', 'role_has_permissions'),
-                (string) config('permission.table_names.model_has_permissions', 'model_has_permissions'),
-            ];
-
-            foreach ($pivots as $pivot) {
-                if (Schema::hasTable($pivot)) {
-                    DB::table($pivot)->whereIn('permission_id', $created->all())->delete();
-                }
-            }
-
-            DB::table($table)->whereIn('id', $created->all())->delete();
-
-            $registrar = 'Spatie\Permission\PermissionRegistrar';
-
-            if (class_exists($registrar) && app()->bound($registrar)) {
-                app($registrar)->forgetCachedPermissions();
-            }
-        } catch (Throwable) {
-            // best effort: files are already restored by restoreSharedFiles()
-        }
-    }
-
-    /**
-     * The table spatie/laravel-permission stores permissions in, if it exists.
-     */
-    private function permissionTable(): ?string
-    {
-        $table = (string) config('permission.table_names.permissions', 'permissions');
-
-        return Schema::hasTable($table) ? $table : null;
-    }
-
-    /**
-     * Files the generators rewrite in place instead of creating. A failed run must
-     * put them back, otherwise the next boot reads a half written config or seeder.
-     *
-     * @return array<string, string|null>
-     */
-    private function snapshotSharedFiles(): array
-    {
-        $files = [
-            config_path('generator.php'),
-            config_path('permission.php'),
-            database_path('seeders/DatabaseSeeder.php'),
-            app_path('Providers/ViewComposerServiceProvider.php'),
-            resource_path('views/layouts/sidebar.blade.php'),
-        ];
-
-        $snapshot = [];
-
-        foreach ($files as $file) {
-            // Missing or unreadable file stays null: restore skips it instead
-            // of truncating the target with an empty string.
-            $snapshot[$file] = is_file($file) ? $this->readFile($file) : null;
-        }
-
-        return $snapshot;
-    }
-
-    /**
-     * @param  array<string, string|null>  $snapshot
-     */
-    private function restoreSharedFiles(array $snapshot): void
-    {
-        foreach ($snapshot as $file => $content) {
-            if ($content === null) {
-                continue;
-            }
-
-            if (file_put_contents($file, $content) === false) {
-                report("Generator rollback: could not restore {$file}");
-            }
-        }
-    }
-
-    /**
-     * Put the route file back the way it was before this generate ran.
-     */
-    private function restoreRouteFile(?string $routeFile, ?string $backup): void
-    {
-        if ($routeFile === null) {
-            return;
-        }
-
-        if ($backup === null) {
-            if (file_exists($routeFile)) {
-                try {
-                    unlink($routeFile);
-                } catch (Throwable) {
-                    report("Generator rollback: could not delete {$routeFile}");
-                }
-            }
-
-            return;
-        }
-
-        if (file_put_contents($routeFile, $backup) === false) {
-            report("Generator rollback: could not restore {$routeFile}");
-        }
-    }
-
-    /**
-     * Drop the migration record of a failed run.
-     *
-     * `migrate:rollback --path` ignores the path when it decides which batch to undo, so it
-     * could roll back migrations that belong to someone else. Forgetting the single record
-     * keeps the batch semantics out of a failed generator run.
-     */
-    private function forgetMigrationRecord(?string $migrationPath): void
-    {
-        if (! $migrationPath) {
-            return;
-        }
-
-        if (! Schema::hasTable($this->migrationTable())) {
-            return;
-        }
-
-        try {
-            DB::table($this->migrationTable())
-                ->where('migration', pathinfo($migrationPath, PATHINFO_FILENAME))
-                ->delete();
-        } catch (Throwable) {
-            // best effort: the migration file is still removed by cleanupCreatedFiles()
-        }
+        return (new RollbackManager)->readFile($path);
     }
 }

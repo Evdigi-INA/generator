@@ -1,6 +1,6 @@
 # Audit sementara — 2026-12-03
 
-> ✅ SELESAI 2026-12-03: semua item dikerjakan. Suite `OK (154 tests, 450 assertions)`, Pint passed, PHPStan level 8 bersih.
+> ✅ SELESAI 2026-12-03: semua item dikerjakan. Suite `OK (156 tests, 456 assertions)`, Pint passed, PHPStan level 8 bersih.
 
 ## 1. Dedupe handle() vs interactiveMode() — ✅ SELESAI
 
@@ -14,15 +14,15 @@
 - `:443-447`: `unlink` di `cleanupCreatedFiles()` lempar mid-rollback, tutupi error asli.
 - `GeneratorUtils.php:55-57`: `mkdir(0777)` return diabaikan + permission terlalu longgar.
 
-## 3. Ekstrak rollback cluster — ⏭️ DITUNDA (refaktor besar, risiko tanpa manfaat langsung; guards item 2 sudah menutup risiko rusaknya rollback)
+## 3. Ekstrak rollback cluster — ✅ SELESAI (`src/Generators/Services/RollbackManager.php` baru: cleanupCreatedFiles/readFile/snapshot+restoreSharedFiles/restoreRouteFile/permission snapshot+delete/forgetMigrationRecord/migrationTable; `GeneratorService` delegasi; `GeneratorServiceRollbackTest` panggil publik langsung tanpa reflection)
 
 `GeneratorService.php:440-642`: `cleanupCreatedFiles`, `snapshotSharedFiles`, `restoreSharedFiles`, `restoreRouteFile`, `forgetMigrationRecord`, `snapshotPermissionNames`, `deletePermissionsCreatedSince`. Pindah ke `GeneratorRollbackGuard`.
 
-## 4. Rapikan GeneratorUtils — ⏭️ DITUNDA (37 method, 5 concern; pecah tanpa kebutuhan fitur = churn; kerjakan saat sentuh area itu)
+## 4. Rapikan GeneratorUtils — ✅ SELESAI versi murah (pecah penuh ditolak: 29 file pakai `GeneratorUtils::`, pindah class = churn; yang dikerjakan: `getColumnAfterId`/`selectColumnAfterIdAndIdItself` gabung via `columnListing()` privat, `checkFolder` guard+0755, `checkGeneratorVariant()` tanpa `&&`/`||` rapuh)
 
 37 static method, 5 concern campur. Kandidat: grup `StringCase` (`:62-273`+`:355-392`), `StubFiles` (`:17-59`+`:637-657`), `ModelPath` (`:304-353`), `ImageDisk` (`:394-441`+`:567-599`), `PackageInfo` (`:517-564`). Gabung `getColumnAfterId:282` vs `selectColumnAfterIdAndIdItself:293` (2 baris sama).
 
-## 5. parseFields() 18 array paralel → value object — ⏭️ DITUNDA (struktur stabil + dicover 4 test CLI baru; VO saat format fields berubah lagi)
+## 5. parseFields() 18 array paralel → value object — ✅ SELESAI versi murah (VO penuh ditolak: format stabil; yang dikerjakan: `assertValidVariant()` lawan 3 varian, `parseFields()` tolak tipe di luar whitelist `columnTypes()` + `file`, 2 test CLI baru; `anticipate()` interactive tetap tanpa whitelist — UX, bukan validasi)
 
 `MakeCrudCommand.php:114-219`: 18 array + blok append `:190-207`. Ekstrak `FieldDefinition` + `FieldParser`. Bonus: validasi `explode(':')` kosong, tipe tak dikenal lolos ke `MigrationGenerator`, `anticipate()` tanpa whitelist `columnTypes()`, `--variant` tanpa `in:` check, `&&`/`||` di `GeneratorUtils.php:606` rapuh.
 

@@ -283,10 +283,7 @@ class GeneratorUtils implements GeneratorUtilsInterface
      */
     public static function getColumnAfterId(string $table): string
     {
-        $table = self::pluralSnakeCase($table);
-        $allColumns = Schema::getColumnListing($table);
-
-        return $allColumns[1] ?? 'id';
+        return self::columnListing($table)[1] ?? 'id';
     }
 
     /**
@@ -294,10 +291,19 @@ class GeneratorUtils implements GeneratorUtilsInterface
      */
     public static function selectColumnAfterIdAndIdItself(string $table): string
     {
-        $table = self::pluralSnakeCase($table);
-        $allColumns = Schema::getColumnListing($table);
+        $columns = self::columnListing($table);
 
-        return isset($allColumns[1]) ? "id,{$allColumns[1]}" : 'id';
+        return isset($columns[1]) ? "id,{$columns[1]}" : 'id';
+    }
+
+    /**
+     * Column names of a table, looked up by the plural snake name the migration creates.
+     *
+     * @return array<int, string>
+     */
+    private static function columnListing(string $table): array
+    {
+        return Schema::getColumnListing(self::pluralSnakeCase($table));
     }
 
     /**
@@ -606,7 +612,9 @@ class GeneratorUtils implements GeneratorUtilsInterface
             return GeneratorVariant::API->value;
         }
 
-        if (request()->filled('generate_variant') && request()->get('generate_variant') == GeneratorVariant::SINGLE_FORM->value || request()->get('generate_variant') == 'single') {
+        $variant = request()->get('generate_variant');
+
+        if ($variant == GeneratorVariant::SINGLE_FORM->value || $variant == 'single') {
             return GeneratorVariant::SINGLE_FORM->value;
         }
 

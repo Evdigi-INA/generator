@@ -1,0 +1,233 @@
+<?php
+
+namespace EvdigiIna\Generator\Generators\Services;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
+
+/**
+ * Best-effort undo for a failed generate run: created files, in-place rewrites
+ * (shared files, routes), the migration record, and permission rows.
+ *
+ * A failed undo step is reported, never thrown, so it cannot mask the error
+ * that triggered the rollback.
+ */
+class RollbackManager
+{
+    /**
+     * Delete files this run created. Returns the files it could not delete.
+     *
+     * @param  array<int, string>  $files
+     * @return array<int, string>
+     */
+    public function cleanupCreatedFiles(array $files): array
+    {
+        $failed = [];
+
+        foreach ($files as $file) {
+            if (! $file || ! file_exists($file)) {
+                continue;
+            }
+
+            try {
+                unlink($file);
+            } catch (Throwable) {
+                report("Generator rollback: could not delete {$file}");
+                $failed[] = $file;
+            }
+        }
+
+        return $failed;
+    }
+
+    /**
+     * Read a file that may not exist, so a missing file is an empty answer instead of a warning.
+     */
+    public function readFile(string $path): string
+    {
+        if (! is_file($path)) {
+            return '';
+        }
+
+        $contents = file_get_contents($path);
+
+        return $contents === false ? '' : $contents;
+    }
+
+    /**
+     * Files the generators rewrite in place instead of creating. A failed run must
+     * put them back, otherwise the next boot reads a half written config or seeder.
+     *
+     * @return array<string, string|null> null for missing or unreadable files: restore skips them
+     *                                    instead of truncating the target with an empty string.
+     */
+    public function snapshotSharedFiles(): array
+    {
+        $files = [
+            config_path('generator.php'),
+            config_path('permission.php'),
+            database_path('seeders/DatabaseSeeder.php'),
+            app_path('Providers/ViewComposerServiceProvider.php'),
+            resource_path('views/layouts/sidebar.blade.php'),
+        ];
+
+        $snapshot = [];
+
+        foreach ($files as $file) {
+            $snapshot[$file] = is_file($file) ? $this->readFile($file) : null;
+        }
+
+        return $snapshot;
+    }
+
+    /**
+     * @param  array<string, string|null>  $snapshot
+     */
+    public function restoreSharedFiles(array $snapshot): void
+    {
+        foreach ($snapshot as $file => $content) {
+            if ($content === null) {
+                continue;
+            }
+
+            if (file_put_contents($file, $content) === false) {
+                report("Generator rollback: could not restore {$file}");
+            }
+        }
+    }
+
+    /**
+     * Put the route file back the way it was before this generate ran.
+     */
+    public function restoreRouteFile(?string $routeFile, ?string $backup): void
+    {
+        if ($routeFile === null) {
+            return;
+        }
+
+        if ($backup === null) {
+            if (file_exists($routeFile)) {
+                try {
+                    unlink($routeFile);
+                } catch (Throwable) {
+                    report("Generator rollback: could not delete {$routeFile}");
+                }
+            }
+
+            return;
+        }
+
+        if (file_put_contents($routeFile, $backup) === false) {
+            report("Generator rollback: could not restore {$routeFile}");
+        }
+    }
+
+    /**
+     * Permission rows are the one thing `PermissionGenerator` writes outside files.
+     * Snapshot the names first so a failed run can drop only what it added.
+     *
+     * @return array<int, string>|null null when there is no permissions table
+     */
+    public function snapshotPermissionNames(): ?array
+    {
+        $table = $this->permissionTable();
+
+        if ($table === null) {
+            return null;
+        }
+
+        try {
+            return array_values(DB::table($table)->pluck('name')->all());
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $permissionsBefore
+     */
+    public function deletePermissionsCreatedSince(?array $permissionsBefore): void
+    {
+        $table = $this->permissionTable();
+
+        if ($permissionsBefore === null || $table === null) {
+            return;
+        }
+
+        try {
+            $created = DB::table($table)->whereNotIn('name', $permissionsBefore)->pluck('id');
+
+            if ($created->isEmpty()) {
+                return;
+            }
+
+            $pivots = [
+                (string) config('permission.table_names.role_has_permissions', 'role_has_permissions'),
+                (string) config('permission.table_names.model_has_permissions', 'model_has_permissions'),
+            ];
+
+            foreach ($pivots as $pivot) {
+                if (Schema::hasTable($pivot)) {
+                    DB::table($pivot)->whereIn('permission_id', $created->all())->delete();
+                }
+            }
+
+            DB::table($table)->whereIn('id', $created->all())->delete();
+
+            $registrar = 'Spatie\Permission\PermissionRegistrar';
+
+            if (class_exists($registrar) && app()->bound($registrar)) {
+                app($registrar)->forgetCachedPermissions();
+            }
+        } catch (Throwable) {
+            // best effort: files are already restored by restoreSharedFiles()
+        }
+    }
+
+    /**
+     * The table spatie/laravel-permission stores permissions in, if it exists.
+     */
+    public function permissionTable(): ?string
+    {
+        $table = (string) config('permission.table_names.permissions', 'permissions');
+
+        return Schema::hasTable($table) ? $table : null;
+    }
+
+    /**
+     * Drop the migration record of a failed run.
+     *
+     * `migrate:rollback --path` ignores the path when it decides which batch to undo, so it
+     * could roll back migrations that belong to someone else. Forgetting the single record
+     * keeps the batch semantics out of a failed generator run.
+     */
+    public function forgetMigrationRecord(?string $migrationPath): void
+    {
+        if (! $migrationPath) {
+            return;
+        }
+
+        if (! Schema::hasTable($this->migrationTable())) {
+            return;
+        }
+
+        try {
+            DB::table($this->migrationTable())
+                ->where('migration', pathinfo($migrationPath, PATHINFO_FILENAME))
+                ->delete();
+        } catch (Throwable) {
+            // best effort: the migration file is still removed by cleanupCreatedFiles()
+        }
+    }
+
+    /**
+     * Name of the migrations table, which Laravel stores as a string or as an array.
+     */
+    public function migrationTable(): string
+    {
+        $config = config('database.migrations');
+
+        return is_array($config) ? ($config['table'] ?? 'migrations') : ($config ?: 'migrations');
+    }
+}

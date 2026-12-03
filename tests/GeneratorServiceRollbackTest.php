@@ -2,7 +2,7 @@
 
 namespace Tests;
 
-use EvdigiIna\Generator\Generators\Services\GeneratorService;
+use EvdigiIna\Generator\Generators\Services\RollbackManager;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
@@ -26,13 +26,13 @@ class GeneratorServiceRollbackTest extends TestCase
         try {
             $keepId = $this->insertPermission('post view');
 
-            $service = new GeneratorService;
-            $snapshot = $this->invoke($service, 'snapshotPermissionNames');
+            $rollback = new RollbackManager;
+            $snapshot = $rollback->snapshotPermissionNames();
 
             $createdId = $this->insertPermission('comment view');
             $this->insertRolePermission($createdId);
 
-            $this->invoke($service, 'deletePermissionsCreatedSince', $snapshot);
+            $rollback->deletePermissionsCreatedSince($snapshot);
 
             $this->assertSame(['post view'], $snapshot);
             $this->assertDatabaseHas('permissions', ['id' => $keepId]);
@@ -58,13 +58,5 @@ class GeneratorServiceRollbackTest extends TestCase
             'permission_id' => $permissionId,
             'role_id' => 1,
         ]);
-    }
-
-    private function invoke(GeneratorService $service, string $method, mixed ...$arguments): mixed
-    {
-        $reflection = new \ReflectionMethod($service, $method);
-        $reflection->setAccessible(true);
-
-        return $reflection->invoke($service, ...$arguments);
     }
 }

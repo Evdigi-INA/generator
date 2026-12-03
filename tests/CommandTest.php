@@ -194,6 +194,27 @@ class CommandTest extends TestCase
     }
 
     #[Test]
+    public function it_rejects_an_unknown_variant_from_the_command(): void
+    {
+        $this->artisanCommand('make:crud', [
+            'model' => 'VariantGuardTest'.(string) random_int(100000, 999999),
+            '--variant' => 'livewire',
+            '--no-interaction' => true,
+        ])->expectsOutputToContain('Unknown variant')->assertExitCode(1);
+    }
+
+    #[Test]
+    public function it_rejects_an_unknown_column_type_from_the_command(): void
+    {
+        $this->artisanCommand('make:crud', [
+            'model' => 'TypeGuardTest'.(string) random_int(100000, 999999),
+            '--fields' => 'title:jsonb',
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ])->expectsOutputToContain('Unknown column type')->assertExitCode(1);
+    }
+
+    #[Test]
     public function it_publishes_the_simple_version_config(): void
     {
         $configPath = config_path('generator.php');
