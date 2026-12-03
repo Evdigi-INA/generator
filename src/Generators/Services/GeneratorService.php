@@ -63,7 +63,7 @@ class GeneratorService implements GeneratorServiceInterface
         $permissionsBefore = $rollback->snapshotPermissionNames();
 
         try {
-            (new PermissionGenerator)->generate($request);
+            $permissionIds = (new PermissionGenerator)->generate($request);
             (new ModelGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('model', $request));
 
@@ -125,7 +125,7 @@ class GeneratorService implements GeneratorServiceInterface
 
             $this->runMigration($migrationPath);
 
-            $manifestPath = $rollback->writeGenerateManifest($request, $createdFiles, $migrationPath, $routeFile, $routeBackup, $sharedFiles, $permissionsBefore);
+            $manifestPath = $rollback->writeGenerateManifest($request, $createdFiles, $migrationPath, $routeFile, $routeBackup, $sharedFiles, $permissionsBefore, $permissionIds);
 
             if ($manifestPath !== null) {
                 report("Generator manifest written: {$manifestPath}");
@@ -139,20 +139,10 @@ class GeneratorService implements GeneratorServiceInterface
             $rollback->restoreRouteFile($routeFile, $routeBackup);
             $rollback->restoreSharedFiles($sharedFiles);
 
-            // Delete the four names this run would create; the snapshot guard
-            // covers a permission row the user re-created manually by then.
-            $expected = PermissionGenerator::expectedPermissionNames($request);
-
-            if ($expected !== []) {
-                $before = is_array($permissionsBefore) ? $permissionsBefore : [];
-                $missing = array_values(array_diff($expected, $before));
-
-                if ($missing === []) {
-                    report('Generator rollback: expected permissions already existed before this run, keeping them.');
-                } else {
-                    $rollback->deletePermissionsByNames($missing);
-                }
-            }
+            // By ID: only rows firstOrCreate freshly inserted belong to this
+            // run (see insertRoleAndPermissions); a manual row reusing the
+            // same name has a different ID and always survives.
+            $rollback->deletePermissionsByIds($permissionIds ?? []);
 
             $rollback->cleanupCreatedFiles($createdFiles);
 

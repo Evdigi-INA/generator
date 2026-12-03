@@ -51,10 +51,14 @@ class PermissionGenerator
         return array_map(fn (string $action): string => "{$singular} {$action}", ['view', 'create', 'edit', 'delete']);
     }
 
-    /**     *
+    /**
+     * Create the config entry plus DB rows; returns the fresh row IDs so
+     * rollback/revert can delete by ID, never by name pattern.
+     *
      * @param  array<string, mixed>  $request
+     * @return array<int, int>
      */
-    public function generate(array $request): void
+    public function generate(array $request): array
     {
         if (empty($request['is_simple_generator'])) {
             $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
@@ -73,7 +77,7 @@ class PermissionGenerator
             $path = config_path('permission.php');
 
             if (! file_exists($path)) {
-                return;
+                return [];
             }
 
             $content = file_get_contents(filename: $path);
@@ -83,9 +87,7 @@ class PermissionGenerator
             }
 
             if (str_contains($content, "'group' => '$modelNamePlural'")) {
-                $this->insertRoleAndPermissions(model: $modelNameSingular);
-
-                return;
+                return $this->insertRoleAndPermissions(model: $modelNameSingular);
             }
 
             $closingPattern = "\n    ],\n];";
@@ -94,7 +96,7 @@ class PermissionGenerator
             $pos = strrpos(haystack: $normalized, needle: $closingPattern);
 
             if ($pos === false) {
-                return;
+                return [];
             }
 
             // Keep the array valid whatever the last entry looks like: with a trailing
@@ -107,23 +109,30 @@ class PermissionGenerator
 
             file_put_contents(filename: $path, data: $newPermissionFile);
 
-            $this->insertRoleAndPermissions(model: $modelNameSingular);
+            return $this->insertRoleAndPermissions(model: $modelNameSingular);
         }
+
+        return [];
     }
 
     /**
      * Insert new role & permissions then give an admin that permissions.
+     *
+     * Returns the IDs this run created, so rollback/revert can delete by ID
+     * instead of by name and never touch a manual row with the same name.
+     *
+     * @return array<int, int>
      */
-    protected function insertRoleAndPermissions(string $model): void
+    protected function insertRoleAndPermissions(string $model): array
     {
         if (! class_exists(Permission::class) || ! class_exists(Role::class)) {
-            return;
+            return [];
         }
 
         $role = Role::where('name', 'admin')->first();
 
         if (! $role) {
-            return;
+            return [];
         }
 
         $permissions = [
@@ -133,10 +142,20 @@ class PermissionGenerator
             ['name' => "$model delete", 'guard_name' => 'web'],
         ];
 
+        $createdIds = [];
+
         foreach ($permissions as $p) {
             $permission = Permission::firstOrCreate($p);
 
+            // firstOrCreate reuses an existing row on a name collision with a
+            // manual permission; only fresh rows belong to this run.
+            if ($permission->wasRecentlyCreated) {
+                $createdIds[] = (int) $permission->getKey();
+            }
+
             $role->givePermissionTo(permissions: $permission);
         }
+
+        return $createdIds;
     }
 }

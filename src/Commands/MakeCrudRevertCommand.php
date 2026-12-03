@@ -220,10 +220,20 @@ class MakeCrudRevertCommand extends Command
             return;
         }
 
-        // Explicit names only: a snapshot diff would also delete permissions
-        // the user created manually after the generate run. Old manifests
-        // (written before permissions_created existed) rebuild the same
-        // four names from the model instead of skipping the cleanup.
+        // Prefer IDs: only rows this run freshly inserted are deleted, so a
+        // manual row reusing the same name (different ID) always survives.
+        $ids = $manifest['permissions_created_ids'] ?? [];
+
+        if (is_array($ids) && $ids !== []) {
+            $rollback->deletePermissionsByIds($ids);
+            $this->line('Removed generated permissions recorded in the manifest.');
+
+            return;
+        }
+
+        // Legacy fallback (manifests before IDs existed): exact names guarded
+        // by permissions_before, so at worst a name collision deletes the
+        // row — IDs above are the real fix going forward.
         $names = $manifest['permissions_created'] ?? [];
 
         if (! is_array($names) || $names === []) {

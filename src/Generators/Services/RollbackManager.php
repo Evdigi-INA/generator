@@ -65,9 +65,10 @@ class RollbackManager
      * @param  array<string, mixed>  $request
      * @param  array<int, string>  $createdFiles
      * @param  array<string, string|null>  $sharedFiles
+     * @param  array<int, int>  $permissionsCreatedIds
      * @param  array<int, string>|null  $permissionsBefore
      */
-    public function writeGenerateManifest(array $request, array $createdFiles, ?string $migrationPath, ?string $routeFile, ?string $routeBackup, array $sharedFiles, ?array $permissionsBefore): ?string
+    public function writeGenerateManifest(array $request, array $createdFiles, ?string $migrationPath, ?string $routeFile, ?string $routeBackup, array $sharedFiles, ?array $permissionsBefore, array $permissionsCreatedIds = []): ?string
     {
         $model = (string) ($request['model'] ?? '');
 
@@ -91,6 +92,7 @@ class RollbackManager
             'shared_files' => $sharedFiles,
             'permissions_before' => $permissionsBefore,
             'permissions_created' => $permissionsCreated,
+            'permissions_created_ids' => array_values($permissionsCreatedIds),
         ];
 
         foreach ($createdFiles as $file) {
@@ -299,6 +301,8 @@ class RollbackManager
     /**
      * Delete exactly the named permissions (plus their pivot rows), never a
      * snapshot diff, so permissions created manually after the run survive.
+     * Prefer deletePermissionsByIds: by name is only a fallback for legacy
+     * manifests whose IDs were never recorded.
      *
      * @param  array<int, string>  $names
      */
@@ -313,30 +317,68 @@ class RollbackManager
         try {
             $created = DB::table($table)->whereIn('name', $names)->pluck('id');
 
-            if ($created->isEmpty()) {
-                return;
-            }
-
-            $pivots = [
-                (string) config('permission.table_names.role_has_permissions', 'role_has_permissions'),
-                (string) config('permission.table_names.model_has_permissions', 'model_has_permissions'),
-            ];
-
-            foreach ($pivots as $pivot) {
-                if (Schema::hasTable($pivot)) {
-                    DB::table($pivot)->whereIn('permission_id', $created->all())->delete();
-                }
-            }
-
-            DB::table($table)->whereIn('id', $created->all())->delete();
-
-            $registrar = 'Spatie\Permission\PermissionRegistrar';
-
-            if (class_exists($registrar) && app()->bound($registrar)) {
-                app($registrar)->forgetCachedPermissions();
-            }
+            $this->deletePermissionsByIdList($created->all());
         } catch (Throwable) {
             // best effort: files are already restored by restoreSharedFiles()
+        }
+    }
+
+    /**
+     * Delete exactly these permission IDs plus their pivot rows. Only IDs
+     * recorded in the manifest are touched, so a manual row with the same
+     * name (different ID) always survives.
+     *
+     * @param  array<int, int|string>  $ids
+     */
+    public function deletePermissionsByIds(array $ids): void
+    {
+        $table = $this->permissionTable();
+
+        if ($table === null) {
+            return;
+        }
+
+        try {
+            $this->deletePermissionsByIdList($ids);
+        } catch (Throwable) {
+            // best effort: files are already restored by restoreSharedFiles()
+        }
+    }
+
+    /**
+     * Shared guts: strip pivot rows first, then the permission rows.
+     *
+     * @param  array<int, int|string>  $ids
+     */
+    private function deletePermissionsByIdList(array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+
+        $table = $this->permissionTable();
+
+        if ($table === null) {
+            return;
+        }
+
+        $pivots = [
+            (string) config('permission.table_names.role_has_permissions', 'role_has_permissions'),
+            (string) config('permission.table_names.model_has_permissions', 'model_has_permissions'),
+        ];
+
+        foreach ($pivots as $pivot) {
+            if (Schema::hasTable($pivot)) {
+                DB::table($pivot)->whereIn('permission_id', $ids)->delete();
+            }
+        }
+
+        DB::table($table)->whereIn('id', $ids)->delete();
+
+        $registrar = 'Spatie\Permission\PermissionRegistrar';
+
+        if (class_exists($registrar) && app()->bound($registrar)) {
+            app($registrar)->forgetCachedPermissions();
         }
     }
 

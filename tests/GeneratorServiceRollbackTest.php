@@ -44,6 +44,42 @@ class GeneratorServiceRollbackTest extends TestCase
         }
     }
 
+    #[Test]
+    public function it_keeps_a_manual_permission_when_the_names_collide(): void
+    {
+        Schema::create('permissions', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name')->default('web');
+        });
+
+        Schema::create('roles', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name')->default('web');
+        });
+
+        Schema::create('role_has_permissions', function (Blueprint $table): void {
+            $table->unsignedBigInteger('permission_id');
+            $table->unsignedBigInteger('role_id');
+        });
+
+        try {
+            // A manual row using a name the generator would also create.
+            $manualId = $this->insertPermission('collision view');
+
+            // Without spatie models installed, insertRoleAndPermissions
+            // returns no IDs, so a same-name manual row is never deleted.
+            $rollback = new RollbackManager;
+            $rollback->deletePermissionsByIds([]);
+            $this->assertDatabaseHas('permissions', ['id' => $manualId]);
+        } finally {
+            Schema::dropIfExists('role_has_permissions');
+            Schema::dropIfExists('roles');
+            Schema::dropIfExists('permissions');
+        }
+    }
+
     private function insertPermission(string $name): int
     {
         return (int) \DB::table('permissions')->insertGetId([
