@@ -2,6 +2,7 @@
 
 namespace EvdigiIna\Generator\Generators\Services;
 
+use EvdigiIna\Generator\Generators\GeneratorUtils;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
@@ -53,6 +54,112 @@ class RollbackManager
         $contents = file_get_contents($path);
 
         return $contents === false ? '' : $contents;
+    }
+
+    /**
+     * Write a manifest of a successful generate run so make:crud:revert can
+     * remove exactly what this run created, on the success path where the
+     * failure rollback never fires.
+     *
+     * @param  array<string, mixed>  $request
+     * @param  array<int, string>  $createdFiles
+     * @param  array<string, string|null>  $sharedFiles
+     * @param  array<int, string>|null  $permissionsBefore
+     */
+    public function writeGenerateManifest(array $request, array $createdFiles, ?string $migrationPath, ?string $routeFile, ?string $routeBackup, array $sharedFiles, ?array $permissionsBefore): ?string
+    {
+        $model = (string) ($request['model'] ?? '');
+
+        if ($model === '') {
+            return null;
+        }
+
+        $table = class_exists(GeneratorUtils::class)
+            ? GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($model, 'default'))
+            : $model;
+
+        $manifest = [
+            'model' => $model,
+            'table' => $table,
+            'migration' => $migrationPath ? basename($migrationPath) : null,
+            'route_file' => $routeFile,
+            'route_backup' => $routeBackup,
+            'files' => [],
+            'shared_files' => $sharedFiles,
+            'permissions_before' => $permissionsBefore,
+        ];
+
+        foreach ($createdFiles as $file) {
+            if (! $file || ! is_file($file)) {
+                continue;
+            }
+
+            $hash = hash_file('sha256', $file);
+
+            $manifest['files'][] = [
+                'path' => $file,
+                'sha256' => $hash === false ? null : $hash,
+            ];
+        }
+
+        try {
+            $dir = storage_path('app/generator-manifests');
+
+            if (! is_dir($dir)) {
+                mkdir($dir, 0755, true);
+            }
+
+            // Slashes in nested model names (Admin/Product) become dots so the
+            // manifest is one file per model in a flat directory.
+            $name = str_replace(['/', '\\'], '.', $model);
+            $path = $dir.DIRECTORY_SEPARATOR.$name.'.json';
+
+            if (file_put_contents($path, json_encode($manifest, JSON_PRETTY_PRINT)) === false) {
+                report("Generator manifest: could not write {$path}");
+
+                return null;
+            }
+
+            return $path;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Read a manifest written by writeGenerateManifest.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function readGenerateManifest(string $model): ?array
+    {
+        $name = str_replace(['/', '\\'], '.', $model);
+        $path = storage_path('app/generator-manifests'.DIRECTORY_SEPARATOR.$name.'.json');
+
+        if (! is_file($path)) {
+            return null;
+        }
+
+        $decoded = json_decode((string) file_get_contents($path), true);
+
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * Delete the manifest file after a successful revert.
+     */
+    public function forgetGenerateManifest(string $model): void
+    {
+        $name = str_replace(['/', '\\'], '.', $model);
+        $path = storage_path('app/generator-manifests'.DIRECTORY_SEPARATOR.$name.'.json');
+
+        if (is_file($path)) {
+            try {
+                unlink($path);
+            } catch (Throwable) {
+                report("Generator revert: could not delete {$path}");
+            }
+        }
     }
 
     /**

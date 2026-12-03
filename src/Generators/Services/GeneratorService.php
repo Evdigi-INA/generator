@@ -124,6 +124,12 @@ class GeneratorService implements GeneratorServiceInterface
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('test', $request));
 
             $this->runMigration($migrationPath);
+
+            $manifestPath = $rollback->writeGenerateManifest($request, $createdFiles, $migrationPath, $routeFile, $routeBackup, $sharedFiles, $permissionsBefore);
+
+            if ($manifestPath !== null) {
+                report("Generator manifest written: {$manifestPath}");
+            }
         } catch (Throwable $e) {
             if (! $tableExistedBefore) {
                 Schema::dropIfExists($tableName);

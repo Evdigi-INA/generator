@@ -4,6 +4,7 @@ namespace EvdigiIna\Generator\Providers;
 
 use Composer\InstalledVersions;
 use EvdigiIna\Generator\Commands\MakeCrudCommand;
+use EvdigiIna\Generator\Commands\MakeCrudRevertCommand;
 use EvdigiIna\Generator\Commands\PublishAllFiles;
 use EvdigiIna\Generator\Commands\PublishApiCommand;
 use EvdigiIna\Generator\Commands\PublishImageServiceV2Command;
@@ -408,6 +409,7 @@ class GeneratorServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands(commands: [
                 MakeCrudCommand::class,
+                MakeCrudRevertCommand::class,
                 PublishAllFiles::class,
                 SetSidebarType::class,
                 PublishApiCommand::class,

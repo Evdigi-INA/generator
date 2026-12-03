@@ -2,6 +2,8 @@
 
 Disetujui user 2026-12-03. Optimis untuk CLI **dan** web (manifest ditulis di `GeneratorService::generate()`, revert via artisan).
 
+**Status 2026-12-03: selesai.** `RollbackManager::writeGenerateManifest/readGenerateManifest/forgetGenerateManifest` + hook di `generate()`, command `make:crud:revert` (skip file berubah kecuali `--force`, rollback migration file itu saja, restore diff-aware untuk route + shared files), suite hijau (194 tests).
+
 ## 1. Manifest writer
 
 - Lokasi tulis: akhir sukses `GeneratorService::generate()`, sebelum return — bukan di `MakeCrudCommand`, agar path web (`GeneratorController`/`SimpleGeneratorController`) ikut tercakup.
