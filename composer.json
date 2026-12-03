@@ -33,7 +33,7 @@
     "require-dev": {
         "larastan/larastan": "^3.1",
         "laravel/pint": "^1.0",
-        "orchestra/testbench": "^10.0"
+        "orchestra/testbench": "^10.0|^11.0"
     },
     "suggest": {
         "spatie/laravel-permission": "Required by the full version to seed generated permissions and roles.",
