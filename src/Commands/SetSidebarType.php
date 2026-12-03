@@ -90,7 +90,7 @@ class SetSidebarType extends Command
 
         $bar->setMessage(message: 'Preparing template...');
         $template = GeneratorUtils::replaceStub(
-            replaces: ['listSidebars' => $this->cleanSidebarCode(code: $sidebarCode)],
+            replaces: ['listSidebars' => $sidebarCode],
             stubName: 'sidebar-static'
         );
         $bar->advance();
@@ -220,10 +220,5 @@ class SetSidebarType extends Command
         }
 
         return $code."\n\t@endcanany\n</ul>\n</li>\n@endcanany\n";
-    }
-
-    protected function cleanSidebarCode(string $code): string
-    {
-        return str_replace("', ]", "']", $code);
     }
 }

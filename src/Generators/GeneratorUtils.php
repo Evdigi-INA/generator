@@ -450,13 +450,10 @@ class GeneratorUtils implements GeneratorUtilsInterface
      */
     public static function convertArraySidebarToString(array $sidebars): string
     {
-        $menu = '';
-
-        foreach ($sidebars as $sidebar) {
-            $menu .= "'".$sidebar."', ";
-        }
-
-        return $menu;
+        return implode(', ', array_map(
+            static fn (string $sidebar): string => "'{$sidebar}'",
+            $sidebars
+        ));
     }
 
     /**

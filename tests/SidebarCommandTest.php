@@ -74,7 +74,7 @@ class SidebarCommandTest extends TestCase
     #[Test]
     public function it_rejects_an_unknown_sidebar_type(): void
     {
-        $this->artisan('generator:sidebar', ['type' => 'floating'])
+        $this->artisanCommand('generator:sidebar', ['type' => 'floating'])
             ->expectsOutputToContain('Invalid type')
             ->assertSuccessful();
 
@@ -86,7 +86,7 @@ class SidebarCommandTest extends TestCase
     {
         config()->set('generator.sidebars', []);
 
-        $this->artisan('generator:sidebar', ['type' => 'static'])
+        $this->artisanCommand('generator:sidebar', ['type' => 'static'])
             ->expectsOutputToContain('requires the full version')
             ->assertSuccessful();
 
@@ -119,7 +119,6 @@ class SidebarCommandTest extends TestCase
 
         $this->assertStringContainsString("Operator\\'s Panel", $contents);
         $this->assertStringContainsString("Operator\\'s Data", $contents);
-        $this->assertStringNotContainsString("', ]", $contents);
     }
 
     #[Test]

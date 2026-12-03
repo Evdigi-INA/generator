@@ -39,7 +39,7 @@ class Generator extends GeneratorUtils
      */
     public static function convertArraySidebarToString(array $sidebars): string
     {
-        return implode("', '", $sidebars);
+        return GeneratorUtils::convertArraySidebarToString(sidebars: $sidebars);
     }
 
     /**

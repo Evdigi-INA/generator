@@ -80,16 +80,16 @@ class UnitHelpersTest extends TestCase
     }
 
     /**
-     * The helper appends "', " per item by design; callers prepend the
-     * opening quote and cleanSidebarCode() rewrites the trailing "', ]".
+     * The helper returns a clean quoted list with no trailing separator.
      */
     #[Test]
-    public function it_appends_a_separator_per_permission_for_the_sidebar_cleanup(): void
+    public function it_joins_sidebar_permissions_without_a_trailing_separator(): void
     {
         $this->assertSame(
-            "'generators.view', 'generators.create', ",
+            "'generators.view', 'generators.create'",
             GeneratorUtils::convertArraySidebarToString(['generators.view', 'generators.create'])
         );
+        $this->assertSame("'only.one'", GeneratorUtils::convertArraySidebarToString(['only.one']));
         $this->assertSame('', GeneratorUtils::convertArraySidebarToString([]));
     }
 
