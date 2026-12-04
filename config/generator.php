@@ -81,6 +81,17 @@ return [
     ],
 
     /**
+     * Format generated PHP files with the host project's Pint binary
+     * (vendor/bin/pint) after each generate run, so files are tidy
+     * without manual formatting.
+     *
+     * Set to false, or GENERATOR_SKIP_PINT=true, to skip (e.g. in tests/CI
+     * where Pint is not installed). Formatting never throws: a missing
+     * binary or Pint failure is only reported and never breaks generation.
+     */
+    'pint' => true,
+
+    /**
      * It will be used for generator to manage and showing menus on sidebar views.
      *
      * Example:

@@ -1,0 +1,160 @@
+<?php
+
+namespace EvdigiIna\Generator\Generators\Services;
+
+use Illuminate\Support\Facades\Process;
+use Throwable;
+
+/**
+ * Format generated PHP files with the host project's Pint binary.
+ *
+ * Uses the Pint installed in the project consuming this package
+ * (vendor/bin/pint), never a bundled copy, so generated files follow
+ * the project's own pint.json. Anything unexpected (missing binary,
+ * Pint failure, unsupported platform) is reported, never thrown, so
+ * formatting can never break a successful generate run.
+ */
+class PintFormatter
+{
+    /**
+     * Format the given PHP files. Returns files Pint could not format.
+     *
+     * @param  array<int, string>  $files
+     * @return array<int, string>
+     */
+    public function format(array $files): array
+    {
+        $phpFiles = array_values(array_filter($files, fn ($file): bool => is_string($file)
+            && str_ends_with($file, '.php')
+            && is_file($file)));
+
+        if ($phpFiles === []) {
+            return [];
+        }
+
+        if ($this->isDisabled()) {
+            return [];
+        }
+
+        $pint = $this->pintBinary();
+
+        if ($pint === null) {
+            report('Generator pint: skipped, no Pint binary found (vendor/bin/pint or global pint).');
+
+            return $phpFiles;
+        }
+
+        $failed = [];
+
+        foreach (array_chunk($phpFiles, 20) as $chunk) {
+            try {
+                $result = Process::path(path: base_path())->run(command: array_merge([$this->phpBinary(), $pint], $chunk));
+
+                if ($result->failed()) {
+                    report('Generator pint failed: '.$result->errorOutput());
+
+                    $failed = array_merge($failed, $chunk);
+                }
+            } catch (Throwable $e) {
+                report('Generator pint failed: '.$e->getMessage());
+
+                $failed = array_merge($failed, $chunk);
+            }
+        }
+
+        return $failed;
+    }
+
+    /**
+     * Allow opting out: 'pint' => false in config, or GENERATOR_SKIP_PINT=true.
+     */
+    public function isDisabled(): bool
+    {
+        $value = getenv('GENERATOR_SKIP_PINT');
+
+        if ($value === false) {
+            return ! (bool) config('generator.pint', true);
+        }
+
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * PHP binary used to run the Pint proxy (portable on Windows/macOS/Linux).
+     */
+    public function phpBinary(): string
+    {
+        return PHP_BINARY ?: 'php';
+    }
+
+    /**
+     * Path to the Pint PHP proxy, preferring the host project's copy.
+     *
+     * Returns the `pint` proxy (not `pint.bat`) because callers invoke it
+     * explicitly via PHP_BINARY, which works on every platform.
+     */
+    public function pintBinary(): ?string
+    {
+        // src/Generators/Services -> package root is 3 levels up.
+        $packageRoot = dirname(__DIR__, 3);
+
+        $proxies = [
+            base_path('vendor/bin/pint'),
+            $packageRoot.DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'bin'.DIRECTORY_SEPARATOR.'pint',
+        ];
+
+        foreach ($proxies as $proxy) {
+            if (is_file($proxy)) {
+                return $proxy;
+            }
+        }
+
+        $global = $this->globalPintBinary();
+
+        return $global !== null && is_file($global) ? $global : null;
+    }
+
+    /**
+     * Resolve a globally installed pint to its PHP proxy path.
+     */
+    public function globalPintBinary(): ?string
+    {
+        foreach (['pint', 'pint.bat'] as $global) {
+            try {
+                $result = Process::run(command: PHP_OS_FAMILY === 'Windows'
+                    ? ['where', $global]
+                    : ['which', $global]);
+
+                $path = trim($result->output());
+
+                if (! $result->successful() || $path === '') {
+                    continue;
+                }
+
+                $first = strtok($path, "\r\n");
+
+                if ($first === false) {
+                    continue;
+                }
+
+                // `where pint` on Windows returns pint.bat; the sibling
+                // `pint` proxy is the runnable PHP script.
+                if (str_ends_with(strtolower($first), '.bat')) {
+                    $sibling = substr($first, 0, -4);
+
+                    if (is_file($sibling)) {
+                        return $sibling;
+                    }
+
+                    continue;
+                }
+
+                return $first;
+            } catch (Throwable) {
+                continue;
+            }
+        }
+
+        return null;
+    }
+}

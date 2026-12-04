@@ -125,6 +125,12 @@ class GeneratorService implements GeneratorServiceInterface
 
             $this->runMigration($migrationPath);
 
+            $unformatted = (new PintFormatter)->format($createdFiles);
+
+            if ($unformatted !== []) {
+                report('Generator pint: could not format '.implode(', ', $unformatted));
+            }
+
             $manifestPath = $rollback->writeGenerateManifest($request, $createdFiles, $migrationPath, $routeFile, $routeBackup, $sharedFiles, $permissionsBefore, $permissionIds);
 
             if ($manifestPath !== null) {
@@ -177,6 +183,12 @@ class GeneratorService implements GeneratorServiceInterface
 
             (new FactoryGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('factory', $request));
+
+            $unformatted = (new PintFormatter)->format($createdFiles);
+
+            if ($unformatted !== []) {
+                report('Generator pint: could not format '.implode(', ', $unformatted));
+            }
         } catch (Throwable $e) {
             (new RollbackManager)->cleanupCreatedFiles($createdFiles);
 
