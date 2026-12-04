@@ -55,6 +55,33 @@ class GeneratorTest extends TestCase
     }
 
     /**
+     * The submit handler rebuilds the uniques array from .switch-uniques because
+     * unchecked checkboxes are never serialized; without the class every row
+     * would be missing and the parallel array validation would reject the form.
+     */
+    #[Test]
+    public function it_marks_the_unique_checkboxes_for_the_submit_handler(): void
+    {
+        $this->get('/simple-generators/create')->assertStatus(200)->assertSee('switch-uniques');
+
+        $this->get('/generators/create?for_test=1')->assertStatus(200)->assertSee('switch-uniques');
+    }
+
+    /**
+     * A row with an unchecked unique sends "0" for its slot, which must be
+     * accepted and must not generate a unique rule.
+     */
+    #[Test]
+    public function it_accepts_a_zero_for_an_unchecked_unique(): void
+    {
+        $modelName = 'UncheckedUnique'.$this->generateRandomString();
+        $payload = $this->generatorPayload($modelName);
+        $payload['uniques'] = ['0'];
+
+        $this->postJson('/simple-generators', $payload)->assertSuccessful();
+    }
+
+    /**
      * @throws RandomException
      */
     #[Test]
@@ -1007,6 +1034,7 @@ use Illuminate\Support\Facades\Route;
             (new TestGenerator)->generate([
                 'model' => str($name)->snake()->toString(),
                 'generate_tests' => true,
+                'generate_factory' => 'on',
                 'soft_delete' => 'on',
                 'fields' => ['title', 'price'],
                 'column_types' => ['string', 'decimal'],
@@ -1031,6 +1059,105 @@ use Illuminate\Support\Facades\Route;
     }
 
     #[Test]
+    public function it_uses_an_uploaded_file_for_a_required_image_field(): void
+    {
+        $name = 'ImageField'.$this->generateRandomString();
+        $plural = GeneratorUtils::pluralPascalCase(string: $name);
+        $path = base_path('tests/Feature/'.$plural.'/'.$name.'Test.php');
+
+        try {
+            (new TestGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'generate_tests' => true,
+                'generate_factory' => 'on',
+                'fields' => ['title', 'photo'],
+                'column_types' => ['string', 'string'],
+                'input_types' => ['text', 'file'],
+                'file_types' => [null, 'image'],
+                'files_sizes' => [null, '1024'],
+                'requireds' => ['yes', 'yes'],
+                'uniques' => [null, null],
+                'select_options' => [null, null],
+                'constrains' => [null, null],
+            ]);
+
+            $contents = $this->readFile($path);
+
+            $this->assertStringContainsString('use Illuminate\Http\UploadedFile;', $contents);
+            $this->assertStringContainsString("->only(['title'])", $contents);
+            $this->assertStringContainsString("\$payload['photo'] = UploadedFile::fake()->image('photo.jpg');", $contents);
+        } finally {
+            @unlink($path);
+            @rmdir(dirname($path));
+        }
+    }
+
+    #[Test]
+    public function it_uses_an_array_literal_when_no_factory_is_generated(): void
+    {
+        $name = 'NoFactory'.$this->generateRandomString();
+        $plural = GeneratorUtils::pluralPascalCase(string: $name);
+        $path = base_path('tests/Feature/'.$plural.'/'.$name.'Test.php');
+
+        try {
+            (new TestGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'generate_tests' => true,
+                'fields' => ['title'],
+                'column_types' => ['string'],
+                'input_types' => ['text'],
+                'requireds' => ['yes'],
+                'uniques' => [null],
+                'select_options' => [null],
+                'constrains' => [null],
+            ]);
+
+            $contents = $this->readFile($path);
+
+            $this->assertStringNotContainsString($name.'::factory()', $contents);
+            $this->assertStringContainsString($name.'::create([', $contents);
+            $this->assertStringContainsString("'title' => fake()->word()", $contents);
+        } finally {
+            @unlink($path);
+            @rmdir(dirname($path));
+        }
+    }
+
+    #[Test]
+    public function it_builds_an_array_literal_payload_for_a_required_image_field_without_a_factory(): void
+    {
+        $name = 'NoFactoryImage'.$this->generateRandomString();
+        $plural = GeneratorUtils::pluralPascalCase(string: $name);
+        $path = base_path('tests/Feature/'.$plural.'/'.$name.'Test.php');
+
+        try {
+            (new TestGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'generate_tests' => true,
+                'fields' => ['title', 'photo'],
+                'column_types' => ['string', 'string'],
+                'input_types' => ['text', 'file'],
+                'file_types' => [null, 'image'],
+                'files_sizes' => [null, '1024'],
+                'requireds' => ['yes', 'yes'],
+                'uniques' => [null, null],
+                'select_options' => [null, null],
+                'constrains' => [null, null],
+            ]);
+
+            $contents = $this->readFile($path);
+
+            $this->assertStringNotContainsString($name.'::factory()', $contents);
+            $this->assertStringContainsString('use Illuminate\Http\UploadedFile;', $contents);
+            $this->assertStringContainsString("UploadedFile::fake()->image('photo.jpg')", $contents);
+            $this->assertStringContainsString('$payload = [', $contents);
+        } finally {
+            @unlink($path);
+            @rmdir(dirname($path));
+        }
+    }
+
+    #[Test]
     public function it_writes_a_pest_test_only_when_the_project_uses_pest(): void
     {
         $name = 'PestChoice'.$this->generateRandomString();
@@ -1041,6 +1168,7 @@ use Illuminate\Support\Facades\Route;
         $request = [
             'model' => str($name)->snake()->toString(),
             'generate_tests' => true,
+            'generate_factory' => 'on',
             'fields' => ['title'],
             'column_types' => ['string'],
             'requireds' => ['yes'],

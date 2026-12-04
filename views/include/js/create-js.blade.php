@@ -67,7 +67,7 @@
                 </td>
                 <td>
                     <div class="form-check">
-                        <input type="checkbox" name="uniques[]" class="form-check-input" value="1">
+                        <input type="checkbox" name="uniques[]" class="form-check-input switch-uniques" value="1">
                     </div>
                 </td>
                 <td>
@@ -483,9 +483,19 @@
             }
         })
 
+        // unchecked checkboxes are not serialized, so the uniques array would
+        // end up shorter than fields and fail the parallel array validation
+        $('.switch-uniques').each((i) => {
+            if ($('.switch-uniques').eq(i).is(':checked')) {
+                formData.append('uniques[]', '1')
+            } else {
+                formData.append('uniques[]', '0')
+            }
+        })
+
         // serialize data then append to formData
         $(this).serializeArray().forEach((item) => {
-            if (item.name != 'requireds[]') {
+            if (item.name != 'requireds[]' && item.name != 'uniques[]') {
                 formData.append(item.name, item.value)
             }
         })

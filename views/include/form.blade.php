@@ -195,7 +195,7 @@
                     </td>
                     <td>
                         <div class="form-check">
-                            <input type="checkbox" name="uniques[]" class="form-check-input" value="1">
+                            <input type="checkbox" name="uniques[]" class="form-check-input switch-uniques" value="1">
                         </div>
                     </td>
                     <td>
