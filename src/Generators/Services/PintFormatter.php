@@ -56,6 +56,12 @@ class PintFormatter
                 $result = Process::path(path: base_path())->run(command: array_merge([$this->phpBinary(), $pint], $chunk));
 
                 if ($result->failed()) {
+                    if ($this->crashed($result->output())) {
+                        Log::warning('Generator pint could not run: '.$this->describeFailure($result->output(), $result->errorOutput()));
+
+                        continue;
+                    }
+
                     Log::warning('Generator pint failed: '.$this->describeFailure($result->output(), $result->errorOutput()));
 
                     $failed = array_merge($failed, $this->failedFiles($chunk));
@@ -95,7 +101,7 @@ class PintFormatter
             try {
                 $result = Process::path(path: base_path())->run(command: [$this->phpBinary(), $pint, $file]);
 
-                if ($result->failed()) {
+                if ($result->failed() && ! $this->crashed($result->output())) {
                     $failed[] = $file;
                 }
             } catch (Throwable) {
@@ -104,6 +110,18 @@ class PintFormatter
         }
 
         return $failed;
+    }
+
+    /**
+     * Pint always reports through JSON on stdout. Anything else means the
+     * binary itself died (e.g. a phar decompression failure), so no file in
+     * the chunk is at fault and nothing should be blamed on them.
+     */
+    private function crashed(string $output): bool
+    {
+        $decoded = json_decode($output, true);
+
+        return ! (is_array($decoded) && ($decoded['tool'] ?? null) === 'pint');
     }
 
     /**
@@ -137,7 +155,17 @@ class PintFormatter
             return 'no output from Pint';
         }
 
-        return $plain !== '' ? $plain : $errors;
+        return $this->truncate($plain !== '' ? $plain : $errors);
+    }
+
+    /**
+     * Keep crash traces readable in the log instead of dumping the whole stack.
+     */
+    private function truncate(string $message, int $limit = 300): string
+    {
+        $singleLine = trim(preg_replace('/\s+/', ' ', $message) ?? $message);
+
+        return mb_strlen($singleLine) > $limit ? mb_substr($singleLine, 0, $limit).'...' : $singleLine;
     }
 
     private function stripAnsi(string $text): string

@@ -70,6 +70,33 @@ class PintFormatterTest extends OrchestraTestCase
     }
 
     #[Test]
+    public function it_blames_no_file_when_pint_itself_crashes(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'pint').'.php';
+        file_put_contents($file, "<?php\n\$a=1;\n");
+
+        $fakePint = tempnam(sys_get_temp_dir(), 'pint').'.php';
+        file_put_contents($fakePint, "<?php\nfwrite(STDERR, 'phar error: Cannot open temporary file');\nexit(1);\n");
+
+        $formatter = new class($fakePint) extends PintFormatter
+        {
+            public function __construct(private string $binary) {}
+
+            public function pintBinary(): string
+            {
+                return $this->binary;
+            }
+        };
+
+        // A broken binary says nothing about the files, so none are reported.
+        $this->assertSame([], $formatter->format([$file]));
+        $this->assertSame("<?php\n\$a=1;\n", file_get_contents($file));
+
+        unlink($file);
+        unlink($fakePint);
+    }
+
+    #[Test]
     public function it_resolves_a_pint_binary(): void
     {
         $binary = (new PintFormatter)->pintBinary();
