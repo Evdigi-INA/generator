@@ -2,6 +2,7 @@
 
 namespace EvdigiIna\Generator\Generators\Services;
 
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Throwable;
 
@@ -11,7 +12,7 @@ use Throwable;
  * Uses the Pint installed in the project consuming this package
  * (vendor/bin/pint), never a bundled copy, so generated files follow
  * the project's own pint.json. Anything unexpected (missing binary,
- * Pint failure, unsupported platform) is reported, never thrown, so
+ * Pint failure, unsupported platform) is logged, never thrown, so
  * formatting can never break a successful generate run.
  */
 class PintFormatter
@@ -43,7 +44,7 @@ class PintFormatter
         $pint = $this->pintBinary();
 
         if ($pint === null) {
-            report('Generator pint: skipped, no Pint binary found (vendor/bin/pint or global pint).');
+            Log::warning('Generator pint: skipped, no Pint binary found (vendor/bin/pint or global pint).');
 
             return $phpFiles;
         }
@@ -55,18 +56,99 @@ class PintFormatter
                 $result = Process::path(path: base_path())->run(command: array_merge([$this->phpBinary(), $pint], $chunk));
 
                 if ($result->failed()) {
-                    report('Generator pint failed: '.$result->errorOutput());
+                    Log::warning('Generator pint failed: '.$this->describeFailure($result->output(), $result->errorOutput()));
 
-                    $failed = array_merge($failed, $chunk);
+                    $failed = array_merge($failed, $this->failedFiles($result->output(), $chunk));
                 }
             } catch (Throwable $e) {
-                report('Generator pint failed: '.$e->getMessage());
+                Log::warning('Generator pint failed: '.$e->getMessage());
 
                 $failed = array_merge($failed, $chunk);
             }
         }
 
         return $failed;
+    }
+
+    /**
+     * Files Pint actually rejected, so a single parse error does not blame
+     * every file in the chunk.
+     *
+     * @param  array<int, string>  $chunk
+     * @return array<int, string>
+     */
+    private function failedFiles(string $output, array $chunk): array
+    {
+        $decoded = json_decode($output, true);
+
+        if (! is_array($decoded) || ! isset($decoded['errors']) || ! is_array($decoded['errors'])) {
+            return $chunk;
+        }
+
+        $rejected = [];
+
+        foreach ($decoded['errors'] as $error) {
+            if (! is_array($error) || ! isset($error['path']) || ! is_string($error['path'])) {
+                continue;
+            }
+
+            $rejected[$this->normalizePath($error['path'])] = true;
+        }
+
+        if ($rejected === []) {
+            return $chunk;
+        }
+
+        $failed = array_values(array_filter(
+            $chunk,
+            fn (string $file): bool => isset($rejected[$this->normalizePath($file)])
+        ));
+
+        return $failed === [] ? $chunk : $failed;
+    }
+
+    /**
+     * Human readable cause of a failed run: Pint reports through stdout
+     * (JSON), so errorOutput() alone is usually empty.
+     */
+    private function describeFailure(string $output, string $errorOutput): string
+    {
+        $decoded = json_decode($output, true);
+
+        if (is_array($decoded) && isset($decoded['errors']) && is_array($decoded['errors'])) {
+            $messages = [];
+
+            foreach ($decoded['errors'] as $error) {
+                if (! is_array($error)) {
+                    continue;
+                }
+
+                $messages[] = trim(($error['path'] ?? 'unknown file').': '.($error['message'] ?? 'unknown error'));
+            }
+
+            if ($messages !== []) {
+                return implode(' | ', $messages);
+            }
+        }
+
+        $plain = trim($this->stripAnsi($output));
+        $errors = trim($this->stripAnsi($errorOutput));
+
+        if ($plain === '' && $errors === '') {
+            return 'no output from Pint';
+        }
+
+        return $plain !== '' ? $plain : $errors;
+    }
+
+    private function stripAnsi(string $text): string
+    {
+        return preg_replace('/\x1b\[[0-9;]*[A-Za-z]/', '', $text) ?? $text;
+    }
+
+    private function normalizePath(string $path): string
+    {
+        return strtolower(str_replace('\\', '/', $path));
     }
 
     /**

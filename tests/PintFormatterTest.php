@@ -49,6 +49,27 @@ class PintFormatterTest extends OrchestraTestCase
     }
 
     #[Test]
+    public function it_reports_only_the_file_pint_could_not_format(): void
+    {
+        $broken = tempnam(sys_get_temp_dir(), 'pint').'.php';
+        $messy = tempnam(sys_get_temp_dir(), 'pint').'.php';
+
+        file_put_contents($broken, "<?php\nif (\n");
+        file_put_contents($messy, "<?php\n\$a=1;\n");
+
+        $unformatted = (new PintFormatter)->format([$messy, $broken]);
+
+        // A parse error must not blame every file in the chunk.
+        $this->assertSame([$broken], $unformatted);
+
+        // Pint still formatted the healthy file.
+        $this->assertSame("<?php\n\n\$a = 1;\n", file_get_contents($messy));
+
+        unlink($broken);
+        unlink($messy);
+    }
+
+    #[Test]
     public function it_resolves_a_pint_binary(): void
     {
         $binary = (new PintFormatter)->pintBinary();

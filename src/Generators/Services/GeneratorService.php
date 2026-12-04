@@ -26,6 +26,7 @@ use EvdigiIna\Generator\Generators\Views\FormViewGenerator;
 use EvdigiIna\Generator\Generators\Views\IndexViewGenerator;
 use EvdigiIna\Generator\Generators\Views\ShowViewGenerator;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -128,13 +129,13 @@ class GeneratorService implements GeneratorServiceInterface
             $unformatted = (new PintFormatter)->format($createdFiles);
 
             if ($unformatted !== []) {
-                report('Generator pint: could not format '.implode(', ', $unformatted));
+                Log::warning('Generator pint: could not format '.implode(', ', $unformatted));
             }
 
             $manifestPath = $rollback->writeGenerateManifest($request, $createdFiles, $migrationPath, $routeFile, $routeBackup, $sharedFiles, $permissionsBefore, $permissionIds);
 
             if ($manifestPath !== null) {
-                report("Generator manifest written: {$manifestPath}");
+                Log::info("Generator manifest written: {$manifestPath}");
             }
         } catch (Throwable $e) {
             if (! $tableExistedBefore) {
@@ -187,7 +188,7 @@ class GeneratorService implements GeneratorServiceInterface
             $unformatted = (new PintFormatter)->format($createdFiles);
 
             if ($unformatted !== []) {
-                report('Generator pint: could not format '.implode(', ', $unformatted));
+                Log::warning('Generator pint: could not format '.implode(', ', $unformatted));
             }
         } catch (Throwable $e) {
             (new RollbackManager)->cleanupCreatedFiles($createdFiles);
