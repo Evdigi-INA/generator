@@ -58,7 +58,7 @@ class PintFormatter
                 if ($result->failed()) {
                     Log::warning('Generator pint failed: '.$this->describeFailure($result->output(), $result->errorOutput()));
 
-                    $failed = array_merge($failed, $this->failedFiles($result->output(), $chunk));
+                    $failed = array_merge($failed, $this->failedFiles($chunk));
                 }
             } catch (Throwable $e) {
                 Log::warning('Generator pint failed: '.$e->getMessage());
@@ -74,37 +74,36 @@ class PintFormatter
      * Files Pint actually rejected, so a single parse error does not blame
      * every file in the chunk.
      *
+     * Re-runs Pint once per file instead of parsing Pint's JSON paths, which
+     * cannot be reliably matched back to the original chunk paths across
+     * platforms (e.g. /tmp symlinks on macOS, case differences on Windows).
+     *
      * @param  array<int, string>  $chunk
      * @return array<int, string>
      */
-    private function failedFiles(string $output, array $chunk): array
+    private function failedFiles(array $chunk): array
     {
-        $decoded = json_decode($output, true);
+        $pint = $this->pintBinary();
 
-        if (! is_array($decoded) || ! isset($decoded['errors']) || ! is_array($decoded['errors'])) {
+        if ($pint === null) {
             return $chunk;
         }
 
-        $rejected = [];
+        $failed = [];
 
-        foreach ($decoded['errors'] as $error) {
-            if (! is_array($error) || ! isset($error['path']) || ! is_string($error['path'])) {
-                continue;
+        foreach ($chunk as $file) {
+            try {
+                $result = Process::path(path: base_path())->run(command: [$this->phpBinary(), $pint, $file]);
+
+                if ($result->failed()) {
+                    $failed[] = $file;
+                }
+            } catch (Throwable) {
+                $failed[] = $file;
             }
-
-            $rejected[$this->normalizePath($error['path'])] = true;
         }
 
-        if ($rejected === []) {
-            return $chunk;
-        }
-
-        $failed = array_values(array_filter(
-            $chunk,
-            fn (string $file): bool => isset($rejected[$this->normalizePath($file)])
-        ));
-
-        return $failed === [] ? $chunk : $failed;
+        return $failed;
     }
 
     /**
@@ -144,11 +143,6 @@ class PintFormatter
     private function stripAnsi(string $text): string
     {
         return preg_replace('/\x1b\[[0-9;]*[A-Za-z]/', '', $text) ?? $text;
-    }
-
-    private function normalizePath(string $path): string
-    {
-        return strtolower(str_replace('\\', '/', $path));
     }
 
     /**
