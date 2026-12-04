@@ -3,6 +3,7 @@
 namespace Tests;
 
 use EvdigiIna\Generator\Generators\GeneratorUtils;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
@@ -42,7 +43,7 @@ class RevertCommandTest extends TestCase
         $this->assertFileExists(app_path("Models/{$model}.php"));
         $this->assertTrue(Schema::hasTable($table));
 
-        $this->artisanCommand('make:crud:revert', [
+        $this->artisanCommand('generator:revert', [
             'model' => $model,
             '--force' => true,
         ])->assertSuccessful();
@@ -112,7 +113,7 @@ class RevertCommandTest extends TestCase
             $this->assertContains("{$singular} delete", $manifest['permissions_created'] ?? []);
             $this->assertNotContains("{$singular} publish", $manifest['permissions_created'] ?? []);
 
-            $this->artisanCommand('make:crud:revert', [
+            $this->artisanCommand('generator:revert', [
                 'model' => $model,
                 '--force' => true,
             ])->assertSuccessful();
@@ -209,7 +210,7 @@ class RevertCommandTest extends TestCase
             }
             \DB::table('permissions')->insert(['name' => "{$singular} publish", 'guard_name' => 'web']);
 
-            $this->artisanCommand('make:crud:revert', [
+            $this->artisanCommand('generator:revert', [
                 'model' => $model,
                 '--force' => true,
             ])->assertSuccessful();
@@ -226,7 +227,7 @@ class RevertCommandTest extends TestCase
     #[Test]
     public function it_refuses_to_revert_without_a_manifest(): void
     {
-        $this->artisanCommand('make:crud:revert', [
+        $this->artisanCommand('generator:revert', [
             'model' => 'NeverGenerated'.(string) random_int(100000, 999999),
             '--force' => true,
         ])
@@ -248,7 +249,7 @@ class RevertCommandTest extends TestCase
 
         file_put_contents($modelPath, "<?php // user edit\n");
 
-        $this->artisanCommand('make:crud:revert', [
+        $this->artisanCommand('generator:revert', [
             'model' => $model,
         ])
             ->expectsConfirmation('Delete the remaining generated files anyway?', 'no')
@@ -257,12 +258,37 @@ class RevertCommandTest extends TestCase
         $this->assertFileExists($modelPath);
 
         // Nothing was removed, so clean up explicitly with --force.
-        $this->artisanCommand('make:crud:revert', [
+        $this->artisanCommand('generator:revert', [
             'model' => $model,
             '--force' => true,
         ])->assertSuccessful();
 
         $this->assertFileDoesNotExist($modelPath);
+    }
+
+    /**
+     * The command was renamed so it shows up in `php artisan list`; Symfony hides
+     * a command below any command whose name is its prefix, which is why
+     * make:crud:revert never appeared there. The old name stays as an alias.
+     */
+    #[Test]
+    public function it_keeps_the_old_command_name_as_an_alias(): void
+    {
+        $this->artisanCommand('make:crud:revert', [
+            'model' => 'NeverGenerated'.(string) random_int(100000, 999999),
+            '--force' => true,
+        ])
+            ->expectsOutputToContain('No manifest found')
+            ->assertExitCode(1);
+    }
+
+    #[Test]
+    public function it_is_listed_under_the_generator_namespace(): void
+    {
+        $commands = app(Kernel::class)->all();
+
+        $this->assertArrayHasKey('generator:revert', $commands);
+        $this->assertContains('make:crud:revert', $commands['generator:revert']->getAliases());
     }
 
     /**

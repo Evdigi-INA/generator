@@ -123,6 +123,21 @@ php artisan make:crud Product --variant=api
 - **Test dialect:** `--tests` generates Pest tests when the host app has `tests/Pest.php`, otherwise PHPUnit (`TestGenerator::usesPest()` picks the `test`/`test-phpunit` pair, or `test-single-form`/`test-single-form-phpunit` for the single-form variant). With `--soft-deletes` the full-variant test also covers soft delete (`assertSoftDeleted`); single-form registers only `index`+`store` routes, so its test has no delete case.
 - **CLI vs Web UI:** CLI sets `is_simple_generator: true` internally, which skips sidebar menu setup and permission generation. Generated modules from CLI are fully functional but won't appear in the sidebar — add them manually or use the web UI for sidebar integration
 
+### Reverting a Generated Module
+
+Every successful run writes a manifest to `storage/app/generator-manifests/{Model}.json` recording the files it created (with their sha256), the migration, the route file before/after, the shared files it touched, and the permissions it added. `generator:revert` reverses all of it:
+
+```bash
+php artisan generator:revert Product
+```
+
+- Files changed since generation are kept and listed; pass `--force` to delete them anyway.
+- The migration file and its `migrations` row are removed, and the table is dropped.
+- Generated route lines, sidebar/config snippets, and permissions are removed; shared files are restored to their pre-generate state when they still match what the generator wrote.
+- The manifest is deleted, so a name can be reverted only once.
+
+The old name `make:crud:revert` still works as an alias, but it never appears in `php artisan list` — Symfony hides any command whose name is a prefix of another (here `make:crud`), which is why the command was renamed to the `generator:` namespace.
+
 ---
 
 ## Target System

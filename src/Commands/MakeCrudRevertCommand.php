@@ -13,10 +13,19 @@ use Illuminate\Support\Facades\Schema;
 
 class MakeCrudRevertCommand extends Command
 {
-    protected $signature = 'make:crud:revert
+    protected $signature = 'generator:revert
         {model : The model name that was generated (e.g. Product)}
         {--force : Skip the confirmation prompt and delete unmodified files}
     ';
+
+    /**
+     * The old name, kept so existing scripts and docs keep working. Symfony
+     * hides a command below any command whose name is its prefix, so
+     * `make:crud:revert` would never show up in `php artisan list`.
+     *
+     * @var array<int, string>
+     */
+    protected $aliases = ['make:crud:revert'];
 
     protected $description = 'Remove the files, routes, table, and permissions created by a make:crud run';
 

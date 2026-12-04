@@ -58,7 +58,7 @@ class RollbackManager
     }
 
     /**
-     * Write a manifest of a successful generate run so make:crud:revert can
+     * Write a manifest of a successful generate run so generator:revert can
      * remove exactly what this run created, on the success path where the
      * failure rollback never fires.
      *
