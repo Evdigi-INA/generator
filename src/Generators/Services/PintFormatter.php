@@ -19,14 +19,18 @@ class PintFormatter
     /**
      * Format the given PHP files. Returns files Pint could not format.
      *
-     * @param  array<int, string>  $files
+     * @param  array<int, mixed>  $files
      * @return array<int, string>
      */
     public function format(array $files): array
     {
-        $phpFiles = array_values(array_filter($files, fn ($file): bool => is_string($file)
-            && str_ends_with($file, '.php')
-            && is_file($file)));
+        $phpFiles = [];
+
+        foreach ($files as $file) {
+            if (is_string($file) && str_ends_with($file, '.php') && is_file($file)) {
+                $phpFiles[] = $file;
+            }
+        }
 
         if ($phpFiles === []) {
             return [];
@@ -84,7 +88,7 @@ class PintFormatter
      */
     public function phpBinary(): string
     {
-        return PHP_BINARY ?: 'php';
+        return PHP_BINARY;
     }
 
     /**
@@ -131,9 +135,9 @@ class PintFormatter
                     continue;
                 }
 
-                $first = strtok($path, "\r\n");
+                $first = trim(explode("\n", str_replace(["\r\n", "\r"], "\n", $path))[0]);
 
-                if ($first === false) {
+                if ($first === '') {
                     continue;
                 }
 
