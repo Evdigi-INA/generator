@@ -45,7 +45,7 @@ class TestGenerator
                 '{{ modelSingularSnake }}' => GeneratorUtils::singularSnakeCase($model),
                 '{{ modelPluralSnake }}' => GeneratorUtils::pluralSnakeCase($model),
                 '{{ createModelStmt }}' => $this->createModelStmt($request, $singularCamel, $name, $usesFactory, $indent),
-                '{{ payloadStmt }}' => $this->payloadStmt($request, $name, $usesFactory, $indent, $pest),
+                '{{ payloadStmt }}' => $this->payloadStmt($request, $name, $usesFactory, $indent),
                 '{{ uploadFileImport }}' => $hasFileFields ? 'use Illuminate\\Http\\UploadedFile;' : '',
                 '{{ validationTest }}' => $this->validationTest($request, $allRequiredFields, $pluralKebab, $pest),
                 '{{ deleteAssertion }}' => empty($request['soft_delete']) ? 'assertModelMissing' : 'assertSoftDeleted',
@@ -271,7 +271,7 @@ class TestGenerator
             'time' => 'fake()->time()',
             'year' => 'fake()->year()',
             'dateTime' => 'fake()->dateTime()->format(\'Y-m-d H:i:s\')',
-            'enum' => var_export(explode('|', (string) ($request['select_options'][$index] ?? ''))[0] ?? 'value', true),
+            'enum' => var_export(explode('|', (string) ($request['select_options'][$index] ?? ''))[0], true),
             'foreignId' => '1',
             default => 'fake()->word()',
         };
@@ -293,7 +293,7 @@ class TestGenerator
                 continue;
             }
 
-            $lines[] = $pad."'".$request['fields'][$index]."' => ".$this->fieldValue($request, $index, $forPayload).',';
+            $lines[] = $pad."'".$request['fields'][$index]."' => ".$this->fieldValue($request, (int) $index, $forPayload).',';
         }
 
         return implode("\n", $lines);
