@@ -1,0 +1,35 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+use Laravel\Passkeys\Passkeys;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create(table: 'passkeys', callback: function (Blueprint $table): void {
+            $table->id();
+            $table->foreignIdFor(model: Passkeys::userModel(), column: 'user_id')->constrained()->cascadeOnDelete();
+            $table->string(column: 'name');
+            $table->string(column: 'credential_id')->unique();
+            $table->json(column: 'credential');
+            $table->timestamp(column: 'last_used_at')->nullable();
+            $table->timestamps();
+
+            $table->index(columns: 'user_id');
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists(table: 'passkeys');
+    }
+};

@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Fortify;
@@ -36,6 +37,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::updateUserProfileInformationUsing(callback: UpdateUserProfileInformation::class);
         Fortify::updateUserPasswordsUsing(callback: UpdateUserPassword::class);
         Fortify::resetUserPasswordsUsing(callback: ResetUserPassword::class);
+        Fortify::redirectUserForTwoFactorAuthenticationUsing(callback: RedirectIfTwoFactorAuthenticatable::class);
 
         RateLimiter::for(name: 'login', callback: function (Request $request): Limit {
             $throttleKey = Str::transliterate(string: Str::lower(value: $request->input(key: Fortify::username())).'|'.$request->ip());
@@ -44,6 +46,12 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for(name: 'two-factor', callback: fn (Request $request): Limit => Limit::perMinute(maxAttempts: 5)->by(key: $request->session()->get(key: 'login.id')));
+
+        RateLimiter::for(name: 'passkeys', callback: function (Request $request): Limit {
+            $credentialId = $request->input(key: 'credential.id');
+
+            return Limit::perMinute(maxAttempts: 10)->by(key: ($credentialId ?: $request->session()->getId()).'|'.$request->ip());
+        });
 
         Fortify::registerView(view: fn (): View => view(view: 'auth.register'));
         Fortify::loginView(view: fn (): View => view(view: 'auth.login'));

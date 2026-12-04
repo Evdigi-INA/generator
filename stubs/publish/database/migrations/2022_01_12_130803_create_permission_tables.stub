@@ -17,32 +17,32 @@ return new class extends Migration
         $pivotRole = $columnNames['role_pivot_key'] ?? 'role_id';
         $pivotPermission = $columnNames['permission_pivot_key'] ?? 'permission_id';
 
-        if (empty($tableNames)) {
-            throw new \Exception(message: 'Error: config/permission.php not loaded. Run [php artisan config:clear] and try again.');
-        }
-        if ($teams && empty($columnNames['team_foreign_key'] ?? null)) {
-            throw new \Exception(message: 'Error: team_foreign_key on config/permission.php not loaded. Run [php artisan config:clear] and try again.');
-        }
+        throw_if(condition: empty($tableNames), message: 'Error: config/permission.php not loaded. Run [php artisan config:clear] and try again.');
+        throw_if(condition: $teams && empty($columnNames['team_foreign_key'] ?? null), message: 'Error: team_foreign_key on config/permission.php not loaded. Run [php artisan config:clear] and try again.');
 
+        /**
+         * See `docs/prerequisites.md` for suggested lengths on 'name' and 'guard_name' if "1071 Specified key was too long" errors are encountered.
+         */
         Schema::create(table: $tableNames['permissions'], callback: static function (Blueprint $table): void {
-            // $table->engine('InnoDB');
-            $table->bigIncrements(column: 'id'); // permission id
-            $table->string(column: 'name');       // For MyISAM use string('name', 225); // (or 166 for InnoDB with Redundant/Compact row format)
-            $table->string(column: 'guard_name'); // For MyISAM use string('guard_name', 25);
+            $table->id(); // permission id
+            $table->string(column: 'name');
+            $table->string(column: 'guard_name');
             $table->timestamps();
 
             $table->unique(columns: ['name', 'guard_name']);
         });
 
+        /**
+         * See `docs/prerequisites.md` for suggested lengths on 'name' and 'guard_name' if "1071 Specified key was too long" errors are encountered.
+         */
         Schema::create(table: $tableNames['roles'], callback: static function (Blueprint $table) use ($teams, $columnNames): void {
-            // $table->engine('InnoDB');
-            $table->bigIncrements(column: 'id'); // role id
+            $table->id(); // role id
             if ($teams || config(key: 'permission.testing')) { // permission.testing is a fix for sqlite testing
                 $table->unsignedBigInteger(column: $columnNames['team_foreign_key'])->nullable();
                 $table->index(columns: $columnNames['team_foreign_key'], name: 'roles_team_foreign_key_index');
             }
-            $table->string(column: 'name');       // For MyISAM use string('name', 225); // (or 166 for InnoDB with Redundant/Compact row format)
-            $table->string(column: 'guard_name'); // For MyISAM use string('guard_name', 25);
+            $table->string(column: 'name');
+            $table->string(column: 'guard_name');
             $table->timestamps();
             if ($teams || config(key: 'permission.testing')) {
                 $table->unique(columns: [$columnNames['team_foreign_key'], 'name', 'guard_name']);
@@ -61,7 +61,7 @@ return new class extends Migration
             $table->foreign(columns: $pivotPermission)
                 ->references(columns: 'id') // permission id
                 ->on(table: $tableNames['permissions'])
-                ->onDelete(action: 'cascade');
+                ->cascadeOnDelete();
             if ($teams) {
                 $table->unsignedBigInteger(column: $columnNames['team_foreign_key']);
                 $table->index(columns: $columnNames['team_foreign_key'], name: 'model_has_permissions_team_foreign_key_index');
@@ -72,7 +72,6 @@ return new class extends Migration
                 $table->primary(columns: [$pivotPermission, $columnNames['model_morph_key'], 'model_type'],
                     name: 'model_has_permissions_permission_model_type_primary');
             }
-
         });
 
         Schema::create(table: $tableNames['model_has_roles'], callback: static function (Blueprint $table) use ($tableNames, $columnNames, $pivotRole, $teams): void {
@@ -85,7 +84,7 @@ return new class extends Migration
             $table->foreign(columns: $pivotRole)
                 ->references(columns: 'id') // role id
                 ->on(table: $tableNames['roles'])
-                ->onDelete(action: 'cascade');
+                ->cascadeOnDelete();
             if ($teams) {
                 $table->unsignedBigInteger(column: $columnNames['team_foreign_key']);
                 $table->index(columns: $columnNames['team_foreign_key'], name: 'model_has_roles_team_foreign_key_index');
@@ -105,12 +104,12 @@ return new class extends Migration
             $table->foreign(columns: $pivotPermission)
                 ->references(columns: 'id') // permission id
                 ->on(table: $tableNames['permissions'])
-                ->onDelete(action: 'cascade');
+                ->cascadeOnDelete();
 
             $table->foreign(columns: $pivotRole)
                 ->references(columns: 'id') // role id
                 ->on(table: $tableNames['roles'])
-                ->onDelete(action: 'cascade');
+                ->cascadeOnDelete();
 
             $table->primary(columns: [$pivotPermission, $pivotRole], name: 'role_has_permissions_permission_id_role_id_primary');
         });
@@ -127,14 +126,12 @@ return new class extends Migration
     {
         $tableNames = config(key: 'permission.table_names');
 
-        if (empty($tableNames)) {
-            throw new \Exception(message: 'Error: config/permission.php not found and defaults could not be merged. Please publish the package configuration before proceeding, or drop the tables manually.');
-        }
+        throw_if(condition: empty($tableNames), message: 'Error: config/permission.php not found and defaults could not be merged. Please publish the package configuration before proceeding, or drop the tables manually.');
 
-        Schema::drop(table: $tableNames['role_has_permissions']);
-        Schema::drop(table: $tableNames['model_has_roles']);
-        Schema::drop(table: $tableNames['model_has_permissions']);
-        Schema::drop(table: $tableNames['roles']);
-        Schema::drop(table: $tableNames['permissions']);
+        Schema::dropIfExists(table: $tableNames['role_has_permissions']);
+        Schema::dropIfExists(table: $tableNames['model_has_roles']);
+        Schema::dropIfExists(table: $tableNames['model_has_permissions']);
+        Schema::dropIfExists(table: $tableNames['roles']);
+        Schema::dropIfExists(table: $tableNames['permissions']);
     }
 };

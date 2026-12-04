@@ -36,9 +36,10 @@
         "orchestra/testbench": "^10.0|^11.0"
     },
     "suggest": {
-        "spatie/laravel-permission": "Required by the full version to seed generated permissions and roles.",
-        "laravel/fortify": "Required by the full version for the generated auth and profile pages.",
-        "intervention/image-laravel": "Required by the full version for the generated image upload service.",
+        "spatie/laravel-permission": "Required by the full version to seed generated permissions and roles (^6.17, v7, v8).",
+        "laravel/fortify": "Required by the full version for the generated auth, 2FA and passkey pages (^1.30; passkeys need laravel/passkeys ^0.3).",
+        "intervention/image-laravel": "Required by the full version for the generated image upload service (^4.0).",
+        "yajra/laravel-datatables-oracle": "Required for server-side DataTables in generated index pages (^12|^13).",
         "maatwebsite/excel": "Required when generating a module with the Excel export action (--export)."
     },
     "config": {

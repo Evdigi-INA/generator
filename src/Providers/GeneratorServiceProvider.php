@@ -299,6 +299,7 @@ class GeneratorServiceProvider extends ServiceProvider
         $this->publishes(paths: [
             ...$this->mapStubsToPaths(category: 'database/migrations', files: [
                 '2014_10_12_200000_add_two_factor_columns_to_users_table',
+                '2025_01_01_000000_create_passkeys_table',
                 '2022_01_12_072103_add_avatar_to_users_table',
                 '2022_01_12_130803_create_permission_tables',
             ]),

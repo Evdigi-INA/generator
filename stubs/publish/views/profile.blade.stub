@@ -9,7 +9,7 @@
                 <div class="col-12 col-md-8 order-md-1 order-last">
                     <h3>{{ __(key: 'Profile') }}</h3>
                     <p class="text-subtitle text-muted">
-                        {{ __(key: 'Change your profile information, password and enable/disable two factor authentication.') }}
+                        {{ __(key: 'Change your profile information, password, two factor authentication and passkeys.') }}
                     </p>
                 </div>
                 <x-breadcrumb>
@@ -147,6 +147,73 @@
                 </div>
             </div>
 
+            {{-- Passkeys --}}
+            @if (\Laravel\Fortify\Features::enabled(feature: \Laravel\Fortify\Features::passkeys()))
+                <div class="row">
+                    <div class="col-md-12">
+                        <hr class="mb-5">
+                    </div>
+
+                    <div class="col-md-3">
+                        <h4>{{ __(key: 'Passkeys') }}</h4>
+                    </div>
+                    <div class="col-md-9">
+                        <div class="card">
+                            <div class="card-body">
+                                <p>{{ __(key: 'Passkeys allow you to sign in without needing to remember credentials since they use public-key cryptography.') }}</p>
+
+                                @if (auth()?->user()?->passkeys?->isNotEmpty())
+                                    <ul class="list-group mb-3">
+                                        @foreach (auth()?->user()?->passkeys as $passkey)
+                                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                                <span>{{ $passkey->name }}</span>
+                                                <form method="POST" action="/user/passkeys/{{ $passkey->id }}">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button class="btn btn-sm btn-danger" type="submit">{{ __(key: 'Delete') }}</button>
+                                                </form>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+
+                                <div class="form-group">
+                                    <label for="passkey-name">{{ __(key: 'Passkey Name') }}</label>
+                                    <input type="text" id="passkey-name" class="form-control" placeholder="{{ __(key: 'e.g. My Laptop') }}">
+                                </div>
+
+                                <button type="button" class="btn btn-primary" id="register-passkey-button">{{ __(key: 'Register New Passkey') }}</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @push('scripts')
+                    <script src="https://unpkg.com/@simplewebauthn/browser/dist/bundle/index.umd.min.js"></script>
+                    <script>
+                        document.getElementById('register-passkey-button')?.addEventListener('click', async () => {
+                            const name = document.getElementById('passkey-name').value || 'passkey';
+
+                            const optionsResponse = await fetch("{{ route(name: 'passkey.registration-options') }}");
+                            const options = await optionsResponse.json();
+
+                            const credential = await SimpleWebAuthnBrowser.startRegistration(options.publicKey);
+
+                            await fetch("{{ route(name: 'passkey.store') }}", {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-CSRF-TOKEN': "{{ csrf_token() }}",
+                                },
+                                body: JSON.stringify({ ...credential, name }),
+                            });
+
+                            window.location.reload();
+                        });
+                    </script>
+                @endpush
+            @endif
+
             {{-- 2FA --}}
             <div class="row">
                 <div class="col-md-12">
@@ -188,6 +255,21 @@
                                         type="submit">{{ __(key: 'Enable Two Factor Authentication') }}</button>
                                 @endif
                             </form>
+
+                            {{-- confirm 2FA when confirmation is enabled --}}
+                            @if (auth()?->user()?->two_factor_secret && ! auth()?->user()?->hasEnabledTwoFactorAuthentication())
+                                <form method="POST" action="/user/confirmed-two-factor-authentication" class="mt-3">
+                                    @csrf
+                                    <div class="form-group">
+                                        <label for="code">{{ __(key: 'Confirmation Code') }}</label>
+                                        <input type="text" name="code" id="code" class="form-control @error('code', 'confirmTwoFactorAuthentication') is-invalid @enderror" placeholder="{{ __(key: 'Enter the code from your authenticator app') }}" required autofocus>
+                                        @error('code', 'confirmTwoFactorAuthentication')
+                                            <span class="text-danger">{{ $message }}</span>
+                                        @enderror
+                                    </div>
+                                    <button class="btn btn-primary mt-3" type="submit">{{ __(key: 'Confirm Two Factor Authentication') }}</button>
+                                </form>
+                            @endif
 
                             {{-- generate recovery codes --}}
                             @if (auth()?->user()?->two_factor_secret)

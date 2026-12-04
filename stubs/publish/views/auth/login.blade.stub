@@ -68,6 +68,41 @@
                     <button class="btn btn-primary btn-block btn-lg shadow-lg mt-3">{{ __(key: 'Log in') }}</button>
                 </form>
 
+                @if (\Laravel\Fortify\Features::enabled(feature: \Laravel\Fortify\Features::passkeys()))
+                    <div class="text-center mt-3">
+                        <button type="button" class="btn btn-outline-primary btn-block btn-lg shadow-lg" id="passkey-login-button">
+                            {{ __(key: 'Log in with passkey') }}
+                        </button>
+                    </div>
+
+                    @push('js')
+                        <script src="https://unpkg.com/@simplewebauthn/browser/dist/bundle/index.umd.min.js"></script>
+                        <script>
+                            document.getElementById('passkey-login-button')?.addEventListener('click', async () => {
+                                const optionsResponse = await fetch("{{ route(name: 'passkey.login-options') }}");
+                                const options = await optionsResponse.json();
+
+                                const assertion = await SimpleWebAuthnBrowser.startAuthentication(options.publicKey);
+
+                                const verificationResponse = await fetch("{{ route(name: 'passkey.login') }}", {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'X-CSRF-TOKEN': "{{ csrf_token() }}",
+                                    },
+                                    body: JSON.stringify(assertion),
+                                });
+
+                                const verification = await verificationResponse.json();
+
+                                if (verification.verified) {
+                                    window.location.href = verification.redirect ?? '/';
+                                }
+                            });
+                        </script>
+                    @endpush
+                @endif
+
                 <div class="text-center mt-4 text-lg fs-4">
                     <p class="text-gray-600">{{ __(key: "Don't have an account") }}?
                         <a href="/register" class="font-bold">
