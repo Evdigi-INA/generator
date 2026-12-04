@@ -27,8 +27,12 @@ class TestGenerator
         $path = base_path("tests/Feature/{$pluralPascal}");
         GeneratorUtils::checkFolder($path);
 
-        $requiredFields = $this->requiredFields($request);
+        $allRequiredFields = $this->requiredFields($request);
         $pest = $this->usesPest();
+        $indent = $pest ? 4 : 8;
+        $hasFileFields = $this->hasFileFields($request);
+
+        $usesFactory = $this->usesFactory($request);
 
         $content = GeneratorUtils::replaceStub(
             replaces: [
@@ -40,8 +44,10 @@ class TestGenerator
                 '{{ modelSingularKebab }}' => GeneratorUtils::singularKebabCase($model),
                 '{{ modelSingularSnake }}' => GeneratorUtils::singularSnakeCase($model),
                 '{{ modelPluralSnake }}' => GeneratorUtils::pluralSnakeCase($model),
-                '{{ requiredFields }}' => $requiredFields,
-                '{{ validationTest }}' => $this->validationTest($request, $requiredFields, $pluralKebab, $pest),
+                '{{ createModelStmt }}' => $this->createModelStmt($request, $singularCamel, $name, $usesFactory, $indent),
+                '{{ payloadStmt }}' => $this->payloadStmt($request, $name, $usesFactory, $indent, $pest),
+                '{{ uploadFileImport }}' => $hasFileFields ? 'use Illuminate\\Http\\UploadedFile;' : '',
+                '{{ validationTest }}' => $this->validationTest($request, $allRequiredFields, $pluralKebab, $pest),
                 '{{ deleteAssertion }}' => empty($request['soft_delete']) ? 'assertModelMissing' : 'assertSoftDeleted',
             ],
             stubName: $this->stubName($pest)
@@ -96,6 +102,201 @@ class TestGenerator
         }
 
         return implode(', ', array_map(fn (string $field): string => "'".$field."'", $fields));
+    }
+
+    /**
+     * The stub posts required fields through factory->make()->only([...]), but
+     * a file/image field cannot be a plain string from the factory: it must be
+     * an UploadedFile. File fields are therefore excluded from that list and
+     * instead assigned via UploadedFile::fake() right after.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function onlyRequiredFields(array $request): string
+    {
+        $fields = [];
+
+        foreach (array_keys($request['fields'] ?? []) as $index) {
+            if (($request['requireds'][$index] ?? 'no') !== 'yes') {
+                continue;
+            }
+
+            if (($request['input_types'][$index] ?? '') === 'file') {
+                continue;
+            }
+
+            $fields[] = $request['fields'][$index];
+        }
+
+        return implode(', ', array_map(fn (string $field): string => "'".$field."'", $fields));
+    }
+
+    /**
+     * Whether any field is submitted as a file upload, which requires the
+     * UploadedFile import and an UploadedFile::fake() payload entry.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function hasFileFields(array $request): bool
+    {
+        foreach (array_keys($request['fields'] ?? []) as $index) {
+            if (($request['input_types'][$index] ?? '') === 'file') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Build the UploadedFile::fake() assignment lines for every required file
+     * field, indented to sit right below the factory->make()->only([...]) line.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function fileFieldsPayload(array $request, int $indent): string
+    {
+        $pad = str_repeat(' ', $indent);
+        $lines = [];
+
+        foreach (array_keys($request['fields'] ?? []) as $index) {
+            if (($request['requireds'][$index] ?? 'no') !== 'yes') {
+                continue;
+            }
+
+            $field = $request['fields'][$index];
+            $fileType = $request['file_types'][$index] ?? '';
+
+            if (($request['input_types'][$index] ?? '') !== 'file') {
+                continue;
+            }
+
+            if ($fileType === 'image') {
+                $lines[] = "\$payload['{$field}'] = UploadedFile::fake()->image('{$field}.jpg');";
+            } elseif ($fileType === 'mimes') {
+                $lines[] = "\$payload['{$field}'] = UploadedFile::fake()->create('{$field}.mime', 100);";
+            }
+        }
+
+        if ($lines === []) {
+            return '';
+        }
+
+        return $pad.implode("\n".$pad, $lines)."\n";
+    }
+
+    /**
+     * Whether a factory was generated for this model. Without one, Model::factory()
+     * throws at runtime, so the test must build records from array literals instead.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function usesFactory(array $request): bool
+    {
+        return ! empty($request['generate_factory']);
+    }
+
+    /**
+     * Statement that creates a persisted model for the list/show/update/delete cases.
+     * Uses the factory when one exists, otherwise falls back to an inline array literal
+     * so the test still runs without a factory file.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function createModelStmt(array $request, string $singularCamel, string $name, bool $usesFactory, int $indent): string
+    {
+        $pad = str_repeat(' ', $indent);
+
+        if ($usesFactory) {
+            return $pad.'$'.$singularCamel.' = '.$name.'::factory()->create();';
+        }
+
+        return $pad.'$'.$singularCamel.' = '.$name.'::create(['."\n"
+            .$this->fieldEntries($request, $indent + 4)."\n"
+            .$pad.'    ]);';
+    }
+
+    /**
+     * The $payload assignment for create/update. With a factory it uses
+     * make()->only([...]) plus UploadedFile::fake() lines for file fields; without
+     * one it builds a plain array literal so no factory file is required.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function payloadStmt(array $request, string $name, bool $usesFactory, int $indent): string
+    {
+        $pad = str_repeat(' ', $indent);
+
+        if ($usesFactory) {
+            $line = $pad.'$payload = '.$name.'::factory()->make()->only(['.$this->onlyRequiredFields($request).']);';
+            $fileLines = rtrim($this->fileFieldsPayload($request, $indent), "\n");
+
+            return $fileLines === '' ? $line : $line."\n".$fileLines;
+        }
+
+        return $pad.'$payload = ['."\n"
+            .$this->fieldEntries($request, $indent + 4, forPayload: true)."\n"
+            .$pad.'    ];';
+    }
+
+    /**
+     * Literal value for one field. File fields become UploadedFile::fake() in the
+     * payload array (required for multipart validation) and a plain string path when
+     * creating a persisted model. Non-file fields use fake() helpers matching type.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function fieldValue(array $request, int $index, bool $forPayload): string
+    {
+        $field = $request['fields'][$index] ?? '';
+        $inputType = $request['input_types'][$index] ?? '';
+
+        if ($inputType === 'file') {
+            if (! $forPayload) {
+                return "'{$field}.jpg'";
+            }
+
+            $fileType = $request['file_types'][$index] ?? '';
+
+            return $fileType === 'image'
+                ? "UploadedFile::fake()->image('{$field}.jpg')"
+                : "UploadedFile::fake()->create('{$field}.mime', 100)";
+        }
+
+        return match ($request['column_types'][$index] ?? 'string') {
+            'integer', 'tinyInteger', 'mediumInteger', 'bigInteger' => 'fake()->randomNumber()',
+            'decimal', 'double', 'float' => 'fake()->randomFloat(2, 1, 1000)',
+            'boolean' => 'fake()->boolean()',
+            'date' => 'fake()->date()',
+            'time' => 'fake()->time()',
+            'year' => 'fake()->year()',
+            'dateTime' => 'fake()->dateTime()->format(\'Y-m-d H:i:s\')',
+            'enum' => var_export(explode('|', (string) ($request['select_options'][$index] ?? ''))[0] ?? 'value', true),
+            'foreignId' => '1',
+            default => 'fake()->word()',
+        };
+    }
+
+    /**
+     * Array-literal entries for every required (non-file, or file in payload context)
+     * field, each indented and comma-terminated, used only when no factory exists.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function fieldEntries(array $request, int $indent, bool $forPayload = false): string
+    {
+        $pad = str_repeat(' ', $indent);
+        $lines = [];
+
+        foreach (array_keys($request['fields'] ?? []) as $index) {
+            if (($request['requireds'][$index] ?? 'no') !== 'yes') {
+                continue;
+            }
+
+            $lines[] = $pad."'".$request['fields'][$index]."' => ".$this->fieldValue($request, $index, $forPayload).',';
+        }
+
+        return implode("\n", $lines);
     }
 
     /**

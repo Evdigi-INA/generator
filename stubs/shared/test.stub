@@ -7,6 +7,7 @@ namespace Tests\Feature\{{ modelPluralPascal }};
 use App\Models\{{ modelLocation }}{{ modelName }};
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+{{ uploadFileImport }}
 use Tests\TestCase;
 
 uses(RefreshDatabase::class);
@@ -16,16 +17,14 @@ beforeEach(function () {
 });
 
 it('can list {{ modelPluralKebab }}', function () {
-    ${{ modelSingularCamel }} = {{ modelName }}::factory()->create();
-
+{{ createModelStmt }}
     $response = $this->get('/{{ modelPluralKebab }}');
 
     $response->assertOk();
 });
 
 it('can create a {{ modelSingularKebab }}', function () {
-    $payload = {{ modelName }}::factory()->make()->only([{{ requiredFields }}]);
-
+{{ payloadStmt }}
     $response = $this->post('/{{ modelPluralKebab }}', $payload);
 
     $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
@@ -34,17 +33,15 @@ it('can create a {{ modelSingularKebab }}', function () {
 
 {{ validationTest }}
 it('can show a {{ modelSingularKebab }}', function () {
-    ${{ modelSingularCamel }} = {{ modelName }}::factory()->create();
-
+{{ createModelStmt }}
     $response = $this->get('/{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id);
 
     $response->assertOk();
 });
 
 it('can update a {{ modelSingularKebab }}', function () {
-    ${{ modelSingularCamel }} = {{ modelName }}::factory()->create();
-    $payload = {{ modelName }}::factory()->make()->only([{{ requiredFields }}]);
-
+{{ createModelStmt }}
+{{ payloadStmt }}
     $response = $this->put('/{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id, $payload);
 
     $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
@@ -54,8 +51,7 @@ it('can update a {{ modelSingularKebab }}', function () {
 });
 
 it('can delete a {{ modelSingularKebab }}', function () {
-    ${{ modelSingularCamel }} = {{ modelName }}::factory()->create();
-
+{{ createModelStmt }}
     $response = $this->delete('/{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id);
 
     $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
