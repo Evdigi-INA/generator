@@ -55,17 +55,21 @@ class PintFormatter
             try {
                 $result = Process::path(path: base_path())->run(command: array_merge([$this->phpBinary(), $pint], $chunk));
 
-                if ($result->failed()) {
-                    if ($this->crashed($result->output())) {
-                        Log::warning('Generator pint could not run: '.$this->describeFailure($result->output(), $result->errorOutput()));
+                if ($this->crashed($result->output())) {
+                    Log::warning('Generator pint could not run: '.$this->describeFailure($result->output(), $result->errorOutput()));
 
-                        continue;
-                    }
-
-                    Log::warning('Generator pint failed: '.$this->describeFailure($result->output(), $result->errorOutput()));
-
-                    $failed = array_merge($failed, $this->failedFiles($chunk));
+                    continue;
                 }
+
+                if ($result->failed()) {
+                    Log::warning('Generator pint failed: '.$this->describeFailure($result->output(), $result->errorOutput()));
+                }
+
+                // Do not rely on Pint's exit code to decide which files to
+                // blame: newer Pint versions can exit 0 even when a file in
+                // the chunk has a parse error. The parser check is
+                // deterministic, so run it on every chunk regardless.
+                $failed = array_merge($failed, $this->failedFiles($chunk));
             } catch (Throwable $e) {
                 Log::warning('Generator pint failed: '.$e->getMessage());
 
