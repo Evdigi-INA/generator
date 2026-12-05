@@ -10,6 +10,8 @@ class {{modelName}} extends Model
 {
     use HasFactory;
     {{hasSoftDelete}}
+
+{{imageConstants}}
     /**
      * The table associated with the model.
      *

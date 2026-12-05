@@ -10,7 +10,7 @@ use Illuminate\Http\RedirectResponse;{{useExportNamespace}}
 
 class {{modelNameSingularPascalCase}}Controller extends Controller implements HasMiddleware
 {
-    public function __construct(public ImageServiceV2 $imageServiceV2, {{uploadPaths}}public string $disk = '{{disk}}')
+    public function __construct(public ImageServiceV2 $imageServiceV2)
     {
         //
     }

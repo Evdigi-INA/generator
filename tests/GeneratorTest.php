@@ -890,7 +890,10 @@ PHP);
 
         $model = (string) $this->readFile(app_path("Models/$withFile.php"));
         $this->assertStringContainsString('use App\Generators\Services\ImageServiceV2;', $model);
-        $this->assertStringContainsString("disk: '", $model);
+        $this->assertStringContainsString('public const PHOTO_PATH', $model);
+        $this->assertStringContainsString('public const DISK', $model);
+        $this->assertStringContainsString('self::PHOTO_PATH', $model);
+        $this->assertStringContainsString('self::DISK', $model);
     }
 
     #[Test]
@@ -914,8 +917,8 @@ PHP);
             $this->postJson('/simple-generators', $payload)->assertCreated();
 
             $model = (string) $this->readFile(app_path("Models/$modelName.php"));
-            $this->assertStringContainsString("disk: 'storage.public'", $model);
-            $this->assertStringNotContainsString("disk: 'storage.local'", $model);
+            $this->assertStringContainsString("public const DISK = 'storage.public';", $model);
+            $this->assertStringNotContainsString("public const DISK = 'storage.local';", $model);
         } finally {
             $config->set('generator.image.disk', $disk);
         }

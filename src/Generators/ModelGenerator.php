@@ -23,6 +23,7 @@ class ModelGenerator
         $dateTimeFormat = config(key: 'generator.format.datetime') ?? 'Y-m-d H:i:s';
         $protectedHidden = '';
         $castImages = '';
+        $imageConstants = '';
 
         if (in_array(needle: 'password', haystack: $request['input_types'])) {
             $protectedHidden .= <<<'PHP'
@@ -123,13 +124,17 @@ class ModelGenerator
                     $casts .= "'".str()->snake($field)."' => 'date:Y-\WW', ";
                     break;
                 case 'file':
+                    $disk = config(key: 'generator.image.disk') ?? 'storage.public';
+                    $fieldPascalUpper = strtoupper(GeneratorUtils::pascalCase(string: $field));
+                    $imageConstants .= "    public const {$fieldPascalUpper}_PATH = '".GeneratorUtils::pluralKebabCase(string: $field)."';\n";
                     $castImages .= GeneratorUtils::replaceStub(replaces: [
                         'fieldCamelCase' => str(string: $field)->camel(),
                         'path' => GeneratorUtils::pluralKebabCase(string: $field),
-                        'disk' => config(key: 'generator.image.disk') ?? 'storage.public',
+                        'disk' => $disk,
                         'defaultImage' => config(key: 'generator.image.default', default: 'https://placehold.co/300?text=No+Image+Available'),
                         'fieldSnakeCase' => str()->snake($field),
                         'fieldPascalCase' => GeneratorUtils::pascalCase(string: $field),
+                        'fieldPascalUpper' => $fieldPascalUpper,
                     ], stubName: 'model-cast')."\n\t";
                     break;
             }
@@ -150,6 +155,10 @@ class ModelGenerator
             $protectedHidden = substr(string: $protectedHidden, offset: 0, length: -2).'];';
         }
 
+        if ($imageConstants !== '') {
+            $imageConstants .= "    public const DISK = '".(config(key: 'generator.image.disk') ?? 'storage.public')."';\n";
+        }
+
         $casts .= <<<PHP
         'created_at' => 'datetime:$dateTimeFormat', 'updated_at' => 'datetime:$dateTimeFormat'
         PHP;
@@ -165,6 +174,7 @@ class ModelGenerator
             'protectedHidden' => $protectedHidden,
             'pluralSnakeCase' => GeneratorUtils::pluralSnakeCase(string: $model),
             'castImages' => $castImages,
+            'imageConstants' => $imageConstants,
             'importCastImage' => $castImages !== ''
                 ? "use Illuminate\Database\Eloquent\Casts\Attribute;\nuse App\Generators\Services\ImageServiceV2;\n"
                 : '',

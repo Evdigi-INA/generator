@@ -211,7 +211,6 @@ class ControllerGenerator
             case true:
                 $storeCode = '';
                 $updateCode = '';
-                $uploadPaths = '';
                 $assignImageDelete = '';
                 $deleteImageCodes = '';
 
@@ -227,7 +226,6 @@ class ControllerGenerator
                  */
                 foreach ($request['input_types'] as $i => $input) {
                     if ($input == 'file') {
-                        $uploadPaths .= 'public string $'.GeneratorUtils::singularCamelCase(string: $request['fields'][$i])."Path = '".GeneratorUtils::pluralKebabCase(string: $request['fields'][$i])."', ";
 
                         //  Generated code: $image = $generator->image;
                         $assignImageDelete .= '$'.GeneratorUtils::singularCamelCase(string: $request['fields'][$i]).' = $'.GeneratorUtils::singularCamelCase(string: $model).'->'.str(string: $request['fields'][$i])->snake().";\n\t\t\t";
@@ -235,18 +233,22 @@ class ControllerGenerator
                         //  Generated code: $this->imageService->delete("$this->imagePath$image", disk: $this->disk);
                         $deleteImageCodes .= GeneratorUtils::replaceStub(replaces: [
                             'fieldCamelCase' => GeneratorUtils::singularCamelCase(string: $request['fields'][$i]),
+                            'fieldPascalUpper' => strtoupper(GeneratorUtils::pascalCase(string: $request['fields'][$i])),
+                            'modelNameSingularPascalCase' => $modelNameSingularPascalCase,
                         ], stubName: 'controllers/upload-files/delete')."\n\t\t\t";
 
                         $storeCode .= $this->generateUploadImageCode(
                             field: $request['fields'][$i],
                             path: 'store',
-                            model: $modelNameSingularCamelCase
+                            model: $modelNameSingularCamelCase,
+                            modelNameSingularPascalCase: $modelNameSingularPascalCase
                         );
 
                         $updateCode .= $this->generateUploadImageCode(
                             field: $request['fields'][$i],
                             path: 'update',
-                            model: $modelNameSingularCamelCase
+                            model: $modelNameSingularCamelCase,
+                            modelNameSingularPascalCase: $modelNameSingularPascalCase
                         );
                     }
                 }
@@ -300,13 +302,11 @@ class ControllerGenerator
                         'modelNameCleanSingular' => $modelNameCleanSingular,
                         'modelNameCleanPlural' => $modelNameCleanPlural,
                         'relations' => $relations,
-                        'uploadPaths' => $uploadPaths,
                         'assignImageDelete' => $assignImageDelete,
                         'deleteImageCodes' => $deleteImageCodes,
                         'middlewareName' => GeneratorUtils::isGenerateApi() ? "'auth:sanctum'," : "'auth',",
                         'useExportNamespace' => $this->generateExportNamespace(request: $request),
                         'exportFunction' => $this->generateExportFunction(request: $request),
-                        'disk' => config(key: 'generator.image.disk') ?? 'storage.public',
                     ],
                     stubName: GeneratorUtils::getControllerStubByGeneratorVariant(withUploadFile: true)
                 );
@@ -386,7 +386,7 @@ class ControllerGenerator
     /**
      * Generate an upload file code.
      */
-    protected function generateUploadImageCode(string $field, string $path, ?string $model): string
+    protected function generateUploadImageCode(string $field, string $path, ?string $model, string $modelNameSingularPascalCase): string
     {
         $replaces = [
             'fieldSnakeCase' => str()->snake($field),
@@ -394,6 +394,8 @@ class ControllerGenerator
             'defaultImage' => '$'.GeneratorUtils::singularCamelCase(string: $model ?? '').'?->'.str(string: $field)->snake(),
             'fieldCamelCase' => GeneratorUtils::singularCamelCase(string: $field),
             'disk' => config(key: 'generator.image.disk') ?? 'storage.public',
+            'fieldPascalUpper' => strtoupper(GeneratorUtils::pascalCase(string: $field)),
+            'modelNameSingularPascalCase' => $modelNameSingularPascalCase,
         ];
 
         if ($model) {

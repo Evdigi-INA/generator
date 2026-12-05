@@ -4,9 +4,11 @@ namespace Tests;
 
 use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
+use EvdigiIna\Generator\Generators\ControllerGenerator;
 use EvdigiIna\Generator\Generators\ExportExcelGenerator;
 use EvdigiIna\Generator\Generators\FactoryGenerator;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
+use EvdigiIna\Generator\Generators\ModelGenerator;
 use EvdigiIna\Generator\Generators\PermissionGenerator;
 use EvdigiIna\Generator\Generators\RequestGenerator;
 use EvdigiIna\Generator\Generators\ResourceApiGenerator;
@@ -434,6 +436,55 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             @unlink(resource_path('views/admin/sub-units/include/form.blade.php'));
             @rmdir(resource_path('views/admin/sub-units/include'));
             @rmdir(dirname($viewFile));
+        }
+    }
+
+    #[Test]
+    public function it_references_the_model_image_constants_from_the_controller(): void
+    {
+        $request = [
+            'model' => 'Widget',
+            'fields' => ['name', 'image'],
+            'column_types' => ['string', 'string'],
+            'input_types' => ['text', 'file'],
+            'requireds' => ['yes', 'yes'],
+            'file_types' => [null, 'image'],
+            'files_sizes' => [null, '1024'],
+            'generate_seeder' => false,
+        ];
+
+        $controllerPath = app_path('Http/Controllers/WidgetController.php');
+        $modelPath = app_path('Models/Widget.php');
+
+        try {
+            (new ControllerGenerator)->generate($request);
+            (new ModelGenerator)->generate($request);
+
+            $controller = $this->readFile($controllerPath);
+            $model = $this->readFile($modelPath);
+
+            // The controller only knows the service, not the path/disk.
+            $this->assertStringContainsString('public function __construct(public ImageServiceV2 $imageServiceV2)', $controller);
+            $this->assertStringNotContainsString('$this->imagePath', $controller);
+            $this->assertStringNotContainsString('$this->disk', $controller);
+
+            // The controller pulls the path and disk from the model constants.
+            $this->assertStringContainsString('path: Widget::IMAGE_PATH', $controller);
+            $this->assertStringContainsString('disk: Widget::DISK', $controller);
+
+            // The model defines the constants once.
+            $this->assertStringContainsString("public const IMAGE_PATH = 'images';", $model);
+            $this->assertStringContainsString("public const DISK = '", $model);
+            $this->assertStringContainsString('path: self::IMAGE_PATH', $model);
+            $this->assertStringContainsString('disk: self::DISK', $model);
+
+            /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
+            token_get_all(code: $controller, flags: TOKEN_PARSE);
+            /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
+            token_get_all(code: $model, flags: TOKEN_PARSE);
+        } finally {
+            @unlink($controllerPath);
+            @unlink($modelPath);
         }
     }
 
