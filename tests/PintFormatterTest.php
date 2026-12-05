@@ -105,4 +105,52 @@ class PintFormatterTest extends OrchestraTestCase
         $this->assertIsString($binary);
         $this->assertFileExists($binary);
     }
+
+    /**
+     * Pint is a phar; PHP decompresses entries into sys_temp_dir. An unwritable
+     * temp directory makes the phar fail before Pint runs at all, so the child
+     * process is always pointed at a directory we know is writable.
+     */
+    #[Test]
+    public function it_points_the_pint_process_at_a_writable_temp_directory(): void
+    {
+        $formatter = new class extends PintFormatter
+        {
+            /**
+             * @param  array<int, string>  $chunk
+             * @return array<int, string>
+             */
+            public function commandFor(string $pint, array $chunk): array
+            {
+                $method = new \ReflectionMethod(PintFormatter::class, 'command');
+                $method->setAccessible(true);
+
+                /** @var array<int, string> $command */
+                $command = $method->invoke($this, $pint, $chunk);
+
+                return $command;
+            }
+
+            /** @return array<int, string> */
+            public function tempDirFor(): array
+            {
+                $method = new \ReflectionMethod(PintFormatter::class, 'temporaryDirectory');
+                $method->setAccessible(true);
+
+                /** @var array<int, string> $dirs */
+                $dirs = [$method->invoke($this)];
+
+                return $dirs;
+            }
+        };
+
+        $command = $formatter->commandFor('/path/to/pint', ['/tmp/a.php']);
+
+        $this->assertContains('-d', $command);
+
+        $tempDir = $formatter->tempDirFor()[0];
+        $this->assertDirectoryExists($tempDir);
+        $this->assertDirectoryIsWritable($tempDir);
+        $this->assertContains('sys_temp_dir='.$tempDir, $command);
+    }
 }

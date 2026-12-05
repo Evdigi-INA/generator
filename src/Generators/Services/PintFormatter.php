@@ -53,7 +53,7 @@ class PintFormatter
 
         foreach (array_chunk($phpFiles, 20) as $chunk) {
             try {
-                $result = Process::path(path: base_path())->run(command: array_merge([$this->phpBinary(), $pint], $chunk));
+                $result = Process::path(path: base_path())->env($this->environment())->run(command: $this->command($pint, $chunk));
 
                 $message = $this->crashed($result->output())
                     ? 'Generator pint could not run: '
@@ -71,13 +71,85 @@ class PintFormatter
                 // regardless of how (or whether) Pint exited.
                 $failed = array_merge($failed, $this->failedFiles($chunk));
             } catch (Throwable $e) {
-                Log::warning('Generator pint failed: '.$e->getMessage());
+                Log::warning('Generator pint could not run: '.$e->getMessage());
 
-                $failed = array_merge($failed, $chunk);
+                // The process never reached Pint, so no file is to blame for
+                // the crash; only files that genuinely cannot be parsed are.
+                $failed = array_merge($failed, $this->failedFiles($chunk));
             }
         }
 
         return $failed;
+    }
+
+    /**
+     * Build the command that runs Pint on a chunk of files.
+     *
+     * Pint ships as a phar and PHP decompresses entries into a temporary
+     * directory. When the inherited TEMP/TMP points somewhere unwritable the
+     * phar fails with "Cannot open temporary file for decompressing phar
+     * archive" before Pint even starts, which looks like a Pint failure but is
+     * really an environment problem. Pointing the child at a temp directory we
+     * know is writable removes that failure mode entirely.
+     *
+     * @param  array<int, string>  $chunk
+     * @return array<int, string>
+     */
+    private function command(string $pint, array $chunk): array
+    {
+        return array_merge([
+            $this->phpBinary(),
+            '-d',
+            'sys_temp_dir='.$this->temporaryDirectory(),
+            $pint,
+        ], $chunk);
+    }
+
+    /**
+     * A writable directory for the phar to decompress into.
+     */
+    private function temporaryDirectory(): string
+    {
+        $candidates = [
+            storage_path(path: 'framework/pint-tmp'),
+            sys_get_temp_dir(),
+        ];
+
+        foreach ($candidates as $candidate) {
+            if ($candidate === '') {
+                continue;
+            }
+
+            if (! is_dir($candidate) && ! @mkdir($candidate, 0755, true) && ! is_dir($candidate)) {
+                continue;
+            }
+
+            if (is_writable($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return sys_get_temp_dir();
+    }
+
+    /**
+     * Environment for the Pint process.
+     *
+     * PHP resolves its temp directory from these variables on Windows, and the
+     * phar decompressor reads them independently of the -d flag, so both are
+     * set to the same known-writable directory.
+     *
+     * @return array<string, string>
+     */
+    private function environment(): array
+    {
+        $directory = $this->temporaryDirectory();
+
+        return [
+            'TEMP' => $directory,
+            'TMP' => $directory,
+            'TMPDIR' => $directory,
+        ];
     }
 
     /**
