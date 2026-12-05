@@ -27,7 +27,7 @@ class MakeCrudRevertCommand extends Command
      */
     protected $aliases = ['make:crud:revert'];
 
-    protected $description = 'Remove the files, routes, table, and permissions created by a make:crud run';
+    protected $description = 'Remove the files, routes, table, and permissions created by a generator:crud run';
 
     public function handle(RollbackManager $rollback): int
     {
@@ -35,7 +35,7 @@ class MakeCrudRevertCommand extends Command
         $manifest = $rollback->readGenerateManifest($model);
 
         if ($manifest === null) {
-            $this->error("No manifest found for '{$model}'. Generate it first with make:crud, then revert the same model name.");
+            $this->error("No manifest found for '{$model}'. Generate it first with generator:crud, then revert the same model name.");
 
             return Command::FAILURE;
         }

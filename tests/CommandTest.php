@@ -46,7 +46,7 @@ class CommandTest extends TestCase
 
         $model = 'CliTest'.(string) random_int(100000, 999999);
 
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => $model,
             '--variant' => 'default',
             '--no-interaction' => true,
@@ -54,6 +54,16 @@ class CommandTest extends TestCase
 
         // The generated model uses HasFactory, so the factory must exist too.
         $this->assertFileExists(database_path("factories/{$model}Factory.php"));
+    }
+
+    #[Test]
+    public function it_keeps_make_crud_as_an_alias(): void
+    {
+        $this->artisanCommand('make:crud', [
+            'model' => 'AliasCheck'.(string) random_int(100000, 999999),
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ])->assertSuccessful()->assertExitCode(0);
     }
 
     #[Test]
@@ -69,7 +79,7 @@ class CommandTest extends TestCase
         $table = GeneratorUtils::pluralSnakeCase($model);
         $plural = GeneratorUtils::pluralPascalCase($model);
 
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => $model,
             '--fields' => 'name:string,status:enum:active|inactive,category_id:foreignId:categories',
             '--variant' => 'default',
@@ -90,7 +100,7 @@ class CommandTest extends TestCase
         $plural = GeneratorUtils::pluralPascalCase($model);
         $kebab = GeneratorUtils::pluralKebabCase($model);
 
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => $model,
             '--fields' => 'title:string:required,photo:file:image:512',
             '--variant' => 'default',
@@ -115,7 +125,7 @@ class CommandTest extends TestCase
         $model = 'MimesAttachmentTest'.(string) random_int(100000, 999999);
         $plural = GeneratorUtils::pluralPascalCase($model);
 
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => $model,
             '--fields' => 'title:string,file:file:mimes:pdf|docx:2048',
             '--variant' => 'default',
@@ -133,13 +143,13 @@ class CommandTest extends TestCase
     {
         $model = 'DuplicateTest'.(string) random_int(100000, 999999);
 
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => $model,
             '--variant' => 'default',
             '--no-interaction' => true,
         ])->assertSuccessful()->assertExitCode(0);
 
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => $model,
             '--variant' => 'default',
             '--no-interaction' => true,
@@ -149,7 +159,7 @@ class CommandTest extends TestCase
     #[Test]
     public function it_rejects_a_traversal_model_name_from_the_command(): void
     {
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => '../Evil',
             '--variant' => 'default',
             '--no-interaction' => true,
@@ -159,7 +169,7 @@ class CommandTest extends TestCase
     #[Test]
     public function it_rejects_invalid_field_definitions_from_the_command(): void
     {
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => 'FieldGuardTest'.(string) random_int(100000, 999999),
             '--fields' => 'name:string,name:string',
             '--variant' => 'default',
@@ -170,7 +180,7 @@ class CommandTest extends TestCase
     #[Test]
     public function it_rejects_a_reserved_field_name_from_the_command(): void
     {
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => 'FieldGuardTest'.(string) random_int(100000, 999999),
             '--fields' => 'id:integer',
             '--variant' => 'default',
@@ -184,7 +194,7 @@ class CommandTest extends TestCase
         $model = 'NoSeederTest'.(string) random_int(100000, 999999);
         $plural = GeneratorUtils::pluralPascalCase($model);
 
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => $model,
             '--variant' => 'default',
             '--no-interaction' => true,
@@ -196,7 +206,7 @@ class CommandTest extends TestCase
     #[Test]
     public function it_rejects_an_unknown_variant_from_the_command(): void
     {
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => 'VariantGuardTest'.(string) random_int(100000, 999999),
             '--variant' => 'livewire',
             '--no-interaction' => true,
@@ -206,7 +216,7 @@ class CommandTest extends TestCase
     #[Test]
     public function it_rejects_an_unknown_column_type_from_the_command(): void
     {
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => 'TypeGuardTest'.(string) random_int(100000, 999999),
             '--fields' => 'title:jsonb',
             '--variant' => 'default',

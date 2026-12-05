@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class MakeCrudCommand extends Command
 {
-    protected $signature = 'make:crud
+    protected $signature = 'generator:crud
         {model? : The model name (e.g. Product)}
         {--fields= : Field definitions separated by commas. Format: name:type[:options]. Type-specific options: enum -> name:enum:opt1|opt2, file -> name:file:image[:sizeKB] or name:file:mimes:pdf|docx[:sizeKB], foreignId -> name:foreignId:RelatedModel. Modifiers (any position): required, unique}
         {--variant=default : Generator variant: default, api, single-form}
@@ -20,6 +20,15 @@ class MakeCrudCommand extends Command
         {--seeders : Generate a seeder with one sample row}
         {--export : Generate an Excel export action and route}
     ';
+
+    /**
+     * The old name, kept so existing scripts keep working. Kept in the
+     * make: namespace would hide it below make:crud in `php artisan list`,
+     * so the generator: namespace is used and make:crud is an alias.
+     *
+     * @var array<int, string>
+     */
+    protected $aliases = ['make:crud'];
 
     protected $description = 'Generate a complete CRUD module';
 

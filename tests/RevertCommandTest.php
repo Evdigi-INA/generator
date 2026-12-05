@@ -30,7 +30,7 @@ class RevertCommandTest extends TestCase
         $table = GeneratorUtils::pluralSnakeCase($model);
         $plural = GeneratorUtils::pluralPascalCase($model);
 
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => $model,
             '--variant' => 'default',
             '--seeders' => true,
@@ -190,7 +190,7 @@ class RevertCommandTest extends TestCase
         });
 
         try {
-            $this->artisanCommand('make:crud', [
+            $this->artisanCommand('generator:crud', [
                 'model' => $model,
                 '--variant' => 'default',
                 '--no-interaction' => true,
@@ -241,7 +241,7 @@ class RevertCommandTest extends TestCase
         $model = 'DeclineRevert'.(string) random_int(100000, 999999);
         $modelPath = app_path("Models/{$model}.php");
 
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => $model,
             '--variant' => 'default',
             '--no-interaction' => true,

@@ -1,13 +1,13 @@
 # Usage Guide — CRUD Generator
 
-## make:crud CLI Command
+## generator:crud CLI Command
 
 Generate a complete CRUD module from the terminal without the web UI.
 
 ### Quick Start
 
 ```bash
-php artisan make:crud Product
+php artisan generator:crud Product
 ```
 
 This generates a `Product` CRUD module with a single `name` field (string, text input). A bare field name is nullable unless `required` is added explicitly (e.g. `title:string`, `email:string:required:unique`). Only the no-`--fields` fallback defaults to a required `name`.
@@ -53,17 +53,17 @@ Field names must be unique and may not be `id`; the generator creates the primar
 
 **Basic model with two fields:**
 ```bash
-php artisan make:crud Post --fields=title,body:text:required
+php artisan generator:crud Post --fields=title,body:text:required
 ```
 
 **With soft deletes, tests, and unique email:**
 ```bash
-php artisan make:crud User --fields=name,email:string:required:unique,password:string:required --soft-deletes --tests
+php artisan generator:crud User --fields=name,email:string:required:unique,password:string:required --soft-deletes --tests
 ```
 
 **API variant:**
 ```bash
-php artisan make:crud Product --fields=name,price:decimal --variant=api
+php artisan generator:crud Product --fields=name,price:decimal --variant=api
 ```
 
 ### Interactive Mode
@@ -71,7 +71,7 @@ php artisan make:crud Product --fields=name,price:decimal --variant=api
 Run without arguments for an interactive prompt:
 
 ```bash
-php artisan make:crud
+php artisan generator:crud
 ```
 
 Full walkthrough:
@@ -102,7 +102,7 @@ For `enum`, `foreignId`, and `file` types the prompt asks follow-ups (options, r
 The `--variant=api` flag generates API-only output:
 
 ```bash
-php artisan make:crud Product --variant=api
+php artisan generator:crud Product --variant=api
 ```
 
 Differences from default variant:
@@ -114,7 +114,7 @@ Differences from default variant:
 
 **API variant:** API variant always generates API output, no Blade views.
 ```bash
-php artisan make:crud Product --variant=api
+php artisan generator:crud Product --variant=api
 ```
 
 ### Notes
@@ -136,7 +136,7 @@ php artisan generator:revert Product
 - Generated route lines, sidebar/config snippets, and permissions are removed; shared files are restored to their pre-generate state when they still match what the generator wrote.
 - The manifest is deleted, so a name can be reverted only once.
 
-The old name `make:crud:revert` still works as an alias, but it never appears in `php artisan list` — Symfony hides any command whose name is a prefix of another (here `make:crud`), which is why the command was renamed to the `generator:` namespace.
+The old name `make:crud` / `make:crud:revert` still works as an alias, but `make:crud` never appears in `php artisan list` — Symfony hides any command whose name is a prefix of another, which is why both are renamed to the `generator:` namespace.
 
 ---
 
@@ -269,7 +269,7 @@ return new class extends Migration
 
 **CLI equivalent:**
 ```bash
-php artisan make:crud Product --soft-deletes
+php artisan generator:crud Product --soft-deletes
 ```
 
 #### Generate Tests
@@ -358,7 +358,7 @@ it('can delete a post', function () {
 
 **CLI equivalent:**
 ```bash
-php artisan make:crud Product --tests
+php artisan generator:crud Product --tests
 ```
 
 ### Per-Field Unique Validation
@@ -399,7 +399,7 @@ class StorePostRequest extends FormRequest
 
 **CLI equivalent:**
 ```bash
-php artisan make:crud User --fields=email:string:required:unique
+php artisan generator:crud User --fields=email:string:required:unique
 ```
 
 ---

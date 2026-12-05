@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this pr
 
 ## [Unreleased]
 
+### Changed
+
+- `make:crud` renamed to `generator:crud` (and the revert command to `generator:revert`) so both show up in `php artisan list` under the `generator` namespace and are clearly recognisable as generator commands. The old names remain as aliases.
+
 ## [0.6.0] — 2026-12-03
 
 ### Added

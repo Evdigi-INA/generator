@@ -589,7 +589,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
     #[Test]
     public function it_tells_the_command_which_field_needs_a_related_model(): void
     {
-        $this->artisanCommand('make:crud', [
+        $this->artisanCommand('generator:crud', [
             'model' => 'OrphanCommand',
             '--fields' => 'title:string,category_id:foreignId',
         ])
