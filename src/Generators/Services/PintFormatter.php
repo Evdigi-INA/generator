@@ -80,31 +80,33 @@ class PintFormatter
      * Files Pint actually rejected, so a single parse error does not blame
      * every file in the chunk.
      *
-     * Re-runs Pint once per file instead of parsing Pint's JSON paths, which
-     * cannot be reliably matched back to the original chunk paths across
-     * platforms (e.g. /tmp symlinks on macOS, case differences on Windows).
+     * Instead of re-running Pint per file or parsing Pint's JSON paths
+     * (both unreliable across Pint versions and platforms — e.g. /tmp
+     * symlinks on macOS, and newer Pint resolves differ from composer.lock),
+     * a file is blamed only when it still cannot be parsed after the run.
+     * Pint leaves syntactically broken files untouched and exits non-zero,
+     * so files with a real parse error are exactly the ones it could not
+     * format. Detection uses PHP's own parser, which is version-independent.
      *
      * @param  array<int, string>  $chunk
      * @return array<int, string>
      */
     private function failedFiles(array $chunk): array
     {
-        $pint = $this->pintBinary();
-
-        if ($pint === null) {
-            return $chunk;
-        }
-
         $failed = [];
 
         foreach ($chunk as $file) {
-            try {
-                $result = Process::path(path: base_path())->run(command: [$this->phpBinary(), $pint, $file]);
+            $source = is_file($file) ? file_get_contents($file) : false;
 
-                if ($result->failed() && ! $this->crashed($result->output())) {
-                    $failed[] = $file;
-                }
-            } catch (Throwable) {
+            if ($source === false) {
+                continue;
+            }
+
+            try {
+                $tokens = token_get_all($source, TOKEN_PARSE);
+
+                unset($tokens);
+            } catch (\ParseError) {
                 $failed[] = $file;
             }
         }
