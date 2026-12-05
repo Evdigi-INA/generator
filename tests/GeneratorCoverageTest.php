@@ -489,6 +489,64 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
     }
 
     #[Test]
+    public function it_uses_the_factory_when_one_was_generated(): void
+    {
+        $request = [
+            'model' => 'Widget',
+            'fields' => ['name', 'price'],
+            'column_types' => ['string', 'integer'],
+            'requireds' => ['yes', 'yes'],
+            'generate_seeder' => true,
+            'generate_factory' => true,
+        ];
+
+        $path = database_path('seeders/WidgetSeeder.php');
+
+        try {
+            (new SeederGenerator)->generate($request);
+
+            $contents = $this->readFile($path);
+            $this->assertStringContainsString('Widget::factory()->count(10)->create();', $contents);
+            $this->assertStringNotContainsString('foreach ($', $contents);
+            $this->assertStringNotContainsString('Widget::create(', $contents);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[Test]
+    public function it_builds_a_manual_faker_array_without_a_factory(): void
+    {
+        $request = [
+            'model' => 'Widget',
+            'fields' => ['name', 'price', 'image'],
+            'column_types' => ['string', 'integer', 'string'],
+            'input_types' => ['text', 'number', 'file'],
+            'file_types' => [null, null, 'image'],
+            'requireds' => ['yes', 'yes', 'no'],
+            'generate_seeder' => true,
+        ];
+
+        $path = database_path('seeders/WidgetSeeder.php');
+
+        try {
+            (new SeederGenerator)->generate($request);
+
+            $contents = $this->readFile($path);
+            $this->assertStringNotContainsString('::factory()', $contents);
+            $this->assertStringContainsString('$widgets = [', $contents);
+            $this->assertStringContainsString('Widget::create(', $contents);
+            $this->assertStringContainsString("'name' => fake()->word()", $contents);
+            $this->assertStringContainsString("'price' => fake()->numberBetween(1, 100)", $contents);
+            $this->assertStringContainsString("'image' => 'image.jpg'", $contents);
+            /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
+            token_get_all(code: $contents, flags: TOKEN_PARSE);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[Test]
     public function it_generates_the_api_variant_for_a_model_in_a_sub_folder(): void
     {
         $routesPath = base_path('routes/api.php');

@@ -15,17 +15,11 @@ class SeederGenerator
             $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
             $path = GeneratorUtils::getModelLocation(model: $request['model']);
             $modelNameSingularPascalCase = GeneratorUtils::singularPascalCase(string: $model);
+            $usesFactory = $this->usesFactory($request);
 
-            $fields = '';
-            $totalField = count(value: $request['fields']);
-            foreach ($request['fields'] as $i => $field) {
-                $fields .= "'".$field."' => ";
-                $fields .= $request['requireds'][$i] == 'yes' ? "''" : 'null';
-
-                if ($i + 1 != $totalField) {
-                    $fields .= ",\r\n\t\t\t";
-                }
-            }
+            $seedBody = $usesFactory
+                ? $this->factoryBody($modelNameSingularPascalCase)
+                : $this->manualBody($request, $modelNameSingularPascalCase);
 
             $modelPath = $path ? $path.'\\' : '';
 
@@ -33,10 +27,8 @@ class SeederGenerator
                 replaces: [
                     'modelPath' => "App\Models\\".$modelPath.$modelNameSingularPascalCase,
                     'namespaceLocation' => $path ? '\\'.$path : '',
-                    'fields' => $fields,
+                    'seedBody' => $seedBody,
                     'modelNameSingularPascalCase' => $modelNameSingularPascalCase,
-                    'modelNameSingularCamelCase' => GeneratorUtils::singularCamelCase(string: $model),
-                    'modelNamePluralCamelCase' => GeneratorUtils::pluralCamelCase(string: $model),
                 ],
                 stubName: 'seeder'
             );
@@ -48,6 +40,85 @@ class SeederGenerator
 
             $this->registerInDatabaseSeeder($path, $modelNameSingularPascalCase);
         }
+    }
+
+    /**
+     * Whether a factory was generated for this model. When one exists the seeder
+     * delegates to it; otherwise records are built from an inline faker array so
+     * `db:seed` still works without a factory class.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function usesFactory(array $request): bool
+    {
+        return ! empty($request['generate_factory']);
+    }
+
+    /**
+     * Seed body that fills the table through the model's factory.
+     */
+    private function factoryBody(string $modelNameSingularPascalCase): string
+    {
+        return '        '.$modelNameSingularPascalCase.'::factory()->count(10)->create();';
+    }
+
+    /**
+     * Seed body that inserts a single record built from an inline array of faker
+     * values, used when no factory was generated.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function manualBody(array $request, string $modelNameSingularPascalCase): string
+    {
+        $fields = '';
+        $totalField = count(value: $request['fields']);
+
+        foreach ($request['fields'] as $i => $field) {
+            $fields .= "'".$field."' => ".$this->fakeValue($request, $i);
+
+            if ($i + 1 != $totalField) {
+                $fields .= ",\n                ";
+            }
+        }
+
+        $pluralCamel = GeneratorUtils::pluralCamelCase(string: $modelNameSingularPascalCase);
+        $singularCamel = GeneratorUtils::singularCamelCase(string: $modelNameSingularPascalCase);
+
+        return '        $'.$pluralCamel.' = [
+            [
+                '.$fields.',
+            ],
+        ];
+
+        foreach ($'.$pluralCamel.' as $'.$singularCamel.') {
+            '.$modelNameSingularPascalCase.'::create($'.$singularCamel.');
+        }';
+    }
+
+    /**
+     * A faker expression for one field, matching the column type. File fields hold a
+     * plain path string because a seeder cannot upload an actual file.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function fakeValue(array $request, int $index): string
+    {
+        if (($request['input_types'][$index] ?? '') === 'file') {
+            return "'".$request['fields'][$index].".jpg'";
+        }
+
+        return match ($request['column_types'][$index] ?? 'string') {
+            'integer', 'tinyInteger', 'mediumInteger', 'bigInteger' => 'fake()->numberBetween(1, 100)',
+            'decimal', 'double', 'float' => 'fake()->randomFloat(2, 1, 1000)',
+            'boolean' => 'fake()->boolean()',
+            'date' => 'fake()->date()',
+            'time' => 'fake()->time()',
+            'year' => 'fake()->year()',
+            'dateTime' => "fake()->dateTime()->format('Y-m-d H:i:s')",
+            'enum' => var_export(explode('|', (string) ($request['select_options'][$index] ?? ''))[0], true),
+            'foreignId' => '1',
+            default => 'fake()->word()',
+        };
     }
 
     /**
