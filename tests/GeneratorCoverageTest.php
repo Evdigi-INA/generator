@@ -468,12 +468,14 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             $this->assertSame(1, substr_count($contents, 'SubLedger::create('));
 
             $databaseSeeder = $this->readFile($seeder);
-            $this->assertSame(1, substr_count($databaseSeeder, 'SubLedgerSeeder'));
+            $this->assertStringContainsString('use Database\Seeders\Admin\SubLedgerSeeder;', $databaseSeeder);
+            $this->assertStringContainsString('$this->call(class: SubLedgerSeeder::class);', $databaseSeeder);
             /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
             token_get_all(code: $databaseSeeder, flags: TOKEN_PARSE);
 
             (new SeederGenerator)->generate($request);
-            $this->assertSame(1, substr_count($this->readFile($seeder), 'SubLedgerSeeder'));
+            $databaseSeederAgain = $this->readFile($seeder);
+            $this->assertSame(1, substr_count($databaseSeederAgain, 'SubLedgerSeeder::class'));
             /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
             token_get_all(code: $contents, flags: TOKEN_PARSE);
         } finally {

@@ -139,23 +139,47 @@ class SeederGenerator
             throw new RuntimeException(message: "Unable to read {$databaseSeeder}.");
         }
 
-        $class = 'Database\\Seeders\\'.($path !== '' ? $path.'\\' : '').$model.'Seeder';
+        $fqcn = 'Database\\Seeders\\'.($path !== '' ? $path.'\\' : '').$model.'Seeder';
+        $import = 'use '.$fqcn.';';
 
-        if (str_contains($content, $class)) {
-            return;
+        if (! str_contains($content, $import)) {
+            $content = $this->addImport($content, $import);
         }
 
+        $callClass = $model.'Seeder::class';
+
+        if (! str_contains($content, $callClass)) {
+            $content = $this->addCall($content, $callClass);
+        }
+
+        file_put_contents(filename: $databaseSeeder, data: $content);
+    }
+
+    private function addImport(string $content, string $import): string
+    {
+        $needle = "\nclass ";
+        $pos = strpos($content, $needle);
+
+        if ($pos === false) {
+            return $content;
+        }
+
+        return substr($content, 0, $pos + 1).$import."\n".substr($content, $pos + 1);
+    }
+
+    private function addCall(string $content, string $callClass): string
+    {
         $lastBrace = strrpos(haystack: $content, needle: '}');
 
         if ($lastBrace === false) {
-            return;
+            return $content;
         }
 
         // The call has to land inside run(), not inside the class body.
         $runBrace = strrpos(haystack: substr(string: $content, offset: 0, length: $lastBrace), needle: '}');
 
         if ($runBrace === false) {
-            return;
+            return $content;
         }
 
         $lastBrace = $runBrace;
@@ -164,8 +188,8 @@ class SeederGenerator
         $lineStart = $lastEol === false ? 0 : $lastEol + strlen($eol);
         $braceIndent = substr(string: $content, offset: $lineStart, length: $lastBrace - $lineStart);
         $prefix = $lastEol === false ? $content : substr(string: $content, offset: 0, length: $lineStart);
-        $line = ($lastEol === false ? $eol : '').'        $this->call(\''.$class.'\');'.$eol.$braceIndent;
+        $line = ($lastEol === false ? $eol : '').'        $this->call(class: '.$callClass.');'.$eol.$braceIndent;
 
-        file_put_contents(filename: $databaseSeeder, data: $prefix.$line.substr(string: $content, offset: $lastBrace));
+        return $prefix.$line.substr($content, $lastBrace);
     }
 }
