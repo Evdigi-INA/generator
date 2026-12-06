@@ -1,4 +1,6 @@
 <div class="row mb-2">
+    <div class="col-12 generator-sticky-header">
+        <div class="row">
     {{-- model name --}}
     <div class="col-md-3">
         <div class="form-group">
@@ -17,7 +19,7 @@
     {{-- end of model name --}}
 
     {{-- generate type --}}
-    <div class="col-md-3">
+    <div class="col-md-5">
         <p class="mb-2">{{ __(key: 'Generator Type') }}</p>
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="radio" name="generate_type" id="generate-type-1"
@@ -38,7 +40,7 @@
     {{-- end of generate type --}}
 
     {{-- generate variant --}}
-    <div class="col-md-3">
+    <div class="col-md-4">
         <p class="mb-2">{{ __(key: 'Generator Variant') }}</p>
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="radio" name="generate_variant" id="generate-variant-1"
@@ -58,29 +60,30 @@
     </div>
     {{-- end of generate variant --}}
 
-    <div class="col-md-3">
+    <div class="col-md-12">
         <p class="mb-2">{{ __(key: 'Add-ons') }}
             <small style="font-size: 8px;">Beta</small>
         </p>
 
-        <div class="form-check">
+        <div class="form-check form-check-inline align-top">
             <div class="checkbox">
                 <input type="checkbox" class="form-check-input" id="generate-seeder" name="generate_seeder">
-                <label for="generate-seeder">{{ __(key: 'Generate Seeder') }}</label>
+                <label class="form-check-label" for="generate-seeder">{{ __(key: 'Generate Seeder') }}</label>
             </div>
         </div>
-        <div class="form-check">
+        <div class="form-check form-check-inline align-top">
             <div class="checkbox">
                 <input type="checkbox" class="form-check-input" id="generate-factory" name="generate_factory">
-                <label for="generate-factory">{{ __(key: 'Generate Factory') }}</label>
+                <label class="form-check-label"
+                    for="generate-factory">{{ __(key: 'Generate Factory') }}</label>
             </div>
         </div>
-        <div class="form-check"
+        <div class="form-check form-check-inline align-top"
             @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class)) data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Install 'composer require maatwebsite/excel' to enable this feature" @endif>
             <div class="checkbox">
                 <input type="checkbox" class="form-check-input" id="generate-export" name="generate_export"
                     @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class)) disabled @endif>
-                <label for="generate-export">
+                <label class="form-check-label" for="generate-export">
                     {{ __(key: 'Generate Export') }}
 
                     @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class))
@@ -89,20 +92,23 @@
                 </label>
             </div>
         </div>
-        <div class="form-check">
+        <div class="form-check form-check-inline align-top">
             <div class="checkbox">
                 <input type="checkbox" class="form-check-input" id="soft_delete" name="soft_delete" value="1">
-                <label for="soft_delete">{{ __(key: 'Soft Deletes') }}</label>
+                <label class="form-check-label" for="soft_delete">{{ __(key: 'Soft Deletes') }}</label>
                 <br>
-                <small class="text-secondary">{{ __(key: 'Add soft deletes to the model and migration') }}</small>
+                <small
+                    class="text-secondary">{{ __(key: 'Add soft deletes to the model and migration') }}</small>
             </div>
         </div>
-        <div class="form-check">
+        <div class="form-check form-check-inline align-top">
             <div class="checkbox">
                 <input type="checkbox" class="form-check-input" id="generate_tests" name="generate_tests" value="1">
-                <label for="generate_tests">{{ __(key: 'Generate Tests') }}</label>
+                <label class="form-check-label"
+                    for="generate_tests">{{ __(key: 'Generate Tests') }}</label>
                 <br>
-                <small class="text-secondary">{{ __(key: 'Generate Pest feature tests') }}</small>
+                <small
+                    class="text-secondary">{{ __(key: 'Generate Pest feature tests') }}</small>
             </div>
         </div>
     </div>
@@ -117,10 +123,12 @@
             {{ __(key: 'Add') }}
         </button>
     </div>
+        </div>
+    </div>
 
     {{-- table fields --}}
-    <div class="col-md-12">
-        <table class="table table-striped table-hover table-sm" id="tbl-field">
+    <div class="col-md-12 generator-table-wrapper">
+        <table class="table table-striped table-hover table-sm mb-0" id="tbl-field">
             <thead>
                 <tr>
                     <th width="30">#</th>

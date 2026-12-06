@@ -59,12 +59,28 @@ class FactoryGenerator
             'time' => '$this->faker->time()',
             'year' => '$this->faker->year()',
             'dateTime' => '$this->faker->dateTime()->format("Y-m-d H:i:s")',
-            'enum' => var_export(explode('|', (string) ($request['select_options'][$index] ?? ''))[0], true),
+            'enum' => $this->enumValue($request, $index),
             'foreignId' => $this->relatedFactory($request, $index),
             default => '$this->faker->word()',
         };
 
         return $value;
+    }
+
+    /**
+     * Pick a random value among the enum's allowed options, so the generated
+     * factory yields a valid value instead of always the first one.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function enumValue(array $request, int $index): string
+    {
+        $options = array_map(
+            static fn (string $option): string => var_export($option, true),
+            explode('|', (string) ($request['select_options'][$index] ?? '')),
+        );
+
+        return '$this->faker->randomElement(['.implode(', ', $options).'])';
     }
 
     /**

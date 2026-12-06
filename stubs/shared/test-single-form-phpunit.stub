@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\{{ modelPluralPascal }};
+namespace {{ testNamespace }};
 
 use App\Models\{{ modelLocation }}{{ modelName }};
 use App\Models\User;

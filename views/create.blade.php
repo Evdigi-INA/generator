@@ -6,6 +6,36 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css"
         integrity="sha512-KfkfwYDsLkIlwQp6LFnl8zNdLGxu9YAA1QvwINks4PhcElQSvqcyVLLD9aMhXd13uQjoXtEKNosOWaZqXgel0g=="
         crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <style>
+        .generator-sticky-header {
+            position: sticky;
+            top: var(--navbar-height, 90px);
+            z-index: 8;
+            background-color: var(--bs-card-bg, var(--bs-body-bg));
+            padding-top: 0.75rem;
+            padding-bottom: 0.25rem;
+            border-radius: 0.25rem;
+            margin-bottom: 1rem;
+        }
+
+        .generator-table-wrapper {
+            border-radius: 0.5rem;
+            overflow: clip;
+        }
+
+        #tbl-field thead {
+            position: sticky;
+            top: var(--generator-thead-top, 300px);
+            z-index: 7;
+            background-color: var(--bs-body-bg);
+        }
+
+        #tbl-field thead th {
+            padding-top: 0.75rem;
+            background-color: var(--bs-body-bg);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+        }
+    </style>
 @endpush
 
 @section('content')
@@ -63,3 +93,42 @@
 @endsection
 
 @include('generator::include.script')
+
+@push('js')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var header = document.querySelector('.generator-sticky-header');
+            var main = document.getElementById('main');
+
+            function updateTheadOffset() {
+                if (!header) {
+                    return;
+                }
+
+                var navbarHeight = 90;
+
+                if (main) {
+                    var parsed = parseFloat(
+                        getComputedStyle(main).getPropertyValue('--navbar-height')
+                    );
+
+                    if (!isNaN(parsed)) {
+                        navbarHeight = parsed;
+                    }
+                }
+
+                document.documentElement.style.setProperty(
+                    '--generator-thead-top',
+                    navbarHeight + header.getBoundingClientRect().height + 'px'
+                );
+            }
+
+            updateTheadOffset();
+            window.addEventListener('resize', updateTheadOffset);
+
+            if (typeof ResizeObserver !== 'undefined' && header) {
+                new ResizeObserver(updateTheadOffset).observe(header);
+            }
+        });
+    </script>
+@endpush

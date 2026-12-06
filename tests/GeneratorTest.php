@@ -336,11 +336,10 @@ class GeneratorTest extends TestCase
 
         $response->assertCreated();
 
-        $pluralPascal = GeneratorUtils::pluralPascalCase($modelName);
-        $testPath = base_path('tests/Feature/'.$pluralPascal.'/'.GeneratorUtils::singularPascalCase($modelName).'Test.php');
+        $testPath = base_path('tests/Feature/'.GeneratorUtils::singularPascalCase($modelName).'Test.php');
         $this->assertFileExists($testPath);
         $testContent = $this->readFile($testPath);
-        $this->assertStringContainsString("namespace Tests\Feature\\{$pluralPascal};", $testContent);
+        $this->assertStringContainsString('namespace Tests\\Feature;', $testContent);
     }
 
     #[Test]
@@ -748,7 +747,7 @@ PHP);
                 app_path("/Models/{$singular}.php"),
                 database_path("/factories/{$singular}Factory.php"),
                 database_path("/seeders/{$singular}Seeder.php"),
-                base_path('tests/Feature/'.$plural."/{$singular}Test.php"),
+                base_path('tests/Feature/'.$singular.'Test.php'),
                 app_path('Exports/'.$plural.'Export.php'),
             ] as $file) {
                 @unlink($file);
@@ -1030,8 +1029,7 @@ use Illuminate\Support\Facades\Route;
     public function it_writes_a_test_that_matches_the_generated_validation(): void
     {
         $name = 'Generated'.$this->generateRandomString();
-        $plural = GeneratorUtils::pluralPascalCase(string: $name);
-        $path = base_path('tests/Feature/'.$plural.'/'.$name.'Test.php');
+        $path = base_path('tests/Feature/'.$name.'Test.php');
 
         try {
             (new TestGenerator)->generate([
@@ -1057,7 +1055,6 @@ use Illuminate\Support\Facades\Route;
             $this->assertStringNotContainsString('assertModelMissing', $contents);
         } finally {
             @unlink($path);
-            @rmdir(dirname($path));
         }
     }
 
@@ -1065,8 +1062,7 @@ use Illuminate\Support\Facades\Route;
     public function it_uses_an_uploaded_file_for_a_required_image_field(): void
     {
         $name = 'ImageField'.$this->generateRandomString();
-        $plural = GeneratorUtils::pluralPascalCase(string: $name);
-        $path = base_path('tests/Feature/'.$plural.'/'.$name.'Test.php');
+        $path = base_path('tests/Feature/'.$name.'Test.php');
 
         try {
             (new TestGenerator)->generate([
@@ -1091,7 +1087,6 @@ use Illuminate\Support\Facades\Route;
             $this->assertStringContainsString("\$payload['photo'] = UploadedFile::fake()->image('photo.jpg');", $contents);
         } finally {
             @unlink($path);
-            @rmdir(dirname($path));
         }
     }
 
@@ -1099,8 +1094,7 @@ use Illuminate\Support\Facades\Route;
     public function it_uses_an_array_literal_when_no_factory_is_generated(): void
     {
         $name = 'NoFactory'.$this->generateRandomString();
-        $plural = GeneratorUtils::pluralPascalCase(string: $name);
-        $path = base_path('tests/Feature/'.$plural.'/'.$name.'Test.php');
+        $path = base_path('tests/Feature/'.$name.'Test.php');
 
         try {
             (new TestGenerator)->generate([
@@ -1122,7 +1116,6 @@ use Illuminate\Support\Facades\Route;
             $this->assertStringContainsString("'title' => fake()->word()", $contents);
         } finally {
             @unlink($path);
-            @rmdir(dirname($path));
         }
     }
 
@@ -1130,8 +1123,7 @@ use Illuminate\Support\Facades\Route;
     public function it_builds_an_array_literal_payload_for_a_required_image_field_without_a_factory(): void
     {
         $name = 'NoFactoryImage'.$this->generateRandomString();
-        $plural = GeneratorUtils::pluralPascalCase(string: $name);
-        $path = base_path('tests/Feature/'.$plural.'/'.$name.'Test.php');
+        $path = base_path('tests/Feature/'.$name.'Test.php');
 
         try {
             (new TestGenerator)->generate([
@@ -1156,7 +1148,6 @@ use Illuminate\Support\Facades\Route;
             $this->assertStringContainsString('$payload = [', $contents);
         } finally {
             @unlink($path);
-            @rmdir(dirname($path));
         }
     }
 
@@ -1164,8 +1155,7 @@ use Illuminate\Support\Facades\Route;
     public function it_writes_a_pest_test_only_when_the_project_uses_pest(): void
     {
         $name = 'PestChoice'.$this->generateRandomString();
-        $plural = GeneratorUtils::pluralPascalCase(string: $name);
-        $path = base_path('tests/Feature/'.$plural.'/'.$name.'Test.php');
+        $path = base_path('tests/Feature/'.$name.'Test.php');
         $pestMarker = base_path('tests/Pest.php');
 
         $request = [
@@ -1204,7 +1194,6 @@ uses(Tests\TestCase::class)->in('Feature');
         } finally {
             @unlink($path);
             @unlink($pestMarker);
-            @rmdir(dirname($path));
         }
     }
 

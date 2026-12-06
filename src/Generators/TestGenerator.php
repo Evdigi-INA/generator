@@ -24,7 +24,7 @@ class TestGenerator
         $pluralPascal = GeneratorUtils::pluralPascalCase($model);
         $location = GeneratorUtils::getModelLocation($request['model']);
 
-        $path = base_path("tests/Feature/{$pluralPascal}");
+        $path = $location !== '' ? base_path("tests/Feature/{$location}") : base_path('tests/Feature');
         GeneratorUtils::checkFolder($path);
 
         $allRequiredFields = $this->requiredFields($request);
@@ -38,6 +38,7 @@ class TestGenerator
             replaces: [
                 '{{ modelName }}' => $name,
                 '{{ modelLocation }}' => $location !== '' ? $location.'\\' : '',
+                '{{ testNamespace }}' => 'Tests\\Feature'.($location !== '' ? '\\'.$location : ''),
                 '{{ modelPluralPascal }}' => $pluralPascal,
                 '{{ modelPluralKebab }}' => $pluralKebab,
                 '{{ modelSingularCamel }}' => $singularCamel,
@@ -271,10 +272,26 @@ class TestGenerator
             'time' => 'fake()->time()',
             'year' => 'fake()->year()',
             'dateTime' => 'fake()->dateTime()->format(\'Y-m-d H:i:s\')',
-            'enum' => var_export(explode('|', (string) ($request['select_options'][$index] ?? ''))[0], true),
+            'enum' => $this->enumValue($request, $index),
             'foreignId' => '1',
             default => 'fake()->word()',
         };
+    }
+
+    /**
+     * A random value among the enum's allowed options, so the generated test payload
+     * holds a valid value instead of always the first one.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function enumValue(array $request, int $index): string
+    {
+        $options = array_map(
+            static fn (string $option): string => var_export($option, true),
+            explode('|', (string) ($request['select_options'][$index] ?? '')),
+        );
+
+        return 'fake()->randomElement(['.implode(', ', $options).'])';
     }
 
     /**

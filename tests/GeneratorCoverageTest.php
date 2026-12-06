@@ -411,7 +411,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
 
         $requestFile = app_path('Http/Requests/Admin/SubUnits/StoreSubUnitRequest.php');
         $factoryFile = database_path('factories/Admin/SubUnitFactory.php');
-        $testFile = base_path('tests/Feature/SubUnits/SubUnitTest.php');
+        $testFile = base_path('tests/Feature/Admin/SubUnitTest.php');
         $viewFile = resource_path('views/admin/sub-units/create.blade.php');
 
         try {
@@ -436,6 +436,32 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             @unlink(resource_path('views/admin/sub-units/include/form.blade.php'));
             @rmdir(resource_path('views/admin/sub-units/include'));
             @rmdir(dirname($viewFile));
+        }
+    }
+
+    #[Test]
+    public function it_picks_a_random_value_from_all_enum_options_in_the_factory(): void
+    {
+        $factoryPath = base_path('database/factories/ArticleFactory.php');
+
+        try {
+            (new FactoryGenerator)->generate([
+                'model' => 'Article',
+                'fields' => ['status'],
+                'column_types' => ['enum'],
+                'input_types' => ['select'],
+                'requireds' => ['yes'],
+                'uniques' => [null],
+                'select_options' => ['science|sci-fi|novel'],
+                'constrains' => [null],
+                'generate_factory' => true,
+            ]);
+
+            $factory = $this->readFile($factoryPath);
+            $this->assertStringContainsString("'status' => \$this->faker->randomElement(['science', 'sci-fi', 'novel'])", $factory);
+            $this->assertStringNotContainsString("'status' => 'science'", $factory);
+        } finally {
+            @unlink($factoryPath);
         }
     }
 
