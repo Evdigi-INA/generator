@@ -8,27 +8,28 @@ use App\Models\{{ modelLocation }}{{ modelName }};
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 {{ uploadFileImport }}
-use Tests\TestCase;
+
+{{ pestImports }}
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    $this->actingAs(User::factory()->create());
+    actingAs(User::factory()->create());
 });
 
 it('can list {{ modelPluralKebab }}', function () {
 {{ createModelStmt }}
-    $response = $this->get('/{{ modelPluralKebab }}');
+    $response = get('/{{ modelPluralKebab }}');
 
     $response->assertOk();
 });
 
 it('can create a {{ modelSingularKebab }}', function () {
 {{ payloadStmt }}
-    $response = $this->post('/{{ modelPluralKebab }}', $payload);
+    $response = post('/{{ modelPluralKebab }}', $payload);
 
     $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
-    $this->assertDatabaseCount('{{ modelPluralSnake }}', 1);
+    assertDatabaseCount('{{ modelPluralSnake }}', 1);
 });
 
 {{ validationTest }}

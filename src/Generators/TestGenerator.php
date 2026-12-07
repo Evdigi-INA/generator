@@ -33,6 +33,7 @@ class TestGenerator
         $hasFileFields = $this->hasFileFields($request);
 
         $usesFactory = $this->usesFactory($request);
+        $singleForm = $this->isSingleForm();
 
         $content = GeneratorUtils::replaceStub(
             replaces: [
@@ -50,8 +51,9 @@ class TestGenerator
                 '{{ uploadFileImport }}' => $hasFileFields ? 'use Illuminate\\Http\\UploadedFile;' : '',
                 '{{ validationTest }}' => $this->validationTest($request, $allRequiredFields, $pluralKebab, $pest),
                 '{{ deleteAssertion }}' => empty($request['soft_delete']) ? 'assertModelMissing' : 'assertSoftDeleted',
+                '{{ pestImports }}' => $pest ? $this->pestImports($singleForm, $request) : '',
             ],
-            stubName: $this->stubName($pest)
+            stubName: $this->stubName($pest, $singleForm)
         );
 
         $content = preg_replace("/\n{3,}/", "\n\n", $content);
@@ -60,12 +62,53 @@ class TestGenerator
     }
 
     /**
+     * Whether the single form variant is active. It only registers index and
+     * store, so its test has two cases and needs fewer Pest function imports.
+     */
+    private function isSingleForm(): bool
+    {
+        return GeneratorUtils::checkGeneratorVariant() === GeneratorVariant::SINGLE_FORM->value;
+    }
+
+    /**
+     * The Pest function imports the generated test needs, ordered alphabetically
+     * like the `use function` block in a hand-written Pest test. The delete
+     * assertion import follows the soft-delete flag, and update/show helpers
+     * are only needed for the full CRUD variant.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function pestImports(bool $singleForm, array $request): string
+    {
+        $lines = [
+            'use function Pest\Laravel\actingAs;',
+            'use function Pest\Laravel\assertDatabaseCount;',
+        ];
+
+        if ($singleForm) {
+            $lines[] = 'use function Pest\Laravel\get;';
+            $lines[] = 'use function Pest\Laravel\post;';
+
+            return implode("\n", $lines)."\n";
+        }
+
+        $lines[] = 'use function Pest\Laravel\assertDatabaseHas;';
+        $lines[] = empty($request['soft_delete'])
+            ? 'use function Pest\Laravel\assertModelMissing;'
+            : 'use function Pest\Laravel\assertSoftDeleted;';
+        $lines[] = 'use function Pest\Laravel\delete;';
+        $lines[] = 'use function Pest\Laravel\get;';
+        $lines[] = 'use function Pest\Laravel\post;';
+        $lines[] = 'use function Pest\Laravel\put;';
+
+        return implode("\n", $lines)."\n";
+    }
+
+    /**
      * The single form variant only registers index and store, so its test has two cases.
      */
-    private function stubName(bool $pest): string
+    private function stubName(bool $pest, bool $singleForm): string
     {
-        $singleForm = GeneratorUtils::checkGeneratorVariant() === GeneratorVariant::SINGLE_FORM->value;
-
         if ($singleForm) {
             return $pest ? 'test-single-form' : 'test-single-form-phpunit';
         }
@@ -342,7 +385,7 @@ class TestGenerator
         }
 
         return "it('validates required fields', function () {\n"
-            ."    \$response = \$this->post('/{$pluralKebab}', []);\n\n"
+            ."    \$response = post('/{$pluralKebab}', []);\n\n"
             .'    $response->assertSessionHasErrors(['.$requiredFields."]);\n"
             ."});\n";
     }

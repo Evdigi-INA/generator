@@ -3,17 +3,19 @@
 namespace App\Exports{{namespaceLocation}};
 
 use {{modelPath}};
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
-use Illuminate\Contracts\Database\Eloquent\Builder;
 
 class {{modelNamePlural}}Export implements FromQuery, WithMapping, WithHeadings
 {
     use Exportable;
 
-    public function query(): Builder
+    public function query(): Builder|EloquentBuilder|Relation
     {
         return {{modelName}}::{{relations}};
     }

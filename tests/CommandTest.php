@@ -134,8 +134,11 @@ class CommandTest extends TestCase
 
         $request = $this->generatedFile("app/Http/Requests/{$plural}/Store{$model}Request.php");
 
-        $this->assertStringContainsString("'mimes:pdf,docx'", $request);
-        $this->assertStringContainsString("'size:2048'", $request);
+        $this->assertStringContainsString("'file'", $request);
+        $this->assertStringContainsString("'mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document'", $request);
+        $this->assertStringContainsString("'max:2048'", $request);
+        $this->assertStringNotContainsString("'mimes:", $request);
+        $this->assertStringNotContainsString("'size:", $request);
     }
 
     #[Test]

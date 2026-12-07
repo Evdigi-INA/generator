@@ -19,7 +19,9 @@ use EvdigiIna\Generator\Generators\ViewComposerGenerator;
 use EvdigiIna\Generator\Generators\Views\CreateViewGenerator;
 use EvdigiIna\Generator\Generators\Views\FormViewGenerator;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 use PHPUnit\Framework\Attributes\Test;
 
 class GeneratorCoverageTest extends TestCase
@@ -250,6 +252,10 @@ return [
             $this->assertStringContainsString("'Name'", $contents);
             $this->assertStringContainsString("format('Y-m-d H:i:s')", $contents);
             $this->assertStringContainsString('App\Models\CoverageItem', $contents);
+            $this->assertStringContainsString('public function query(): Builder|EloquentBuilder|Relation', $contents);
+            $this->assertStringContainsString('use Illuminate\Database\Eloquent\Builder as EloquentBuilder;', $contents);
+            $this->assertStringContainsString('use Illuminate\Database\Eloquent\Relations\Relation;', $contents);
+            $this->assertStringNotContainsString('Illuminate\Contracts\Database\Eloquent\Builder', $contents);
         } finally {
             @unlink($path);
         }
@@ -270,6 +276,56 @@ return [
         ]);
 
         $this->assertFileDoesNotExist($path);
+    }
+
+    #[Test]
+    public function it_accepts_pdf_and_office_uploads_for_a_mimes_field(): void
+    {
+        $path = app_path('Http/Requests/CoverageDocs/StoreCoverageDocRequest.php');
+        $dir = app_path('Http/Requests/CoverageDocs');
+
+        try {
+            (new RequestGenerator)->generate([
+                'model' => 'CoverageDoc',
+                'fields' => ['attachment'],
+                'column_types' => ['string'],
+                'input_types' => ['file'],
+                'file_types' => ['mimes'],
+                'files_sizes' => ['2048'],
+                'mimes' => ['pdf,docx,xlsx'],
+                'requireds' => ['yes'],
+                'uniques' => [null],
+                'select_options' => [null],
+                'constrains' => [null],
+            ]);
+
+            $contents = $this->readFile($path);
+            $this->assertStringContainsString("'mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'", $contents);
+            $this->assertStringContainsString("'max:2048'", $contents);
+            $this->assertStringNotContainsString("'mimes:", $contents);
+            $this->assertStringNotContainsString("'size:", $contents);
+
+            $rules = [
+                'application/pdf' => 'report.pdf',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'report.docx',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'report.xlsx',
+            ];
+
+            foreach ($rules as $mime => $name) {
+                $validator = Validator::make(
+                    ['attachment' => UploadedFile::fake()->create($name, 100, $mime)],
+                    ['attachment' => ['required', 'file', "mimetypes:$mime", 'max:2048']]
+                );
+                $this->assertTrue($validator->passes(), "Failed for $name ($mime)");
+            }
+        } finally {
+            @unlink($path);
+            @unlink($dir.'/UpdateCoverageDocRequest.php');
+
+            if (is_dir($dir)) {
+                @rmdir($dir);
+            }
+        }
     }
 
     #[Test]
@@ -499,7 +555,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             $this->assertStringContainsString('disk: Widget::DISK', $controller);
 
             // The model defines the constants once.
-            $this->assertStringContainsString("public const IMAGE_PATH = 'images';", $model);
+            $this->assertStringContainsString("public const IMAGE_PATH = 'image';", $model);
             $this->assertStringContainsString("public const DISK = '", $model);
             $this->assertStringContainsString('path: self::IMAGE_PATH', $model);
             $this->assertStringContainsString('disk: self::DISK', $model);
@@ -783,6 +839,71 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
 
             $this->assertStringContainsString("?? 'draft'", $contents);
             $this->assertStringNotContainsString('? {{ $', $contents);
+        } finally {
+            @unlink($viewFile);
+            @rmdir(resource_path("views/$plural/include"));
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
+
+    #[Test]
+    public function it_never_singularizes_a_field_name_in_a_controller(): void
+    {
+        $name = 'FieldKeep'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+
+        try {
+            (new ControllerGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'fields' => ['tiga_belas', 'kelas'],
+                'column_types' => ['string', 'string'],
+                'input_types' => ['file', 'file'],
+                'file_types' => ['image', 'image'],
+                'files_sizes' => ['1024', '1024'],
+                'requireds' => ['yes', 'yes'],
+                'select_options' => [null, null],
+                'constrains' => [null, null],
+            ]);
+
+            $controller = $this->readFile(app_path("Http/Controllers/{$name}Controller.php"));
+            $this->assertStringContainsString('$tigaBelas', $controller);
+            $this->assertStringContainsString('$kelas', $controller);
+            $this->assertStringNotContainsString('$tigaBela;', $controller);
+            $this->assertStringNotContainsString('$tigaBela,', $controller);
+            $this->assertStringNotContainsString('$kela;', $controller);
+            $this->assertStringNotContainsString('$kela,', $controller);
+        } finally {
+            @unlink(app_path("Http/Controllers/{$name}Controller.php"));
+            @unlink(app_path("Http/Requests/{$plural}/Store{$name}Request.php"));
+            @unlink(app_path("Http/Requests/{$plural}/Update{$name}Request.php"));
+        }
+    }
+
+    #[Test]
+    public function it_keeps_a_field_name_ending_in_s_for_a_range_input(): void
+    {
+        $name = 'RangeKeep'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $viewFile = resource_path("views/$plural/include/form.blade.php");
+
+        try {
+            (new FormViewGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'fields' => ['tiga_belas'],
+                'column_types' => ['integer'],
+                'input_types' => ['range'],
+                'requireds' => ['yes'],
+                'select_options' => [null],
+                'min_lengths' => ['1'],
+                'max_lengths' => ['100'],
+                'steps' => ['1'],
+                'default_values' => [null],
+            ]);
+
+            $contents = $this->readFile($viewFile);
+
+            $this->assertStringContainsString('name="tiga_belas"', $contents);
+            $this->assertStringNotContainsString('name="tiga_bela"', $contents);
         } finally {
             @unlink($viewFile);
             @rmdir(resource_path("views/$plural/include"));

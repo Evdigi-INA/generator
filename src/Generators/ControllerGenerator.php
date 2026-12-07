@@ -228,11 +228,11 @@ class ControllerGenerator
                     if ($input == 'file') {
 
                         //  Generated code: $image = $generator->image;
-                        $assignImageDelete .= '$'.GeneratorUtils::singularCamelCase(string: $request['fields'][$i]).' = $'.GeneratorUtils::singularCamelCase(string: $model).'->'.str(string: $request['fields'][$i])->snake().";\n\t\t\t";
+                        $assignImageDelete .= '$'.str(string: $request['fields'][$i])->camel().' = $'.GeneratorUtils::singularCamelCase(string: $model).'->'.str(string: $request['fields'][$i])->snake().";\n\t\t\t";
 
                         //  Generated code: $this->imageService->delete("$this->imagePath$image", disk: $this->disk);
                         $deleteImageCodes .= GeneratorUtils::replaceStub(replaces: [
-                            'fieldCamelCase' => GeneratorUtils::singularCamelCase(string: $request['fields'][$i]),
+                            'fieldCamelCase' => str(string: $request['fields'][$i])->camel(),
                             'fieldPascalUpper' => strtoupper(GeneratorUtils::pascalCase(string: $request['fields'][$i])),
                             'modelNameSingularPascalCase' => $modelNameSingularPascalCase,
                         ], stubName: 'controllers/upload-files/delete')."\n\t\t\t";
@@ -390,9 +390,9 @@ class ControllerGenerator
     {
         $replaces = [
             'fieldSnakeCase' => str()->snake($field),
-            'fieldSingularCamelCase' => GeneratorUtils::singularCamelCase(string: $field),
+            'fieldSingularCamelCase' => str(string: $field)->camel(),
             'defaultImage' => '$'.GeneratorUtils::singularCamelCase(string: $model ?? '').'?->'.str(string: $field)->snake(),
-            'fieldCamelCase' => GeneratorUtils::singularCamelCase(string: $field),
+            'fieldCamelCase' => str(string: $field)->camel(),
             'disk' => config(key: 'generator.image.disk') ?? 'storage.public',
             'fieldPascalUpper' => strtoupper(GeneratorUtils::pascalCase(string: $field)),
             'modelNameSingularPascalCase' => $modelNameSingularPascalCase,
@@ -419,7 +419,6 @@ class ControllerGenerator
             'field' => $field,
             'defaultImage' => config(key: 'generator.image.default', default: 'https://placehold.co/300?text=No+Image+Available'),
             'castImage' => GeneratorUtils::setDiskCodeForCastImage(model: $model, field: $field),
-            'fieldPluralKebabCase' => GeneratorUtils::pluralKebabCase(string: $field),
         ];
 
         return GeneratorUtils::replaceStub(

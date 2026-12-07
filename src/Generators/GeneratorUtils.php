@@ -588,15 +588,17 @@ class GeneratorUtils implements GeneratorUtilsInterface
      */
     public static function setDiskCodeForCastImage(string $model, string $field): string
     {
+        $fieldFolder = str($field)->kebab()->lower()->toString();
+
         return match (config('generator.image.disk')) {
             // \Illuminate\Support\Facades\Storage::disk('s3')->url('images/' . $generator->image);
             's3' => "\Illuminate\Support\Facades\Storage::disk('s3')->url(\$this->".self::singularCamelCase($field).'Path . $'.self::singularCamelCase($model).'->'.str($field)->snake().')',
 
             // asset('/uploads/photos/' . $generator->image);
-            'public' => "asset('/uploads/".self::pluralKebabCase($field)."/' . $".self::singularCamelCase($model).'->'.str($field)->snake().')',
+            'public' => "asset('/uploads/".$fieldFolder."/' . $".self::singularCamelCase($model).'->'.str($field)->snake().')',
 
             // asset('storage/uploads/images/' . $generator->image)
-            default => "asset('storage/uploads/".self::pluralKebabCase($field)."/' . $".self::singularCamelCase($model).'->'.str($field)->snake().')',
+            default => "asset('storage/uploads/".$fieldFolder."/' . $".self::singularCamelCase($model).'->'.str($field)->snake().')',
         };
     }
 

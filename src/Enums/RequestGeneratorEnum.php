@@ -3,6 +3,7 @@
 namespace EvdigiIna\Generator\Enums;
 
 use EvdigiIna\Generator\Generators\GeneratorUtils;
+use Illuminate\Support\Str;
 
 enum RequestGeneratorEnum: string
 {
@@ -116,7 +117,7 @@ enum RequestGeneratorEnum: string
     public static function unique(string $table, string $column): string
     {
         $table = GeneratorUtils::pluralSnakeCase($table);
-        $column = GeneratorUtils::singularSnakeCase($column);
+        $column = Str::of($column)->snake()->toString();
 
         $rule = self::RULE_EMAIL->value.self::RULE_UNIQUE_OPEN->value."'$table', column: '$column'".self::RULE_IMAGE_AND_UNIQUE_CLOSE->value;
 

@@ -158,19 +158,47 @@ class RequestGenerator
     }
 
     /**
-     * Build mimes validation string.
+     * Build mimes validation string. Uses the `file` rule so the value must be an
+     * uploaded file, `mimetypes` (real MIME sniffing, works for docx/xlsx which
+     * are ZIP containers and fail the `mimes` extension guess), and `max` for the
+     * size limit in kilobytes. The old `'size:X'` string meant an exact file size
+     * and rejected every real upload.
      *
      * @param  array<string, mixed>  $request
      */
     protected function buildMimesValidation(string $validation, array $request, int $index): string
     {
         // The web form and the command both send one comma separated string per row.
-        $mimes = is_array($request['mimes'][$index])
+        $extensions = is_array($request['mimes'][$index])
             ? implode(',', $request['mimes'][$index])
-            : $request['mimes'][$index];
-        $size = $request['files_sizes'][$index];
+            : (string) $request['mimes'][$index];
+        $size = $request['files_sizes'][$index] ?? config('generator.file.size_max', 1024);
 
-        return $validation."'mimes:$mimes', 'size:$size', ";
+        $mimeTypes = implode(',', array_map(
+            static fn (string $extension): string => self::mimeTypeForExtension(trim($extension)),
+            explode(',', $extensions)
+        ));
+
+        return $validation."'file', 'mimetypes:$mimeTypes', 'max:$size', ";
+    }
+
+    /**
+     * Best-effort MIME type for a file extension. Unknown extensions fall back to
+     * the extension itself so Laravel's `mimetypes` rule still receives something.
+     */
+    protected static function mimeTypeForExtension(string $extension): string
+    {
+        return match (strtolower($extension)) {
+            'pdf' => 'application/pdf',
+            'doc' => 'application/msword',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'xls' => 'application/vnd.ms-excel',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'csv' => 'text/csv',
+            'txt' => 'text/plain',
+            'zip' => 'application/zip',
+            default => $extension,
+        };
     }
 
     /**

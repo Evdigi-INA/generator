@@ -126,10 +126,11 @@ class ModelGenerator
                 case 'file':
                     $disk = config(key: 'generator.image.disk') ?? 'storage.public';
                     $fieldPascalUpper = strtoupper(GeneratorUtils::pascalCase(string: $field));
-                    $imageConstants .= "    public const {$fieldPascalUpper}_PATH = '".GeneratorUtils::pluralKebabCase(string: $field)."';\n";
+                    $fieldFolder = str(string: $field)->kebab()->lower()->toString();
+                    $imageConstants .= "    public const {$fieldPascalUpper}_PATH = '{$fieldFolder}';\n";
                     $castImages .= GeneratorUtils::replaceStub(replaces: [
                         'fieldCamelCase' => str(string: $field)->camel(),
-                        'path' => GeneratorUtils::pluralKebabCase(string: $field),
+                        'path' => $fieldFolder,
                         'disk' => $disk,
                         'defaultImage' => config(key: 'generator.image.default', default: 'https://placehold.co/300?text=No+Image+Available'),
                         'fieldSnakeCase' => str()->snake($field),
