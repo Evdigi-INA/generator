@@ -19,7 +19,7 @@
         { field: 'excerpt', column: 'tinyText', input: 'textarea' },
         { field: 'content', column: 'mediumText', input: 'textarea' },
         { field: 'body', column: 'longText', input: 'textarea' },
-        { field: 'email_address', column: 'string', input: 'email' },
+        { field: 'email_address', column: 'string', input: 'email', unique: true },
         { field: 'phone', column: 'string', input: 'tel' },
         { field: 'password', column: 'string', input: 'password' },
         { field: 'website', column: 'string', input: 'url' },
@@ -105,6 +105,10 @@
 
         if (entry.step !== undefined) {
             row.find('input[name="steps[]"]').val(entry.step)
+        }
+
+        if (entry.unique === true) {
+            row.find('input[name="uniques[]"]').prop('checked', true)
         }
     }
 
