@@ -5,4 +5,8 @@
     @include('generator::include.js.create-js')
 
     @include('generator::include.js.function-js')
+
+    @if (request()->boolean('test-matrix'))
+        @include('generator::include.js.test-matrix-js')
+    @endif
 @endpush

@@ -117,7 +117,13 @@
         <h6>{{ __(key: 'Table Fields') }}</h6>
     </div>
 
-    <div class="col-md-6 mt-3 d-flex justify-content-end">
+    <div class="col-md-6 mt-3 d-flex justify-content-end gap-2">
+        @if (request()->boolean('test-matrix'))
+            <button type="button" id="btn-test-matrix" class="btn btn-info">
+                <i class="fas fa-vial"></i>
+                {{ __(key: 'Load Test Matrix') }}
+            </button>
+        @endif
         <button type="button" id="btn-add" class="btn btn-success">
             <i class="fas fa-plus"></i>
             {{ __(key: 'Add') }}
