@@ -223,15 +223,37 @@ class FormViewGenerator
         );
 
         return match ($request['input_types'][$index]) {
-            'datetime-local', 'date', 'time', 'week', 'month' => $this->handleDateTimeFields(
+            'datetime-local', 'date', 'time' => $this->handleDateTimeFields(
                 inputType: $request['input_types'][$index],
                 field: $field,
                 modelNameSingularCamelCase: $modelNameSingularCamelCase,
                 required: $request['requireds'][$index],
                 defaultValue: $request['default_values'][$index]
             ),
+            // week/month on non-date columns are raw strings (no date cast),
+            // so the edit form must print them verbatim instead of ->format().
+            'week', 'month' => $request['column_types'][$index] === 'date'
+                ? $this->handleDateTimeFields(
+                    inputType: $request['input_types'][$index],
+                    field: $field,
+                    modelNameSingularCamelCase: $modelNameSingularCamelCase,
+                    required: $request['requireds'][$index],
+                    defaultValue: $request['default_values'][$index]
+                )
+                : $this->setInputTypeTemplate(
+                    field: $field,
+                    request: [
+                        'input_types' => $request['input_types'][$index],
+                        'requireds' => $request['requireds'][$index],
+                    ],
+                    formatValue: $this->getFormattedValue(
+                        defaultValue: $request['default_values'][$index],
+                        modelNameSingularCamelCase: $modelNameSingularCamelCase,
+                        fieldSnakeCase: $fieldSnakeCase
+                    )
+                ),
             'textarea' => $this->generateTextareaInput(field: $field, modelNameSingularCamelCase: $modelNameSingularCamelCase, required: $request['requireds'][$index], defaultValue: $request['default_values'][$index]),
-            'file' => $this->generateFileInput(field: $field, modelNameSingularCamelCase: $modelNameSingularCamelCase, required: $request['requireds'][$index], defaultValue: $request['default_values'][$index]),
+            'file' => $this->generateFileInput(request: $request, index: $index, field: $field, modelNameSingularCamelCase: $modelNameSingularCamelCase, required: $request['requireds'][$index], defaultValue: $request['default_values'][$index]),
             'range' => $this->generateRangeInput(field: $field, required: $request['requireds'][$index], min: $request['min_lengths'][$index], max: $request['max_lengths'][$index], step: $request['steps'][$index], defaultValue: $request['default_values'][$index]),
             'hidden' => $this->generateHiddenInput(fieldSnakeCase: $fieldSnakeCase, defaultValue: $request['default_values'][$index]),
             'password' => $this->generatePasswordInput(field: $field, modelNameSingularCamelCase: $modelNameSingularCamelCase, required: $request['requireds'][$index]),
@@ -350,7 +372,7 @@ class FormViewGenerator
      */
     protected function generateRadioInput(string $field, array $options, string $required, string $modelNameSingularCamelCase): string
     {
-        $result = "\t<div class=\"col-md-6\">\n\t<label>".GeneratorUtils::cleanUcWords(string: $field)."</label>\n";
+        $result = "\t<div class=\"col-md-6\">\n\t<p class=\"mb-1\">".GeneratorUtils::cleanUcWords(string: $field)."</p>\n";
 
         foreach ($options as $value) {
             $result .= GeneratorUtils::replaceStub(
@@ -469,12 +491,21 @@ class FormViewGenerator
     /**
      * Generate a file input with validation for a given model attribute.
      *
-     * This method generates a file input field with validation for a given
-     * model attribute. It applies necessary transformations to the field name
-     * and model name to fit the required template format.
+     * Image files (file_types=image) keep the image preview, other files
+     * (file_types=mimes) get a download link instead so a PDF or DOCX is
+     * never rendered inside an <img> tag.
+     *
+     * @param  array<string, mixed>  $request
      */
-    protected function generateFileInput(string $field, string $modelNameSingularCamelCase, string $required, ?string $defaultValue): string
+    protected function generateFileInput(array $request, int $index, string $field, string $modelNameSingularCamelCase, string $required, ?string $defaultValue): string
     {
+        $rawMimes = $request['mimes'][$index] ?? '';
+        $extensions = is_array($rawMimes) ? implode(',', $rawMimes) : (string) $rawMimes;
+        $accept = implode(',', array_map(
+            static fn (string $extension): string => '.'.ltrim(trim($extension), '.'),
+            explode(',', $extensions)
+        ));
+
         return GeneratorUtils::replaceStub(
             replaces: [
                 'modelCamelCase' => $modelNameSingularCamelCase,
@@ -484,8 +515,11 @@ class FormViewGenerator
                 'nullable' => $required == 'yes' ? ' {{ isset($'.$modelNameSingularCamelCase."?->id) ? '' : ' required' }}" : '',
                 'fieldKebabCase' => $this->getFieldKebabCase(field: $field),
                 'defaultImage' => config(key: 'generator.image.default', default: $defaultValue),
+                'accept' => $accept !== '.' ? $accept : '.pdf,.doc,.docx,.xls,.xlsx',
             ],
-            stubName: 'views/forms/image'
+            stubName: ($request['file_types'][$index] ?? 'image') === 'image'
+                ? 'views/forms/image'
+                : 'views/forms/file'
         );
     }
 

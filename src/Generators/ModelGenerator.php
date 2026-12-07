@@ -59,9 +59,12 @@ class ModelGenerator
 
             switch ($columnType) {
                 case 'date':
-                    if ($inputType == 'month' && ! $isRawWeekMonth) {
-                        $castFormat = config(key: 'generator.format.month') ? config(key: 'generator.format.month') : 'm/Y';
-                        $casts .= "'".str()->snake($field)."' => 'date:$castFormat', ";
+                    // A date column with a month input stores and submits 'Y-m',
+                    // but must still parse as a real date in the database, so a
+                    // single date:Y-m cast lives here (the input_types switch
+                    // below must not add a second one).
+                    if ($inputType == 'month') {
+                        $casts .= "'".str()->snake($field)."' => 'date:Y-m', ";
                     } elseif ($inputType != 'month') {
                         $dateFormat = config(key: 'generator.format.date') ?? 'd/m/Y';
                         $casts .= "'".str()->snake($field)."' => 'date:$dateFormat', ";
@@ -129,7 +132,13 @@ class ModelGenerator
 
             switch ($inputType) {
                 case 'month':
-                    if (! $isRawWeekMonth) {
+                    // The date:Y-m cast for a date column already lives in the
+                    // column_types switch above; only non-date columns need one
+                    // here (and raw string months on char/string need none).
+                    if ($isRawWeekMonth) {
+                        break;
+                    }
+                    if ($columnType !== 'date') {
                         $castFormat = config(key: 'generator.format.month') ? config(key: 'generator.format.month') : 'm/Y';
                         $casts .= "'".str()->snake($field)."' => 'date:$castFormat', ";
                     }

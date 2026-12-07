@@ -33,7 +33,7 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <input type="number" name="min_lengths[]" class="form-control form-min-lengths" min="1"
+                                <input type="number" name="min_lengths[]" class="form-control form-min-lengths" min="0"
                                     placeholder="Min Length">
                             </div>
                         </div>
@@ -271,6 +271,7 @@
                 <option value="tel">Telephone</option>
                 <option value="url">Url</option>
                 <option value="week">Week</option>
+                <option value="month">Month</option>
                 <option value="color">Color</option>
                 <option value="search">Search</option>
                 <option value="file">File</option>

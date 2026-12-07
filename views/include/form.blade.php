@@ -117,17 +117,24 @@
         <h6>{{ __(key: 'Table Fields') }}</h6>
     </div>
 
-    <div class="col-md-6 mt-3 d-flex justify-content-end gap-2">
-        @if (request()->boolean('test-matrix'))
-            <button type="button" id="btn-test-matrix" class="btn btn-info">
-                <i class="fas fa-vial"></i>
-                {{ __(key: 'Load Test Matrix') }}
+    <div class="col-md-6 mt-3">
+        <div class="d-flex justify-content-end gap-2">
+            @if (request()->boolean('test-matrix'))
+                <button type="button" id="btn-test-matrix" class="btn btn-info">
+                    <i class="fas fa-vial"></i>
+                    {{ __(key: 'Load Test Matrix') }}
+                </button>
+            @endif
+            <button type="button" id="btn-add" class="btn btn-success">
+                <i class="fas fa-plus"></i>
+                {{ __(key: 'Add') }}
             </button>
+        </div>
+        @if (request()->boolean('test-matrix'))
+            <small class="d-block text-end text-muted mt-1">
+                {{ __(key: 'Loads 46 sample fields covering every column/input combination and checks all add-ons for generator testing.') }}
+            </small>
         @endif
-        <button type="button" id="btn-add" class="btn btn-success">
-            <i class="fas fa-plus"></i>
-            {{ __(key: 'Add') }}
-        </button>
     </div>
         </div>
     </div>
@@ -175,13 +182,13 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <input type="number" name="min_lengths[]" class="form-control form-min-lengths"
-                                        min="1" placeholder="Min Length">
+                                        min="0" placeholder="Min Length">
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <input type="number" name="max_lengths[]" class="form-control form-max-lengths"
-                                        min="1" placeholder="Max Length">
+                                        min="0" placeholder="Max Length">
                                 </div>
                             </div>
                         </div>

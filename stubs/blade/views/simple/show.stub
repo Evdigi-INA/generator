@@ -30,7 +30,8 @@
                             </table>
                         </div>
 
-                        <a href="{{ route('{{modelNamePluralKebabCase}}.index') }}" class="btn btn-secondary">{{ __(key: 'Back') }}</a>
+                        <a href="{{ route('{{modelNamePluralKebabCase}}.index') }}" class="btn btn-secondary me-2"><i class="bi bi-arrow-left"></i> {{ __(key: 'Back') }}</a>
+                        <a href="{{ route('{{modelNamePluralKebabCase}}.edit', ${{modelNameSingularCamelCase}}) }}" class="btn btn-primary"><i class="bi bi-pencil"></i> {{ __(key: 'Edit') }}</a>
                     </div>
                 </div>
             </div>

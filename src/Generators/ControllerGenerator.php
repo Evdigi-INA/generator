@@ -142,7 +142,21 @@ class ControllerGenerator
         $updateDataAction = "\${$modelNameSingularCamelCase}->update(attributes: \$request->validated());";
         $requestValidatedAttr = '';
 
-        if (in_array(needle: 'password', haystack: $request['input_types']) || in_array(needle: 'month', haystack: $request['input_types'])) {
+        /**
+         * Only date columns need the Y-m value expanded to a full date;
+         * char/string month columns keep the raw 'Y-m' string as-is.
+         */
+        $hasDateMonth = false;
+
+        foreach ($request['input_types'] as $i => $input) {
+            if ($input == 'month' && ($request['column_types'][$i] ?? null) === 'date') {
+                $hasDateMonth = true;
+
+                break;
+            }
+        }
+
+        if (in_array(needle: 'password', haystack: $request['input_types']) || $hasDateMonth) {
             /**
              * * will generate something like:
              *
@@ -184,7 +198,7 @@ class ControllerGenerator
          * by default will get an error, cause invalid format.
          */
         $inputMonths = '';
-        if (in_array(needle: 'month', haystack: $request['input_types'])) {
+        if ($hasDateMonth) {
             if (! in_array(needle: 'password', haystack: $request['input_types'])) {
                 /**
                  * don't concat string if any input type password, cause already concat ahead.
@@ -193,11 +207,14 @@ class ControllerGenerator
             }
 
             foreach ($request['input_types'] as $i => $input) {
-                if ($input == 'month') {
+                if ($input == 'month' && ($request['column_types'][$i] ?? null) === 'date') {
                     /**
                      * will generate something like:
                      *
                      * $validated['month'] = $request->month ? \Carbon\Carbon::createFromFormat('Y-m', $request->month)->toDateTimeString() : null;
+                     *
+                     * Only date columns need the Y-m value expanded to a full date;
+                     * char/string month columns keep the raw 'Y-m' string as-is.
                      */
                     $inputMonths .= "\t\t\$validated['".str($request['fields'][$i])->snake()."'] = \$request->".str($request['fields'][$i])->snake()." ? \Carbon\Carbon::createFromFormat(format: 'Y-m', time: \$request->".str($request['fields'][$i])->snake().")->toDateTimeString() : null;\n";
                 }

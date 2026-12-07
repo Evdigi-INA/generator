@@ -19,6 +19,7 @@ class MakeCrudCommand extends Command
         {--tests : Generate Pest feature tests}
         {--seeders : Generate a seeder with one sample row}
         {--export : Generate an Excel export action and route}
+        {--test-matrix : Fill all fields with the same 46 sample columns used by the web Load Test Matrix button}
     ';
 
     /**
@@ -126,21 +127,24 @@ class MakeCrudCommand extends Command
     {
         $this->assertValidModelName($model);
 
-        $fieldString = $this->option('fields') ?? '';
-        $this->assertValidFieldString($fieldString);
-
-        $fields = $this->parseFields($fieldString);
+        if ($this->option('test-matrix')) {
+            $fields = $this->testMatrixFields();
+        } else {
+            $fieldString = $this->option('fields') ?? '';
+            $this->assertValidFieldString($fieldString);
+            $fields = $this->parseFields($fieldString);
+        }
 
         return [
             'model' => $model,
             'generate_type' => GeneratorType::ALL->value,
             'is_simple_generator' => true,
             'generate_variant' => $this->option('variant'),
-            'soft_delete' => $this->option('soft-deletes'),
-            'generate_tests' => $this->option('tests'),
+            'soft_delete' => $this->option('soft-deletes') || $this->option('test-matrix'),
+            'generate_tests' => $this->option('tests') || $this->option('test-matrix'),
             'generate_factory' => 'on',
-            'generate_seeder' => $this->option('seeders') ? 'on' : null,
-            'generate_export' => $this->option('export') ? 'on' : null,
+            'generate_seeder' => $this->option('seeders') || $this->option('test-matrix') ? 'on' : null,
+            'generate_export' => $this->option('export') || $this->option('test-matrix') ? 'on' : null,
             'fields' => $fields['fields'],
             'column_types' => $fields['column_types'],
             'input_types' => $fields['input_types'],
@@ -159,6 +163,108 @@ class MakeCrudCommand extends Command
             'steps' => $fields['steps'],
             'default_values' => $fields['default_values'],
         ];
+    }
+
+    /**
+     * The same 46 sample columns the web Load Test Matrix button fills,
+     * expressed in the --fields string format so both paths stay in sync.
+     * Keep this list in step with views/include/js/test-matrix-js.blade.php.
+     *
+     * @return array<string, mixed>
+     */
+    private function testMatrixFields(): array
+    {
+        /** @var array<int, array{0: string, 1: string, 2: string, 3: array<string, string>}> $rows */
+        $rows = [
+            ['name_text', 'string', 'text', ['required' => 'yes']],
+            ['name_textarea', 'string', 'textarea', []],
+            ['email_address', 'string', 'email', ['unique' => '1']],
+            ['phone_tel', 'string', 'tel', []],
+            ['secret_password', 'string', 'password', []],
+            ['website_url', 'string', 'url', []],
+            ['keyword_search', 'string', 'search', []],
+            ['photo_image', 'string', 'file', ['fileType' => 'image', 'fileSize' => '2048']],
+            ['document_file', 'string', 'file', ['fileType' => 'mimes', 'mimes' => 'pdf,docx', 'fileSize' => '1024']],
+            ['token_hidden', 'string', 'hidden', []],
+            ['skipped_noinput', 'string', 'no-input', []],
+            ['bio_text', 'text', 'textarea', []],
+            ['bio_text_single', 'text', 'text', []],
+            ['code_char', 'char', 'text', ['maxLength' => '10']],
+            ['color_char', 'char', 'color', []],
+            ['week_char', 'char', 'week', []],
+            ['month_char', 'char', 'month', []],
+            ['excerpt_tiny', 'tinyText', 'textarea', []],
+            ['content_medium', 'mediumText', 'textarea', []],
+            ['body_long', 'longText', 'textarea', []],
+            ['status_select', 'enum', 'select', ['options' => 'draft|published|archived']],
+            ['status_radio', 'enum', 'radio', ['options' => 'a|b|c']],
+            ['status_datalist', 'enum', 'datalist', ['options' => 'x|y|z']],
+            ['flag_select', 'boolean', 'select', []],
+            ['flag_radio', 'boolean', 'radio', []],
+            ['flag_datalist', 'boolean', 'datalist', []],
+            ['graduation_select', 'year', 'select', []],
+            ['intake_datalist', 'year', 'datalist', []],
+            ['user_select', 'foreignId', 'select', ['constrain' => 'User', 'onUpdate' => '1', 'onDelete' => '1']],
+            ['editor_datalist', 'foreignId', 'datalist', ['constrain' => 'User', 'onUpdate' => '0', 'onDelete' => '3']],
+            ['qty_number', 'integer', 'number', []],
+            ['qty_range', 'integer', 'range', ['minLength' => '1', 'maxLength' => '100', 'step' => '5']],
+            ['qty_hidden', 'integer', 'hidden', []],
+            ['qty_skip', 'integer', 'no-input', []],
+            ['stock_tiny', 'tinyInteger', 'number', []],
+            ['stock_range', 'tinyInteger', 'range', ['minLength' => '0', 'maxLength' => '10', 'step' => '1']],
+            ['rank_medium', 'mediumInteger', 'number', []],
+            ['views_big', 'bigInteger', 'number', []],
+            ['price_decimal', 'decimal', 'number', []],
+            ['score_double', 'double', 'number', []],
+            ['rating_float', 'float', 'number', []],
+            ['ratio_hidden', 'float', 'hidden', []],
+            ['born_date', 'date', 'date', []],
+            ['born_month', 'date', 'month', []],
+            ['alarm_time', 'time', 'time', []],
+            ['event_at', 'dateTime', 'datetime-local', []],
+        ];
+
+        $fields = [
+            'fields' => [],
+            'column_types' => [],
+            'input_types' => [],
+            'requireds' => [],
+            'uniques' => [],
+            'select_options' => [],
+            'constrains' => [],
+            'foreign_ids' => [],
+            'on_update_foreign' => [],
+            'on_delete_foreign' => [],
+            'min_lengths' => [],
+            'max_lengths' => [],
+            'mimes' => [],
+            'files_sizes' => [],
+            'file_types' => [],
+            'steps' => [],
+            'default_values' => [],
+        ];
+
+        foreach ($rows as [$field, $column, $input, $extra]) {
+            $fields['fields'][] = $field;
+            $fields['column_types'][] = $column;
+            $fields['input_types'][] = $input;
+            $fields['requireds'][] = $extra['required'] ?? 'no';
+            $fields['uniques'][] = $extra['unique'] ?? null;
+            $fields['select_options'][] = $extra['options'] ?? null;
+            $fields['constrains'][] = $extra['constrain'] ?? null;
+            $fields['foreign_ids'][] = null;
+            $fields['on_update_foreign'][] = $extra['onUpdate'] ?? null;
+            $fields['on_delete_foreign'][] = $extra['onDelete'] ?? null;
+            $fields['min_lengths'][] = $extra['minLength'] ?? null;
+            $fields['max_lengths'][] = $extra['maxLength'] ?? null;
+            $fields['mimes'][] = $extra['mimes'] ?? null;
+            $fields['files_sizes'][] = $extra['fileSize'] ?? null;
+            $fields['file_types'][] = $extra['fileType'] ?? null;
+            $fields['steps'][] = $extra['step'] ?? null;
+            $fields['default_values'][] = null;
+        }
+
+        return $fields;
     }
 
     /**

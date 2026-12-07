@@ -71,6 +71,17 @@ class FactoryGenerator
             return $byInput;
         }
 
+        // A range input with min/max must stay inside its own bounds, or the
+        // generated test payload fails the between rule most of the time.
+        if (($request['input_types'][$index] ?? '') === 'range') {
+            $min = $request['min_lengths'][$index] ?? null;
+            $max = $request['max_lengths'][$index] ?? null;
+
+            if ($min !== null && $min !== '' && $max !== null && $max !== '') {
+                return '$this->faker->numberBetween('.(int) $min.', '.(int) $max.')';
+            }
+        }
+
         $value = match ($request['column_types'][$index] ?? 'string') {
             'integer', 'tinyInteger', 'mediumInteger', 'bigInteger' => '$this->faker->numberBetween(1, 100)',
             'decimal', 'double', 'float' => '$this->faker->randomFloat(2, 1, 1000)',

@@ -89,6 +89,8 @@ class ShowViewGenerator
 
         if (isset($request['file_types'][$i]) && $request['file_types'][$i] === 'image') {
             $row .= $this->generateImageRow(field: $field, model: $model, fieldUcWords: $fieldUcWords);
+        } elseif ($request['input_types'][$i] === 'file') {
+            $row .= $this->generateFileRow(field: $field, model: $model, fieldUcWords: $fieldUcWords);
         } else {
             $row .= match ($request['column_types'][$i]) {
                 'foreignId' => $this->generateForeignIdRow(request: $request, i: $i, modelName: $modelName),
@@ -142,6 +144,21 @@ class ShowViewGenerator
                 'modelCamelCase' => GeneratorUtils::singularCamelCase($model),
             ],
             stubName: 'views/show/image'
+        );
+    }
+
+    /**
+     * Generate a row for non-image file fields (PDF, DOCX, ...).
+     */
+    private function generateFileRow(string $field, string $model, string $fieldUcWords): string
+    {
+        return GeneratorUtils::replaceStub(
+            replaces: [
+                'fieldUcWords' => $fieldUcWords,
+                'fieldSnakeCase' => str($field)->snake()->toString(),
+                'modelCamelCase' => GeneratorUtils::singularCamelCase($model),
+            ],
+            stubName: 'views/show/file'
         );
     }
 

@@ -71,11 +71,18 @@ class MigrationGenerator
             $setFields .= ')';
 
             if (($request['requireds'][$i] ?? null) != 'yes') {
-                /**
-                 * will generate something like:
-                 * $table->string('name', 30)->nullable() or $table->string('name')->nullable()
-                 */
-                $setFields .= '->nullable()';
+                // A foreign key with onDelete=null gets its ->nullable() from the
+                // FK block below, so skip it here to avoid a duplicate.
+                $isNullableForeign = $columnType == 'foreignId'
+                    && (int) ($request['on_delete_foreign'][$i] ?? null) === ActionForeign::NULL->value;
+
+                if (! $isNullableForeign) {
+                    /**
+                     * will generate something like:
+                     * $table->string('name', 30)->nullable() or $table->string('name')->nullable()
+                     */
+                    $setFields .= '->nullable()';
+                }
             }
 
             $defaultValue = $request['default_values'][$i] ?? null;

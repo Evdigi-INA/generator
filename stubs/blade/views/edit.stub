@@ -49,3 +49,5 @@
         </section>
     </div>
 @endsection
+
+{{imagePreviewJs}}

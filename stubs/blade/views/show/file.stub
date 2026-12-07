@@ -1,0 +1,10 @@
+                                    <tr>
+                                        <td class="fw-bold">{{ __(key: '{{fieldUcWords}}') }}</td>
+                                        <td>
+                                            @isset(${{modelCamelCase}}->{{fieldSnakeCase}})
+                                                <a href="{{ ${{modelCamelCase}}->{{fieldSnakeCase}} }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                                                    <i class="bi bi-file-earmark-arrow-down"></i> {{ __(key: 'View current file') }}
+                                                </a>
+                                            @endisset
+                                        </td>
+                                    </tr>

@@ -272,7 +272,9 @@ class RequestGenerator
      */
     protected function addUniqueValidation(string $validation, array $request, string $model, int $index, string $field): string
     {
-        if (! empty($request['uniques'][$index])) {
+        // Email inputs already carry Rule::unique() from buildUniqueRule(), so a
+        // checked unique box must not add a second plain rule without ignore().
+        if (! empty($request['uniques'][$index]) && ($request['input_types'][$index] ?? null) !== 'email') {
             $tableName = GeneratorUtils::pluralSnakeCase($model);
 
             return $validation."'unique:{$tableName},".str($field)->snake()."', ";
@@ -352,7 +354,7 @@ class RequestGenerator
         $table = GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($request['model'], 'default'));
 
         foreach ($request['uniques'] ?? [] as $index => $unique) {
-            if (empty($unique) || ($request['input_types'][$index] ?? null) === 'email') {
+            if (empty($unique)) {
                 continue;
             }
 
@@ -396,8 +398,7 @@ class RequestGenerator
     {
         foreach ($request['input_types'] as $index => $input) {
             if (
-                isset($request['file_types'][$index]) &&
-                $request['file_types'][$index] == 'image' &&
+                $input === 'file' &&
                 $request['requireds'][$index] == 'yes'
             ) {
                 $validations = str_replace(

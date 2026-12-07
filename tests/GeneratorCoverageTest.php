@@ -17,7 +17,9 @@ use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use EvdigiIna\Generator\Generators\TestGenerator;
 use EvdigiIna\Generator\Generators\ViewComposerGenerator;
 use EvdigiIna\Generator\Generators\Views\CreateViewGenerator;
+use EvdigiIna\Generator\Generators\Views\EditViewGenerator;
 use EvdigiIna\Generator\Generators\Views\FormViewGenerator;
+use EvdigiIna\Generator\Generators\Views\ShowViewGenerator;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
@@ -256,6 +258,200 @@ return [
             $this->assertStringContainsString('use Illuminate\Database\Eloquent\Builder as EloquentBuilder;', $contents);
             $this->assertStringContainsString('use Illuminate\Database\Eloquent\Relations\Relation;', $contents);
             $this->assertStringNotContainsString('Illuminate\Contracts\Database\Eloquent\Builder', $contents);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[Test]
+    public function it_keeps_mimes_files_optional_and_email_unique_on_update(): void
+    {
+        $storePath = app_path('Http/Requests/CoverageDocs/StoreCoverageDocRequest.php');
+        $updatePath = app_path('Http/Requests/CoverageDocs/UpdateCoverageDocRequest.php');
+        $dir = app_path('Http/Requests/CoverageDocs');
+
+        try {
+            (new RequestGenerator)->generate([
+                'model' => 'CoverageDoc',
+                'fields' => ['email_address', 'attachment'],
+                'column_types' => ['string', 'string'],
+                'input_types' => ['email', 'file'],
+                'file_types' => [null, 'mimes'],
+                'files_sizes' => [null, '1024'],
+                'mimes' => [null, 'pdf,docx'],
+                'requireds' => ['yes', 'yes'],
+                'uniques' => [1, null],
+                'select_options' => [null, null],
+                'constrains' => [null, null],
+            ]);
+
+            $update = $this->readFile($updatePath);
+
+            // A checked unique box on an email input must not add a second plain
+            // unique rule: Rule::unique()->ignore() already handles the check.
+            $this->assertStringNotContainsString("'unique:coverage_docs,email_address'", $update);
+            $this->assertStringContainsString('->ignore(', $update);
+
+            // A required non-image file becomes optional on update so edits
+            // keep the stored file when no new upload is attached.
+            $this->assertStringContainsString("'attachment' => ['nullable'", $update);
+            $this->assertStringContainsString("'attachment' => ['required'", $this->readFile($storePath));
+        } finally {
+            @unlink($storePath);
+            @unlink($updatePath);
+
+            if (is_dir($dir)) {
+                @rmdir($dir);
+            }
+        }
+    }
+
+    #[Test]
+    public function it_converts_only_date_month_columns_to_a_full_date_in_the_controller(): void
+    {
+        $model = 'MonthConvert'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralPascalCase(string: $model);
+        $path = app_path("Http/Controllers/{$model}Controller.php");
+        @unlink($path);
+
+        try {
+            (new ControllerGenerator)->generate([
+                'model' => $model,
+                'fields' => ['label', 'month_note', 'born'],
+                'column_types' => ['char', 'string', 'date'],
+                'input_types' => ['month', 'month', 'month'],
+                'requireds' => ['no', 'no', 'no'],
+                'generate_type' => GeneratorType::ALL->value,
+                'generate_variant' => GeneratorVariant::DEFAULT->value,
+            ]);
+
+            $controller = $this->readFile($path);
+
+            $this->assertStringNotContainsString("\$validated['label']", $controller);
+            $this->assertStringNotContainsString("\$validated['month_note']", $controller);
+            $this->assertStringContainsString("\$validated['born']", $controller);
+            $this->assertStringContainsString('toDateTimeString', $controller);
+        } finally {
+            @unlink($path);
+            @unlink(app_path("Http/Requests/{$plural}/Store{$model}Request.php"));
+            @unlink(app_path("Http/Requests/{$plural}/Update{$model}Request.php"));
+            @rmdir(app_path("Http/Requests/{$plural}"));
+        }
+    }
+
+    #[Test]
+    public function it_bypasses_cast_sensitive_fields_in_the_test_payload(): void
+    {
+        $model = 'CastBypass'.random_int(100000, 999999);
+        $path = base_path("tests/Feature/{$model}Test.php");
+        @unlink($path);
+
+        try {
+            (new TestGenerator)->generate([
+                'model' => $model,
+                'fields' => ['secret', 'doc', 'start_week', 'start_month', 'alarm', 'starts_at', 'stock'],
+                'column_types' => ['string', 'string', 'char', 'char', 'time', 'dateTime', 'tinyInteger'],
+                'input_types' => ['password', 'file', 'week', 'month', 'time', 'datetime-local', 'range'],
+                'requireds' => ['yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes'],
+                'uniques' => [null, null, null, null, null, null, null],
+                'file_types' => [null, 'mimes', null, null, null, null, null],
+                'mimes' => [null, 'pdf,docx', null, null, null, null, null],
+                'files_sizes' => [null, '1024', null, null, null, null, null],
+                'min_lengths' => [null, null, null, null, null, null, 0],
+                'max_lengths' => [null, null, null, null, null, null, 10],
+                'constrains' => [null, null, null, null, null, null, null],
+                'generate_factory' => true,
+                'generate_tests' => true,
+            ]);
+
+            $contents = $this->readFile($path);
+
+            // Password uses a literal plus confirmation, file mimes carry the
+            // real MIME, and cast-sensitive fields use faker literals instead
+            // of make()->only() (the model cast would corrupt them).
+            $this->assertStringContainsString("\$payload['secret'] = 'password123';", $contents);
+            $this->assertStringContainsString("\$payload['secret_confirmation'] = 'password123';", $contents);
+            $this->assertStringContainsString("UploadedFile::fake()->create('doc.pdf', 100, 'application/pdf')", $contents);
+            $this->assertStringContainsString("\$payload['alarm'] = fake()->dateTime()->format('H:i');", $contents);
+            $this->assertStringContainsString("\$payload['starts_at'] = fake()->dateTime()->format('Y-m-d\\TH:i');", $contents);
+            // The secret must not ride along inside make()->only([...]); it is
+            // assigned as a literal above (the validation-error list still
+            // names it, so the check targets the only([...]) clause only).
+            $this->assertDoesNotMatchRegularExpression("/only\\(\\[[^\\]]*'secret'/", $contents);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[Test]
+    public function it_casts_a_date_month_column_once_with_the_input_format(): void
+    {
+        $model = 'DateMonthCast'.random_int(100000, 999999);
+        $path = app_path("Models/{$model}.php");
+        @unlink($path);
+
+        try {
+            (new ModelGenerator)->generate([
+                'model' => $model,
+                'fields' => ['label', 'born'],
+                'column_types' => ['char', 'date'],
+                'input_types' => ['month', 'month'],
+            ]);
+
+            $contents = $this->readFile($path);
+
+            $this->assertSame(1, substr_count($contents, "'born' => 'date:Y-m'"));
+            $this->assertStringNotContainsString("'label' => 'date:", $contents);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[Test]
+    public function it_respects_range_bounds_in_the_factory(): void
+    {
+        $model = 'RangeBound'.random_int(100000, 999999);
+        $path = base_path("database/factories/{$model}Factory.php");
+        @unlink($path);
+
+        try {
+            (new FactoryGenerator)->generate([
+                'model' => $model,
+                'fields' => ['stock'],
+                'column_types' => ['tinyInteger'],
+                'input_types' => ['range'],
+                'min_lengths' => [0],
+                'max_lengths' => [10],
+                'generate_factory' => true,
+            ]);
+
+            $this->assertStringContainsString("'stock' => \$this->faker->numberBetween(0, 10)", $this->readFile($path));
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[Test]
+    public function it_maps_char_week_and_month_columns_as_raw_strings_in_the_export(): void
+    {
+        $path = app_path('Exports/MatrixProbesExport.php');
+        @unlink($path);
+
+        try {
+            (new ExportExcelGenerator)->generate([
+                'model' => 'matrix-probe',
+                'fields' => ['week_char', 'month_char', 'event_at'],
+                'column_types' => ['char', 'char', 'dateTime'],
+                'input_types' => ['week', 'month', 'datetime-local'],
+                'constrains' => [null, null, null],
+                'generate_export' => 'on',
+            ]);
+
+            $contents = $this->readFile($path);
+
+            $this->assertStringContainsString('$row->week_char,', $contents);
+            $this->assertStringContainsString('$row->month_char,', $contents);
+            $this->assertStringNotContainsString("?->format('Y-\WW')", $contents);
         } finally {
             @unlink($path);
         }
@@ -868,6 +1064,176 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             $this->assertStringNotContainsString('? {{ $', $contents);
         } finally {
             @unlink($viewFile);
+            @rmdir(resource_path("views/$plural/include"));
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
+
+    #[Test]
+    public function it_renders_char_week_and_month_inputs_as_raw_values_in_the_form(): void
+    {
+        $name = 'WeekForm'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $viewFile = resource_path("views/$plural/include/form.blade.php");
+
+        try {
+            (new FormViewGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'fields' => ['week_char', 'month_char'],
+                'column_types' => ['char', 'char'],
+                'input_types' => ['week', 'month'],
+                'requireds' => ['yes', 'yes'],
+                'select_options' => [null, null],
+                'min_lengths' => [],
+                'max_lengths' => [],
+                'default_values' => [null, null],
+            ]);
+
+            $contents = $this->readFile($viewFile);
+
+            $this->assertStringContainsString('$'.str($name)->camel()->toString().'->week_char', $contents);
+            $this->assertStringNotContainsString('week_char?->format', $contents);
+            $this->assertStringNotContainsString('month_char?->format', $contents);
+        } finally {
+            @unlink($viewFile);
+            @rmdir(resource_path("views/$plural/include"));
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
+
+    #[Test]
+    public function it_renders_radio_options_inline(): void
+    {
+        $name = 'RadioInline'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $viewFile = resource_path("views/$plural/include/form.blade.php");
+
+        try {
+            (new FormViewGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'fields' => ['status_radio', 'flag_radio'],
+                'column_types' => ['enum', 'boolean'],
+                'input_types' => ['radio', 'radio'],
+                'requireds' => ['yes', 'no'],
+                'select_options' => ['a|b|c', null],
+                'min_lengths' => [],
+                'max_lengths' => [],
+                'default_values' => [null, null],
+            ]);
+
+            $contents = $this->readFile($viewFile);
+
+            $this->assertStringContainsString('form-check form-check-inline', $contents);
+            $this->assertStringContainsString('<p class="mb-1">', $contents);
+            $this->assertStringNotContainsString('form-check mb-2', $contents);
+        } finally {
+            @unlink($viewFile);
+            @rmdir(resource_path("views/$plural/include"));
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
+
+    #[Test]
+    public function it_includes_a_live_image_preview_script_when_the_form_has_an_image_input(): void
+    {
+        $name = 'ImgPrev'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $createFile = resource_path("views/$plural/create.blade.php");
+        $editFile = resource_path("views/$plural/edit.blade.php");
+        $formFile = resource_path("views/$plural/include/form.blade.php");
+
+        try {
+            (new CreateViewGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'input_types' => ['file', 'text'],
+                'file_types' => ['image', null],
+                'generate_variant' => 'full',
+            ]);
+            (new EditViewGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'input_types' => ['file', 'text'],
+                'file_types' => ['image', null],
+            ]);
+            (new FormViewGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'fields' => ['photo_image'],
+                'column_types' => ['string'],
+                'input_types' => ['file'],
+                'file_types' => ['image'],
+                'requireds' => ['yes'],
+                'select_options' => [null],
+                'min_lengths' => [],
+                'max_lengths' => [],
+                'default_values' => [null],
+            ]);
+
+            $create = $this->readFile($createFile);
+            $edit = $this->readFile($editFile);
+            $form = $this->readFile($formFile);
+
+            $this->assertStringContainsString('data-preview-for', $form);
+            $this->assertStringContainsString('FileReader', $create);
+            $this->assertStringContainsString('data-preview-for', $create);
+            $this->assertStringContainsString('FileReader', $edit);
+        } finally {
+            @unlink($createFile);
+            @unlink($editFile);
+            @unlink($formFile);
+            @rmdir(resource_path("views/$plural/include"));
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
+
+    #[Test]
+    public function it_renders_a_download_link_for_non_image_files(): void
+    {
+        $name = 'DocFile'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $formFile = resource_path("views/$plural/include/form.blade.php");
+        $showFile = resource_path("views/$plural/show.blade.php");
+
+        try {
+            (new FormViewGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'fields' => ['photo_image', 'document_file'],
+                'column_types' => ['string', 'string'],
+                'input_types' => ['file', 'file'],
+                'file_types' => ['image', 'mimes'],
+                'mimes' => [null, 'pdf,docx'],
+                'requireds' => ['yes', 'yes'],
+                'select_options' => [null, null],
+                'min_lengths' => [],
+                'max_lengths' => [],
+                'default_values' => [null, null],
+            ]);
+
+            (new ShowViewGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'fields' => ['photo_image', 'document_file'],
+                'column_types' => ['string', 'string'],
+                'input_types' => ['file', 'file'],
+                'file_types' => ['image', 'mimes'],
+            ]);
+
+            $form = $this->readFile($formFile);
+            $show = $this->readFile($showFile);
+
+            $this->assertStringContainsString('photo_image ??', $form);
+            $this->assertStringContainsString('accept="image/*"', $form);
+            $this->assertStringContainsString('document_file', $form);
+            $this->assertStringContainsString('col-md-6 mb-3', $form);
+            $this->assertStringContainsString('accept=".pdf,.docx"', $form);
+            $this->assertStringContainsString("__(key: 'Current File')", $form);
+            $this->assertStringNotContainsString('$'.str($name)->camel()->toString().'?->document_file ??', $form);
+            $this->assertStringContainsString('bi-file-earmark-arrow-down', $show);
+            $this->assertStringContainsString("__(key: 'View current file')", $show);
+            $this->assertStringNotContainsString('basename($', $show);
+            $this->assertStringContainsString('bi-arrow-left', $show);
+            $this->assertStringContainsString(".edit', parameters: $".str($name)->camel()->toString(), $show);
+            $this->assertStringContainsString('bi-pencil', $show);
+        } finally {
+            @unlink($formFile);
+            @unlink($showFile);
             @rmdir(resource_path("views/$plural/include"));
             @rmdir(resource_path("views/$plural"));
         }

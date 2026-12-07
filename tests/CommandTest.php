@@ -217,6 +217,25 @@ class CommandTest extends TestCase
     }
 
     #[Test]
+    public function it_writes_nullable_only_once_for_a_foreign_key_with_null_on_delete(): void
+    {
+        $model = 'NullableFkTest'.(string) random_int(100000, 999999);
+        $table = GeneratorUtils::pluralSnakeCase($model);
+
+        $this->artisanCommand('generator:crud', [
+            'model' => $model,
+            '--fields' => 'editor_id:foreignId:users',
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ]);
+
+        $migration = $this->generatedFile("database/migrations/*_create_{$table}_table.php");
+
+        $this->assertStringContainsString('->nullable()->constrained', $migration);
+        $this->assertStringNotContainsString('->nullable()->nullable()', $migration);
+    }
+
+    #[Test]
     public function it_rejects_an_unknown_column_type_from_the_command(): void
     {
         $this->artisanCommand('generator:crud', [
@@ -225,6 +244,37 @@ class CommandTest extends TestCase
             '--variant' => 'default',
             '--no-interaction' => true,
         ])->expectsOutputToContain('Unknown column type')->assertExitCode(1);
+    }
+
+    #[Test]
+    public function it_generates_the_full_test_matrix_through_the_test_matrix_flag(): void
+    {
+        $model = 'CliMatrixFlag'.(string) random_int(100000, 999999);
+        $table = GeneratorUtils::pluralSnakeCase($model);
+        $plural = GeneratorUtils::pluralPascalCase($model);
+        $kebab = GeneratorUtils::pluralKebabCase($model);
+
+        $this->artisanCommand('generator:crud', [
+            'model' => $model,
+            '--variant' => 'default',
+            '--test-matrix' => true,
+            '--no-interaction' => true,
+        ])->assertSuccessful()->assertExitCode(0);
+
+        $migration = $this->generatedFile("database/migrations/*_create_{$table}_table.php");
+
+        foreach (['name_text', 'photo_image', 'status_radio', 'user_select', 'qty_range', 'born_month', 'event_at', 'week_char'] as $field) {
+            $this->assertStringContainsString($field, $migration);
+        }
+
+        $this->assertStringContainsString('softDeletes', $migration);
+        $this->assertStringContainsString("constrained('users')", $migration);
+
+        // Mirrors the web button: seeder, export, and tests are all switched on.
+        $this->assertFileExists(database_path("seeders/{$model}Seeder.php"));
+        $this->assertFileExists(app_path("Exports/{$plural}Export.php"));
+        $this->assertFileExists(base_path("tests/Feature/{$model}Test.php"));
+        $this->assertStringContainsString('qty_range', $this->generatedFile("resources/views/{$kebab}/include/form.blade.php"));
     }
 
     #[Test]

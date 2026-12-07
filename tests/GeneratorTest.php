@@ -265,8 +265,11 @@ class GeneratorTest extends TestCase
         $requestPath = app_path("Http/Requests/{$pluralPascal}/Store{$modelName}Request.php");
         $this->assertFileExists($requestPath);
         $requestContent = $this->readFile($requestPath);
-        $this->assertStringContainsString("'unique:", $requestContent);
-        $this->assertStringContainsString(",email'", $requestContent);
+        // Email inputs carry one Rule::unique() from buildUniqueRule(); a checked
+        // unique box must not add a second plain 'unique:' rule.
+        $this->assertStringContainsString('Rule::unique', $requestContent);
+        $this->assertStringContainsString("column: 'email'", $requestContent);
+        $this->assertStringNotContainsString("'unique:", $requestContent);
     }
 
     #[Test]

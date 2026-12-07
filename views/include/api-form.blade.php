@@ -129,13 +129,13 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <input type="number" name="min_lengths[]" class="form-control form-min-lengths"
-                                        min="1" placeholder="Min Length">
+                                        min="0" placeholder="Min Length">
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <input type="number" name="max_lengths[]" class="form-control form-max-lengths"
-                                        min="1" placeholder="Max Length">
+                                        min="0" placeholder="Max Length">
                                 </div>
                             </div>
                         </div>

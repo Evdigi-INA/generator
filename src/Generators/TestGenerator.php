@@ -153,7 +153,9 @@ class TestGenerator
      * The stub posts required fields through factory->make()->only([...]), but
      * a file/image field cannot be a plain string from the factory: it must be
      * an UploadedFile. File fields are therefore excluded from that list and
-     * instead assigned via UploadedFile::fake() right after.
+     * instead assigned via UploadedFile::fake() right after. Password and
+     * cast-sensitive date/time fields are also excluded: they are assigned raw
+     * literals by castSensitivePayload() (see payloadStmt()).
      *
      * @param  array<string, mixed>  $request
      */
@@ -167,6 +169,14 @@ class TestGenerator
             }
 
             if (($request['input_types'][$index] ?? '') === 'file') {
+                continue;
+            }
+
+            if (($request['input_types'][$index] ?? '') === 'password') {
+                continue;
+            }
+
+            if (in_array($request['input_types'][$index] ?? '', ['week', 'month', 'time', 'datetime-local'], true)) {
                 continue;
             }
 
@@ -219,7 +229,14 @@ class TestGenerator
             if ($fileType === 'image') {
                 $lines[] = "\$payload['{$field}'] = UploadedFile::fake()->image('{$field}.jpg');";
             } elseif ($fileType === 'mimes') {
-                $lines[] = "\$payload['{$field}'] = UploadedFile::fake()->create('{$field}.mime', 100);";
+                // The validator checks real MIME types (mimetypes rule), so the
+                // fake upload must carry the matching MIME, not the default
+                // application/octet-stream, or validation always rejects it.
+                $mimes = explode(separator: ',', string: (string) ($request['mimes'][$index] ?? ''));
+                $firstMime = trim($mimes[0]);
+                $extension = $firstMime !== '' ? $firstMime : 'pdf';
+                $mimeType = RequestGenerator::mimeTypeForExtension($extension);
+                $lines[] = "\$payload['{$field}'] = UploadedFile::fake()->create('{$field}.{$extension}', 100, '{$mimeType}');";
             }
         }
 
@@ -262,6 +279,51 @@ class TestGenerator
     }
 
     /**
+     * Raw payload lines for fields the model cast would corrupt before
+     * validation. make()->only() returns getAttribute() values, so date/time
+     * casts rewrite partial inputs (month 'Y-m' becomes a full date, time
+     * 'H:i' gains today's date, datetime-local loses its 'T'), and the
+     * validator then rejects them. These fields bypass the factory and use
+     * faker literals instead. Password fields also need a literal plus
+     * confirmation, because the confirmed rule cannot match a random hash.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function castSensitivePayload(array $request, int $indent): string
+    {
+        $pad = str_repeat(' ', $indent);
+        $lines = [];
+
+        foreach (array_keys($request['fields'] ?? []) as $index) {
+            if (($request['requireds'][$index] ?? 'no') !== 'yes') {
+                continue;
+            }
+
+            $field = $request['fields'][$index];
+            $inputType = $request['input_types'][$index] ?? '';
+
+            if ($inputType === 'password') {
+                $lines[] = "\$payload['{$field}'] = 'password123';";
+                $lines[] = "\$payload['{$field}_confirmation'] = 'password123';";
+
+                continue;
+            }
+
+            if (! in_array($inputType, ['week', 'month', 'time', 'datetime-local'], true)) {
+                continue;
+            }
+
+            $lines[] = "\$payload['{$field}'] = ".$this->fieldValue($request, (int) $index, true).';';
+        }
+
+        if ($lines === []) {
+            return '';
+        }
+
+        return $pad.implode("\n".$pad, $lines)."\n";
+    }
+
+    /**
      * The $payload assignment for create/update. With a factory it uses
      * make()->only([...]) plus UploadedFile::fake() lines for file fields; without
      * one it builds a plain array literal so no factory file is required.
@@ -275,8 +337,11 @@ class TestGenerator
         if ($usesFactory) {
             $line = $pad.'$payload = '.$name.'::factory()->make()->only(['.$this->onlyRequiredFields($request).']);';
             $fileLines = rtrim($this->fileFieldsPayload($request, $indent), "\n");
+            $rawLines = rtrim($this->castSensitivePayload($request, $indent), "\n");
 
-            return $fileLines === '' ? $line : $line."\n".$fileLines;
+            $extra = implode("\n", array_filter([$fileLines, $rawLines]));
+
+            return $extra === '' ? $line : $line."\n".$extra;
         }
 
         return $pad.'$payload = ['."\n"

@@ -79,10 +79,9 @@ class ExportExcelGenerator
                         }
                         break;
                     case 'char':
-                        if ($request['input_types'][$i] == 'week') {
-                            $map .= '$row->'.str(string: $f)->snake()."?->format('Y-\WW'),";
-                            $headings .= "'".GeneratorUtils::cleanSingularUcWords(string: $f)."',";
-                        }
+                        // week/month/color on char columns are raw strings (no date cast).
+                        $map .= '$row->'.str(string: $f)->snake().',';
+                        $headings .= "'".GeneratorUtils::cleanSingularUcWords(string: $f)."',";
                         break;
                     default:
                         $map .= '$row->'.str(string: $f)->snake().',';

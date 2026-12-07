@@ -36,7 +36,7 @@ class IndexViewGenerator
                     $thColumns .= "<th>{{ __(key: '".GeneratorUtils::cleanUcWords($field)."') }}</th>";
                 }
 
-                if ($request['input_types'][$i] == 'file') {
+                if ($request['input_types'][$i] == 'file' && ($request['file_types'][$i] ?? 'image') === 'image') {
                     /**
                      * will generate something like:
                      * {
