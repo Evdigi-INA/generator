@@ -496,6 +496,33 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
     }
 
     #[Test]
+    public function it_generates_raw_values_for_week_month_and_color_inputs(): void
+    {
+        $factoryPath = base_path('database/factories/ScheduleFactory.php');
+
+        try {
+            (new FactoryGenerator)->generate([
+                'model' => 'Schedule',
+                'fields' => ['start_week', 'start_month', 'theme'],
+                'column_types' => ['char', 'char', 'char'],
+                'input_types' => ['week', 'month', 'color'],
+                'requireds' => ['yes', 'yes', 'yes'],
+                'uniques' => [null, null, null],
+                'constrains' => [null, null, null],
+                'generate_factory' => true,
+            ]);
+
+            $factory = $this->readFile($factoryPath);
+            $this->assertStringNotContainsString("'start_week' => \$this->faker->word()", $factory);
+            $this->assertMatchesRegularExpression("/'start_week' => '\\d{4}-W\\d{2}'/", $factory);
+            $this->assertStringContainsString("'start_month' => \$this->faker->date('Y-m')", $factory);
+            $this->assertStringContainsString("'theme' => \$this->faker->hexColor()", $factory);
+        } finally {
+            @unlink($factoryPath);
+        }
+    }
+
+    #[Test]
     public function it_picks_a_random_value_from_all_enum_options_in_the_factory(): void
     {
         $factoryPath = base_path('database/factories/ArticleFactory.php');

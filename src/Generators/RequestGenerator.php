@@ -186,7 +186,7 @@ class RequestGenerator
      * Best-effort MIME type for a file extension. Unknown extensions fall back to
      * the extension itself so Laravel's `mimetypes` rule still receives something.
      */
-    protected static function mimeTypeForExtension(string $extension): string
+    public static function mimeTypeForExtension(string $extension): string
     {
         return match (strtolower($extension)) {
             'pdf' => 'application/pdf',

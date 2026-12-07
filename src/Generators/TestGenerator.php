@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EvdigiIna\Generator\Generators;
 
+use Carbon\Carbon;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 
 class TestGenerator
@@ -296,15 +297,41 @@ class TestGenerator
         $inputType = $request['input_types'][$index] ?? '';
 
         if ($inputType === 'file') {
-            if (! $forPayload) {
-                return "'{$field}.jpg'";
-            }
-
             $fileType = $request['file_types'][$index] ?? '';
 
-            return $fileType === 'image'
-                ? "UploadedFile::fake()->image('{$field}.jpg')"
-                : "UploadedFile::fake()->create('{$field}.mime', 100)";
+            if ($fileType === 'image') {
+                return $forPayload
+                    ? "UploadedFile::fake()->image('{$field}.jpg')"
+                    : "'{$field}.jpg'";
+            }
+
+            $mimes = explode(separator: ',', string: (string) ($request['mimes'][$index] ?? ''));
+            $firstMime = trim($mimes[0]);
+            $extension = $firstMime !== '' ? $firstMime : 'pdf';
+
+            return $forPayload
+                ? "UploadedFile::fake()->create('{$field}.{$extension}', 100, '".RequestGenerator::mimeTypeForExtension('{$extension}')."')"
+                : "'{$field}.{$extension}'";
+        }
+
+        $rawWeekValue = Carbon::now()->startOfWeek()->format('Y-\WW');
+
+        $byInput = match ($inputType) {
+            'week' => var_export($rawWeekValue, true),
+            'month' => 'fake()->date(\'Y-m\')',
+            'color' => 'fake()->hexColor()',
+            'email' => 'fake()->email()',
+            'url' => 'fake()->url()',
+            'time' => 'fake()->dateTime()->format(\'H:i\')',
+            'date' => 'fake()->date()',
+            'datetime-local' => 'fake()->dateTime()->format(\'Y-m-d\\TH:i\')',
+            'tel' => 'fake()->phoneNumber()',
+            'password' => 'fake()->password(minLength: 8)',
+            default => null,
+        };
+
+        if ($byInput !== null) {
+            return $byInput;
         }
 
         return match ($request['column_types'][$index] ?? 'string') {
@@ -312,7 +339,7 @@ class TestGenerator
             'decimal', 'double', 'float' => 'fake()->randomFloat(2, 1, 1000)',
             'boolean' => 'fake()->boolean()',
             'date' => 'fake()->date()',
-            'time' => 'fake()->time()',
+            'time' => 'fake()->dateTime()->format(\'H:i\')',
             'year' => 'fake()->year()',
             'dateTime' => 'fake()->dateTime()->format(\'Y-m-d H:i:s\')',
             'enum' => $this->enumValue($request, $index),

@@ -48,9 +48,21 @@ class ModelGenerator
                 $protectedHidden .= "'".str()->snake($field)."', ";
             }
 
-            switch ($request['column_types'][$i]) {
+            $columnType = $request['column_types'][$i];
+            $inputType = $request['input_types'][$i];
+
+            // week/month keep the raw 'YYYY-Www' / 'YYYY-MM' string unless the column
+            // itself is a date; a string column has no date to cast and formatting it
+            // would crash show views when faker-style words land in the field.
+            $isRawWeekMonth = in_array(needle: $inputType, haystack: ['week', 'month'], strict: true)
+                && $columnType !== 'date';
+
+            switch ($columnType) {
                 case 'date':
-                    if ($request['input_types'][$i] != 'month') {
+                    if ($inputType == 'month' && ! $isRawWeekMonth) {
+                        $castFormat = config(key: 'generator.format.month') ? config(key: 'generator.format.month') : 'm/Y';
+                        $casts .= "'".str()->snake($field)."' => 'date:$castFormat', ";
+                    } elseif ($inputType != 'month') {
                         $dateFormat = config(key: 'generator.format.date') ?? 'd/m/Y';
                         $casts .= "'".str()->snake($field)."' => 'date:$dateFormat', ";
                     }
@@ -115,13 +127,17 @@ class ModelGenerator
                     break;
             }
 
-            switch ($request['input_types'][$i]) {
+            switch ($inputType) {
                 case 'month':
-                    $castFormat = config(key: 'generator.format.month') ? config(key: 'generator.format.month') : 'm/Y';
-                    $casts .= "'".str()->snake($field)."' => 'date:$castFormat', ";
+                    if (! $isRawWeekMonth) {
+                        $castFormat = config(key: 'generator.format.month') ? config(key: 'generator.format.month') : 'm/Y';
+                        $casts .= "'".str()->snake($field)."' => 'date:$castFormat', ";
+                    }
                     break;
                 case 'week':
-                    $casts .= "'".str()->snake($field)."' => 'date:Y-\WW', ";
+                    if (! $isRawWeekMonth) {
+                        $casts .= "'".str()->snake($field)."' => 'date:Y-\WW', ";
+                    }
                     break;
                 case 'file':
                     $disk = config(key: 'generator.image.disk') ?? 'storage.public';

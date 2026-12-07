@@ -2,6 +2,7 @@
 
 namespace EvdigiIna\Generator\Generators;
 
+use Carbon\Carbon;
 use RuntimeException;
 
 class SeederGenerator
@@ -107,12 +108,30 @@ class SeederGenerator
             return "'".$request['fields'][$index].".jpg'";
         }
 
+        $rawWeekValue = Carbon::now()->startOfWeek()->format('Y-\WW');
+
+        $byInput = match ($request['input_types'][$index] ?? '') {
+            'week' => var_export($rawWeekValue, true),
+            'month' => 'fake()->date(\'Y-m\')',
+            'color' => 'fake()->hexColor()',
+            'email' => 'fake()->email()',
+            'url' => 'fake()->url()',
+            'tel' => 'fake()->phoneNumber()',
+            'datetime-local' => 'fake()->dateTime()->format(\'Y-m-d\\TH:i\')',
+            'password' => 'fake()->password(minLength: 8)',
+            default => null,
+        };
+
+        if ($byInput !== null) {
+            return $byInput;
+        }
+
         return match ($request['column_types'][$index] ?? 'string') {
             'integer', 'tinyInteger', 'mediumInteger', 'bigInteger' => 'fake()->numberBetween(1, 100)',
             'decimal', 'double', 'float' => 'fake()->randomFloat(2, 1, 1000)',
             'boolean' => 'fake()->boolean()',
             'date' => 'fake()->date()',
-            'time' => 'fake()->time()',
+            'time' => 'fake()->dateTime()->format(\'H:i\')',
             'year' => 'fake()->year()',
             'dateTime' => "fake()->dateTime()->format('Y-m-d H:i:s')",
             'enum' => $this->enumValue($request, $index),

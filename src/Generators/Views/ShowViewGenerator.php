@@ -70,7 +70,22 @@ class ShowViewGenerator
     {
         $fieldUcWords = GeneratorUtils::cleanUcWords(string: $field);
         $fieldSnakeCase = str(string: $field)->snake();
+        $columnType = $request['column_types'][$i] ?? 'string';
         $row = '';
+
+        if ($request['input_types'][$i] == 'week' && $columnType !== 'date') {
+            return "<tr>
+                    <td class=\"fw-bold\">{{ __(key: '$fieldUcWords') }}</td>
+                    <td>{{ $".$modelName."->$fieldSnakeCase }}</td>
+                </tr>";
+        }
+
+        if ($request['input_types'][$i] == 'month' && $columnType !== 'date') {
+            return "<tr>
+                    <td class=\"fw-bold\">{{ __(key: '$fieldUcWords') }}</td>
+                    <td>{{ $".$modelName."->$fieldSnakeCase }}</td>
+                </tr>";
+        }
 
         if (isset($request['file_types'][$i]) && $request['file_types'][$i] === 'image') {
             $row .= $this->generateImageRow(field: $field, model: $model, fieldUcWords: $fieldUcWords);
@@ -84,7 +99,7 @@ class ShowViewGenerator
                                </tr>",
                 'boolean' => $this->generateBooleanRow(field: $field, model: $model),
                 'time' => $this->generateTimeRow(modelName: $modelName, fieldUcWords: $fieldUcWords, fieldSnakeCase: $fieldSnakeCase),
-                default => $this->generateDefaultRow(request: $request, i: $i, modelName: $modelName, fieldUcWords: $fieldUcWords, fieldSnakeCase: $fieldSnakeCase),
+                default => $this->generateDefaultRow(request: $request, i: $i, modelName: $modelName, fieldUcWords: $fieldUcWords, fieldSnakeCase: $fieldSnakeCase, columnType: $columnType),
             };
         }
 
@@ -94,9 +109,9 @@ class ShowViewGenerator
     /**
      * @param  array<string, mixed>  $request
      */
-    private function generateDefaultRow(array $request, int $i, string $modelName, string $fieldUcWords, string $fieldSnakeCase): string
+    private function generateDefaultRow(array $request, int $i, string $modelName, string $fieldUcWords, string $fieldSnakeCase, string $columnType = 'string'): string
     {
-        if ($request['input_types'][$i] == 'week') {
+        if ($request['input_types'][$i] == 'week' && $columnType === 'date') {
             $weekFormat = config(key: 'generator.format.week', default: 'Y-\WW');
 
             return "<tr>

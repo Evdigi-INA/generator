@@ -2,6 +2,8 @@
 
 namespace EvdigiIna\Generator\Generators;
 
+use Carbon\Carbon;
+
 class FactoryGenerator
 {
     /**
@@ -51,12 +53,30 @@ class FactoryGenerator
      */
     private function fakeValue(array $request, int $index): ?string
     {
+        $rawWeekValue = Carbon::now()->startOfWeek()->format('Y-\WW');
+
+        $byInput = match ($request['input_types'][$index] ?? '') {
+            'week' => var_export($rawWeekValue, true),
+            'month' => '$this->faker->date(\'Y-m\')',
+            'color' => '$this->faker->hexColor()',
+            'email' => '$this->faker->email()',
+            'url' => '$this->faker->url()',
+            'tel' => '$this->faker->phoneNumber()',
+            'datetime-local' => '$this->faker->dateTime()->format(\'Y-m-d\\TH:i\')',
+            'password' => '$this->faker->password(minLength: 8)',
+            default => null,
+        };
+
+        if ($byInput !== null) {
+            return $byInput;
+        }
+
         $value = match ($request['column_types'][$index] ?? 'string') {
             'integer', 'tinyInteger', 'mediumInteger', 'bigInteger' => '$this->faker->numberBetween(1, 100)',
             'decimal', 'double', 'float' => '$this->faker->randomFloat(2, 1, 1000)',
             'boolean' => '$this->faker->boolean()',
             'date' => '$this->faker->date()',
-            'time' => '$this->faker->time()',
+            'time' => '$this->faker->dateTime()->format(\'H:i\')',
             'year' => '$this->faker->year()',
             'dateTime' => '$this->faker->dateTime()->format("Y-m-d H:i:s")',
             'enum' => $this->enumValue($request, $index),
