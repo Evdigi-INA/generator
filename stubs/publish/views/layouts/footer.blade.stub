@@ -17,7 +17,14 @@
     <script src="{{ asset(path: 'mazer') }}/static/js/components/dark.js"></script>
     <script src="{{ asset(path: 'mazer') }}/extensions/perfect-scrollbar/perfect-scrollbar.min.js"></script>
     <script src="{{ asset(path: 'mazer') }}/compiled/js/app.js"></script>
+    <script src="{{ asset(path: 'mazer') }}/extensions/sweetalert2/sweetalert2.all.min.js"></script>
+    <script>
+        window.toastSuccess = (msg) => Swal.fire({ icon: 'success', title: msg, timer: 1500, showConfirmButton: false });
+        window.toastError = (msg) => Swal.fire({ icon: 'error', title: 'Oops...', text: msg });
+        window.toastInfo = (msg) => Swal.fire({ icon: 'info', title: msg });
+    </script>
     @stack('js')
+    @stack('scripts')
 </body>
 
 </html>

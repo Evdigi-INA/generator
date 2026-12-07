@@ -9,10 +9,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\PasskeyAuthenticatable;
+use Laravel\Fortify\Contracts\PasskeyUser as PasskeyUserContract;
+use Laravel\Passkeys\Contracts\PasskeyUser as BasePasskeyUserContract;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable
+class User extends Authenticatable implements PasskeyUserContract, BasePasskeyUserContract
 {
     // use \Laravel\Sanctum\HasApiTokens;
     use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;

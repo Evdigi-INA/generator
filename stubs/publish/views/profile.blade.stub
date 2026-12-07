@@ -183,33 +183,70 @@
                                 </div>
 
                                 <button type="button" class="btn btn-primary" id="register-passkey-button">{{ __(key: 'Register New Passkey') }}</button>
+                                <small class="text-muted d-block mt-2">{{ __(key: 'You may be asked to confirm your password first.') }}</small>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                @push('scripts')
+                @push('js')
                     <script src="https://unpkg.com/@simplewebauthn/browser/dist/bundle/index.umd.min.js"></script>
                     <script>
-                        document.getElementById('register-passkey-button')?.addEventListener('click', async () => {
-                            const name = document.getElementById('passkey-name').value || 'passkey';
-
-                            const optionsResponse = await fetch("{{ route(name: 'passkey.registration-options') }}");
-                            const options = await optionsResponse.json();
-
-                            const credential = await SimpleWebAuthnBrowser.startRegistration(options.publicKey);
-
-                            await fetch("{{ route(name: 'passkey.store') }}", {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'X-CSRF-TOKEN': "{{ csrf_token() }}",
-                                },
-                                body: JSON.stringify({ ...credential, name }),
+                        (() => {
+                            const btn = document.getElementById('register-passkey-button');
+                            if (!btn) return;
+                            let busy = false;
+                            btn.addEventListener('click', async () => {
+                                if (busy) return;
+                                busy = true; btn.disabled = true;
+                                const origText = btn.textContent; btn.textContent = 'Waiting for passkey...';
+                                const name = document.getElementById('passkey-name').value || 'passkey';
+                                try {
+                                    const optionsResponse = await fetch("{{ route(name: 'passkey.registration-options') }}", { headers: { 'Accept': 'application/json' } });
+                                    if (!optionsResponse.ok) {
+                                        const ct = optionsResponse.headers.get('content-type') || '';
+                                        const body = await optionsResponse.text();
+                                        // password.confirm → 423 JSON or 302 HTML
+                                        if (optionsResponse.status === 423 || optionsResponse.status === 302 || body.includes('confirm-password') || body.includes('Password confirmation required') || ct.includes('text/html')) {
+                                            window.location.href = "{{ url(path: '/user/confirm-password') }}";
+                                            return;
+                                        }
+                                        console.error('passkey.registration-options', optionsResponse.status, body.slice(0,800));
+                                        return;
+                                    }
+                                    const data = await optionsResponse.json();
+                                    const publicKey = data.options ?? data;
+                                    let credential;
+                                    try {
+                                        credential = await SimpleWebAuthnBrowser.startRegistration({ optionsJSON: publicKey });
+                                    } catch (e) {
+                                        if (e?.name === 'InvalidStateError' || /previously registered/i.test(e?.message || '')) {
+                                            (window.toastError || alert)('This authenticator is already registered to your account. Use a different device or remove the existing passkey first.');
+                                            return;
+                                        }
+                                        if (e?.name === 'NotAllowedError' || /abort/i.test(e?.message || '')) { console.warn('passkey registration cancelled', e); return; }
+                                        throw e;
+                                    }
+                                    btn.textContent = 'Saving...';
+                                    const res = await fetch("{{ route(name: 'passkey.store') }}", {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': "{{ csrf_token() }}", 'Accept': 'application/json' },
+                                        body: JSON.stringify({ credential, name }),
+                                    });
+                                    const resText = await res.text();
+                                    if (!res.ok) {
+                                        console.error('passkey.store failed', res.status, resText.slice(0,800));
+                                        try { const j = JSON.parse(resText); (window.toastError||alert)(j.message || j.errors?.credential?.[0] || 'Could not save passkey: ' + res.status); } catch { (window.toastError||alert)('Could not save passkey: ' + res.status); }
+                                        return;
+                                    }
+                                    try { console.log('passkey.store ok', JSON.parse(resText)); } catch {}
+                                    // success toast then reload
+                                    btn.textContent = 'Saved!';
+                                    setTimeout(() => window.location.reload(), 400);
+                                } catch (e) { console.error('passkey registration error', e); (window.toastError||alert)('Passkey error: ' + (e?.message || e)); }
+                                finally { if (btn.textContent !== 'Saved!') { busy = false; btn.disabled = false; btn.textContent = origText; } }
                             });
-
-                            window.location.reload();
-                        });
+                        })();
                     </script>
                 @endpush
             @endif

@@ -75,32 +75,66 @@
                         </button>
                     </div>
 
-                    @push('js')
-                        <script src="https://unpkg.com/@simplewebauthn/browser/dist/bundle/index.umd.min.js"></script>
-                        <script>
-                            document.getElementById('passkey-login-button')?.addEventListener('click', async () => {
-                                const optionsResponse = await fetch("{{ route(name: 'passkey.login-options') }}");
-                                const options = await optionsResponse.json();
-
-                                const assertion = await SimpleWebAuthnBrowser.startAuthentication(options.publicKey);
-
-                                const verificationResponse = await fetch("{{ route(name: 'passkey.login') }}", {
-                                    method: 'POST',
-                                    headers: {
-                                        'Content-Type': 'application/json',
-                                        'X-CSRF-TOKEN': "{{ csrf_token() }}",
-                                    },
-                                    body: JSON.stringify(assertion),
-                                });
-
-                                const verification = await verificationResponse.json();
-
-                                if (verification.verified) {
-                                    window.location.href = verification.redirect ?? '/';
+                    <script src="https://unpkg.com/@simplewebauthn/browser/dist/bundle/index.umd.min.js"></script>
+                    <script>
+                        (() => {
+                            const btn = document.getElementById('passkey-login-button');
+                            if (!btn) return;
+                            let busy = false;
+                            btn.addEventListener('click', async () => {
+                                if (busy) return;
+                                busy = true;
+                                btn.disabled = true;
+                                const origText = btn.textContent;
+                                btn.textContent = 'Waiting for passkey...';
+                                try {
+                                    const optionsResponse = await fetch("{{ route(name: 'passkey.login-options') }}");
+                                    if (!optionsResponse.ok) {
+                                        const t = await optionsResponse.text();
+                                        console.error('passkey.login-options failed', optionsResponse.status, t.slice(0,800));
+                                        (window.toastError||(()=>{}))('Could not load passkey options: ' + optionsResponse.status);
+                                        return;
+                                    }
+                                    const data = await optionsResponse.json();
+                                    const publicKey = data.options ?? data;
+                                    let assertion;
+                                    try {
+                                        assertion = await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: publicKey });
+                                    } catch (authErr) {
+                                        // User cancelled / closed Windows Hello dialog → silent, no alert
+                                        if (authErr?.name === 'NotAllowedError' || /abort/i.test(authErr?.message || '')) {
+                                            console.warn('passkey cancelled/aborted', authErr);
+                                            return;
+                                        }
+                                        throw authErr;
+                                    }
+                                    const verificationResponse = await fetch("{{ route(name: 'passkey.login') }}", {
+                                        method: 'POST',
+                                        headers: {
+                                            'Content-Type': 'application/json',
+                                            'X-CSRF-TOKEN': "{{ csrf_token() }}",
+                                            'Accept': 'application/json',
+                                        },
+                                        body: JSON.stringify({ credential: assertion }),
+                                    });
+                                    const verification = await verificationResponse.json();
+                                    if (verification.verified) {
+                                        window.location.href = verification.redirect ?? '/dashboard';
+                                    } else {
+                                        console.error('passkey verification failed', verification);
+                                        (window.toastError||(()=>{}))('We could not verify your passkey');
+                                    }
+                                } catch (e) {
+                                    console.error('passkey login error', e);
+                                    if (!/NotAllowedError|abort/i.test(e?.name+' '+e?.message)) (window.toastError||(()=>{}))('Passkey error: ' + (e?.message || e));
+                                } finally {
+                                    busy = false;
+                                    btn.disabled = false;
+                                    btn.textContent = origText;
                                 }
                             });
-                        </script>
-                    @endpush
+                        })();
+                    </script>
                 @endif
 
                 <div class="text-center mt-4 text-lg fs-4">
