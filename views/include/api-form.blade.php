@@ -1,91 +1,128 @@
 <div class="row mb-2">
-    {{-- model name --}}
-    <div class="col-md-3">
-        <div class="form-group">
-            <label for="model">{{ __(key: 'Model') }}</label>
-            <input type="text" name="model" id="model" class="form-control @error('model') is-invalid @enderror"
-                placeholder="{{ __(key: 'Product') }}" value="{{ old(key: 'model') }}" autofocus required>
-            <small
-                class="text-secondary">{{ __(key: "Use '/' for generate a sub folder. e.g.: Main/Product.") }}</small>
-            @error('model')
-                <div class="invalid-feedback">
-                    {{ $message }}
+    <div class="col-12 generator-sticky-header">
+        <div class="row">
+            {{-- model name --}}
+            <div class="col-md-3">
+                <div class="form-group">
+                    <label for="model">{{ __(key: 'Model') }}</label>
+                    <input type="text" name="model" id="model" class="form-control @error('model') is-invalid @enderror"
+                        placeholder="{{ __(key: 'Product') }}" value="{{ old(key: 'model') }}" autofocus required>
+                    <small
+                        class="text-secondary">{{ __(key: "Use '/' for generate a sub folder. e.g.: Main/Product.") }}</small>
+                    @error('model')
+                        <div class="invalid-feedback">
+                            {{ $message }}
+                        </div>
+                    @enderror
                 </div>
-            @enderror
-        </div>
-    </div>
-    {{-- end of model name --}}
-
-    <input type="hidden" name="generate_variant" id="generate-type-1" value="api">
-
-    {{-- generate type --}}
-    <div class="col-md-5">
-        <p class="mb-2">{{ __(key: 'Generate Type') }}</p>
-        <div class="form-check form-check-inline">
-            <input class="form-check-input" type="radio" name="generate_type" id="generate-type-1"
-                value="{{ \EvdigiIna\Generator\Enums\GeneratorType::ALL->value }}" checked>
-            <label class="form-check-label" for="generate-type-1">
-                {{ __(key: 'All (Migration, Model, View, Controller, Route, & Request)') }}
-            </label>
-        </div>
-
-        <div class="form-check form-check-inline">
-            <input class="form-check-input" type="radio" name="generate_type" id="generate-type-2"
-                value="{{ \EvdigiIna\Generator\Enums\GeneratorType::ONLY_MODEL_AND_MIGRATION->value }}">
-            <label class="form-check-label" for="generate-type-2">
-                {{ __(key: 'Only Model & Migration') }}
-            </label>
-        </div>
-    </div>
-    {{-- end of generate type --}}
-
-    <div class="col-md-4">
-        <p class="mb-2">{{ __(key: 'Add-ons') }}
-            <small style="font-size: 8px;">Beta</small>
-        </p>
-
-        <div class="form-check">
-            <div class="checkbox">
-                <input type="checkbox" class="form-check-input" id="generate-seeder" name="generate_seeder">
-                <label for="generate-seeder">{{ __(key: 'Generate Seeder') }}</label>
             </div>
-        </div>
-        <div class="form-check">
-            <div class="checkbox">
-                <input type="checkbox" class="form-check-input" id="generate-factory" name="generate_factory">
-                <label for="generate-factory">{{ __(key: 'Generate Factory') }}</label>
-            </div>
-        </div>
-        <div class="form-check"
-            @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class)) data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Install 'composer require maatwebsite/excel' to enable this feature" @endif>
-            <div class="checkbox">
-                <input type="checkbox" class="form-check-input" id="generate-export" name="generate_export"
-                    @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class)) disabled @endif>
-                <label for="generate-export">
-                    {{ __(key: 'Generate Export') }}
+            {{-- end of model name --}}
 
-                    @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class))
-                        <i class="fas fa-question fa-xs"></i>
+            <input type="hidden" name="generate_variant" id="generate-type-1" value="api">
+
+            {{-- generate type --}}
+            <div class="col-md-5">
+                <p class="mb-2">{{ __(key: 'Generate Type') }}</p>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="generate_type" id="generate-type-1"
+                        value="{{ \EvdigiIna\Generator\Enums\GeneratorType::ALL->value }}" checked>
+                    <label class="form-check-label" for="generate-type-1">
+                        {{ __(key: 'All (Migration, Model, View, Controller, Route, & Request)') }}
+                    </label>
+                </div>
+
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="generate_type" id="generate-type-2"
+                        value="{{ \EvdigiIna\Generator\Enums\GeneratorType::ONLY_MODEL_AND_MIGRATION->value }}">
+                    <label class="form-check-label" for="generate-type-2">
+                        {{ __(key: 'Only Model & Migration') }}
+                    </label>
+                </div>
+            </div>
+            {{-- end of generate type --}}
+
+                    <div class="col-md-12">
+                <p class="mb-2">{{ __(key: 'Add-ons') }}
+                    <small style="font-size: 8px;">Beta</small>
+                </p>
+
+                <div class="form-check form-check-inline align-top">
+                    <div class="checkbox">
+                        <input type="checkbox" class="form-check-input" id="generate-seeder" name="generate_seeder">
+                        <label class="form-check-label" for="generate-seeder">{{ __(key: 'Generate Seeder') }}</label>
+                    </div>
+                </div>
+                <div class="form-check form-check-inline align-top">
+                    <div class="checkbox">
+                        <input type="checkbox" class="form-check-input" id="generate-factory" name="generate_factory">
+                        <label class="form-check-label"
+                            for="generate-factory">{{ __(key: 'Generate Factory') }}</label>
+                    </div>
+                </div>
+                <div class="form-check form-check-inline align-top"
+                    @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class)) data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Install 'composer require maatwebsite/excel' to enable this feature" @endif>
+                    <div class="checkbox">
+                        <input type="checkbox" class="form-check-input" id="generate-export" name="generate_export"
+                            @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class)) disabled @endif>
+                        <label class="form-check-label" for="generate-export">
+                            {{ __(key: 'Generate Export') }}
+
+                            @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class))
+                                <i class="fas fa-question fa-xs"></i>
+                            @endif
+                        </label>
+                    </div>
+                </div>
+                <div class="form-check form-check-inline align-top">
+                    <div class="checkbox">
+                        <input type="checkbox" class="form-check-input" id="soft_delete" name="soft_delete" value="1">
+                        <label class="form-check-label" for="soft_delete">{{ __(key: 'Soft Deletes') }}</label>
+                        <br>
+                        <small
+                            class="text-secondary">{{ __(key: 'Add soft deletes to the model and migration') }}</small>
+                    </div>
+                </div>
+                <div class="form-check form-check-inline align-top">
+                    <div class="checkbox">
+                        <input type="checkbox" class="form-check-input" id="generate_tests" name="generate_tests" value="1">
+                        <label class="form-check-label"
+                            for="generate_tests">{{ __(key: 'Generate Tests') }}</label>
+                        <br>
+                        <small
+                            class="text-secondary">{{ __(key: 'Generate Pest feature tests') }}</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6 mt-3">
+                <h6>{{ __(key: 'Table Fields') }}</h6>
+            </div>
+
+            <div class="col-md-6 mt-3">
+                <div class="d-flex justify-content-end gap-2">
+                    @if (request()->boolean('test-matrix'))
+                        <button type="button" id="btn-test-matrix" class="btn btn-info">
+                            <i class="fas fa-vial"></i>
+                            {{ __(key: 'Load Test Matrix') }}
+                        </button>
                     @endif
-                </label>
+                    <button type="button" id="btn-add" class="btn btn-success">
+                        <i class="fas fa-plus"></i>
+                        {{ __(key: 'Add') }}
+                    </button>
+                </div>
+                @if (request()->boolean('test-matrix'))
+                    <small class="d-block text-end text-muted mt-1">
+                        {{ __(key: 'Loads 46 sample fields covering every column/input combination and checks all add-ons for generator testing.') }}
+                    </small>
+                @endif
             </div>
         </div>
-    </div>
-
-    <div class="col-md-6 mt-3">
-        <h6>{{ __(key: 'Table Fields') }}</h6>
-    </div>
-
-    <div class="col-md-6 mt-3 d-flex justify-content-end">
-        <button type="button" id="btn-add" class="btn btn-success">
-            <i class="fas fa-plus"></i>
-            {{ __(key: 'Add') }}
-        </button>
     </div>
 
     {{-- table fields --}}
-    <div class="col-md-12">
-        <table class="table table-striped table-hover table-sm" id="tbl-field">
+    <div class="col-md-12 generator-table-wrapper">
+        <table class="table table-striped table-hover table-sm mb-0" id="tbl-field">
             <thead>
                 <tr>
                     <th width="30">#</th>

@@ -2,7 +2,8 @@
     <div class="footer clearfix mb-0 text-muted">
         <div class="float-start">
             <p>{{ date('Y') }} &copy; Generator by
-                <a href="https://github.com/Evdigi-INA" target="_blank">Evdigi-INA</a>
+                <a href="https://github.com/Zzzul/" target="_blank">Mohammad Zulfahmi</a> &
+                <a href="http://github.com/Evdigi-INA/generator/" target="_blank">Contributors</a>
             </p>
         </div>
         <div class="float-end">
