@@ -261,6 +261,7 @@ class PublishAllFiles extends Command
             'vendor:publish --tag=generator-controller --force',
             'vendor:publish --tag=generator-request-user --force',
             'vendor:publish --tag=generator-request-role --force',
+            'vendor:publish --tag=generator-request-auth --force',
             'vendor:publish --tag=generator-action --force',
             'vendor:publish --tag=generator-full-provider --force',
             'vendor:publish --tag=generator-migration --force',

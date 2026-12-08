@@ -6,6 +6,7 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Http\Requests\Auth\PasskeyRegistrationRequest;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -16,7 +17,9 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
+use Laravel\Fortify\Contracts\PasswordConfirmedResponse;
 use Laravel\Fortify\Fortify;
+use Laravel\Passkeys\Contracts\PasskeyLoginResponse;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -75,5 +78,32 @@ class FortifyServiceProvider extends ServiceProvider
                 return redirect(to: '/');
             }
         });
+
+        $this->app->instance(abstract: PasskeyLoginResponse::class, instance: new class implements PasskeyLoginResponse
+        {
+            public function toResponse($request)
+            {
+                $target = redirect()->intended(default: '/')->getTargetUrl();
+
+                if ($request->wantsJson()) {
+                    return response()->json(data: ['redirect' => $target]);
+                }
+
+                return redirect(to: $target);
+            }
+        });
+
+        $this->app->instance(abstract: PasswordConfirmedResponse::class, instance: new class implements PasswordConfirmedResponse
+        {
+            public function toResponse($request): RedirectResponse
+            {
+                return redirect()->intended(default: '/profile');
+            }
+        });
+
+        $this->app->bind(
+            abstract: \Laravel\Passkeys\Http\Requests\PasskeyRegistrationRequest::class,
+            concrete: PasskeyRegistrationRequest::class
+        );
     }
 }

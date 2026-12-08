@@ -2,10 +2,6 @@
 
 @section('title', __(key: 'Log in'))
 
-@push('css')
-    <link rel="stylesheet" href="{{ asset(path: 'mazer') }}/css/pages/auth.css">
-@endpush
-
 @section('content')
     <div class="row h-100">
         <div class="col-lg-6 col-12">
@@ -118,12 +114,13 @@
                                         body: JSON.stringify({ credential: assertion }),
                                     });
                                     const verification = await verificationResponse.json();
-                                    if (verification.verified) {
-                                        window.location.href = verification.redirect ?? '/dashboard';
-                                    } else {
-                                        console.error('passkey verification failed', verification);
-                                        (window.toastError||(()=>{}))('We could not verify your passkey');
+                                    if (!verificationResponse.ok) {
+                                        console.error('passkey verification failed', verificationResponse.status, verification);
+                                        const serverMessage = verification?.message || verification?.errors?.credential?.[0];
+                                        (window.toastError||(()=>{}))(serverMessage || 'We could not verify your passkey');
+                                        return;
                                     }
+                                    window.location.href = verification.redirect ?? '/dashboard';
                                 } catch (e) {
                                     console.error('passkey login error', e);
                                     if (!/NotAllowedError|abort/i.test(e?.name+' '+e?.message)) (window.toastError||(()=>{}))('Passkey error: ' + (e?.message || e));

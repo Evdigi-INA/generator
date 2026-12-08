@@ -226,6 +226,13 @@ class GeneratorServiceProvider extends ServiceProvider
                 'RegisterRequest',
             ]),
         ], groups: 'generator-request-auth-api');
+
+        // Web Auth requests (needed by the full-version Fortify provider)
+        $this->publishes(paths: [
+            ...$this->mapStubsToPaths(category: 'requests/Auth', files: [
+                'PasskeyRegistrationRequest',
+            ]),
+        ], groups: 'generator-request-auth');
     }
 
     /**

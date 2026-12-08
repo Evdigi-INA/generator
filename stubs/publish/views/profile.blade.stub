@@ -175,6 +175,7 @@
                                             </li>
                                         @endforeach
                                     </ul>
+                                    <small class="text-muted d-block mb-3">{{ __(key: 'Deleting a passkey here only removes it from your account. Also remove it from Windows Hello or your browser (e.g. Chrome Settings → Passkeys) so it is no longer offered at sign in.') }}</small>
                                 @endif
 
                                 <div class="form-group">
@@ -200,7 +201,14 @@
                                 if (busy) return;
                                 busy = true; btn.disabled = true;
                                 const origText = btn.textContent; btn.textContent = 'Waiting for passkey...';
-                                const name = document.getElementById('passkey-name').value || 'passkey';
+                                const nameInput = document.getElementById('passkey-name');
+                                const name = (nameInput.value || '').trim();
+                                if (!name) {
+                                    (window.toastError||alert)('Please give your passkey a name first (e.g. My Laptop).');
+                                    nameInput.focus();
+                                    busy = false; btn.disabled = false; btn.textContent = origText;
+                                    return;
+                                }
                                 try {
                                     const optionsResponse = await fetch("{{ route(name: 'passkey.registration-options') }}", { headers: { 'Accept': 'application/json' } });
                                     if (!optionsResponse.ok) {
@@ -236,7 +244,12 @@
                                     const resText = await res.text();
                                     if (!res.ok) {
                                         console.error('passkey.store failed', res.status, resText.slice(0,800));
-                                        try { const j = JSON.parse(resText); (window.toastError||alert)(j.message || j.errors?.credential?.[0] || 'Could not save passkey: ' + res.status); } catch { (window.toastError||alert)('Could not save passkey: ' + res.status); }
+                                        let detail = 'Could not save passkey: ' + res.status;
+                                        try {
+                                            const j = JSON.parse(resText);
+                                            detail = j.message || j.errors?.credential?.[0] || j.errors?.name?.[0] || detail;
+                                        } catch {}
+                                        (window.toastError||alert)(detail);
                                         return;
                                     }
                                     try { console.log('passkey.store ok', JSON.parse(resText)); } catch {}
