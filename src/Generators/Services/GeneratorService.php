@@ -41,7 +41,7 @@ class GeneratorService implements GeneratorServiceInterface
      */
     public function generate(array $request): void
     {
-        $request['target'] ??= 'blade';
+        $request['target'] ??= 'generate';
 
         // A console command has no request payload, but the helpers below read request(),
         // so the variant chosen on the command line has to be visible there too.

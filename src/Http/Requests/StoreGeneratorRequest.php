@@ -66,7 +66,7 @@ class StoreGeneratorRequest extends FormRequest
             'requireds.*.required' => 'The requireds field is required.',
             'column_types.*.required' => 'The column types field is required.',
             'generate_variant.required' => 'The generate variant field is required.',
-            'target.in' => 'The target must be blade; this version only ships blade stubs.',
+            'target.in' => 'The target must be generate; this version only ships generate stubs.',
             'menu.required_unless' => 'The menu field is required when header is not new.',
             'header.required' => 'The header field is required.',
         ];
@@ -117,7 +117,7 @@ class StoreGeneratorRequest extends FormRequest
             'new_submenu' => ['nullable'],
             'generate_variant' => ['required', new Enum(GeneratorVariant::class)],
             'generate_export' => ['nullable'],
-            'target' => ['nullable', 'in:blade'],
+            'target' => ['nullable', 'in:generate'],
         ];
 
         if (GeneratorUtils::isGenerateApi() || request()->input('generate_type') == GeneratorType::ONLY_MODEL_AND_MIGRATION->value) {

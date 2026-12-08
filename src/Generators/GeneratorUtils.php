@@ -16,13 +16,13 @@ class GeneratorUtils implements GeneratorUtilsInterface
      */
     public static function getStub(string $path, ?string $target = null): string
     {
-        $target ??= request('target', 'blade');
+        $target ??= request('target', 'generate');
 
         $paths = [
             __DIR__."/../../stubs/{$target}/{$path}.stub",
             __DIR__."/../../stubs/shared/{$path}.stub",
             __DIR__."/../../stubs/shared/api/{$path}.stub",
-            __DIR__."/../../stubs/blade/{$path}.stub",
+            __DIR__."/../../stubs/generate/{$path}.stub",
         ];
 
         foreach ($paths as $stubPath) {

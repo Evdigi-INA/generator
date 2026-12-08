@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class UserController extends Controller implements HasMiddleware
 {
-    public function __construct(public ImageServiceV2 $imageServiceV2, public string $avatarPath = 'avatars', public string $disk = 'storage.public')
+    public function __construct(public ImageServiceV2 $imageService)
     {
         //
     }
@@ -47,8 +47,6 @@ class UserController extends Controller implements HasMiddleware
         return (new UserCollection(resource: $users))
             ->additional(data: [
                 'message' => 'The users was received successfully.',
-                // 'success' => true,
-                // 'status_code' => Response::HTTP_OK,
             ]);
     }
 
@@ -59,7 +57,7 @@ class UserController extends Controller implements HasMiddleware
     {
         return DB::transaction(callback: function () use ($request): JsonResponse {
             $validated = $request->validated();
-            $validated['avatar'] = $this->imageServiceV2->upload(name: 'avatar', path: $this->avatarPath);
+            $validated['avatar'] = $this->imageService->upload(name: 'avatar', path: User::AVATAR_PATH, disk: User::DISK);
             $validated['password'] = bcrypt(value: $request->password);
 
             $user = User::create(attributes: $validated);
@@ -71,8 +69,6 @@ class UserController extends Controller implements HasMiddleware
             return (new UserResource(resource: $user->refresh()))
                 ->additional(data: [
                     'message' => 'The user was created successfully.',
-                    // 'success' => true,
-                    // 'status_code' => Response::HTTP_CREATED,
                 ])
                 ->response()
                 ->setStatusCode(code: Response::HTTP_CREATED);
@@ -89,8 +85,6 @@ class UserController extends Controller implements HasMiddleware
         return (new UserResource(resource: $user))
             ->additional(data: [
                 'message' => 'The user was received successfully.',
-                // 'success' => true,
-                // 'status_code' => Response::HTTP_OK,
             ]);
     }
 
@@ -102,7 +96,7 @@ class UserController extends Controller implements HasMiddleware
         return DB::transaction(callback: function () use ($request, $id): UserResource {
             $user = User::findOrFail(id: $id);
             $validated = $request->validated();
-            $validated['avatar'] = $this->imageServiceV2->upload(name: 'avatar', path: $this->avatarPath, defaultImage: $user?->avatar);
+            $validated['avatar'] = $this->imageService->upload(name: 'avatar', path: User::AVATAR_PATH, defaultImage: $user?->avatar, disk: User::DISK);
 
             if (! $request->password) {
                 unset($validated['password']);
@@ -119,8 +113,6 @@ class UserController extends Controller implements HasMiddleware
             return (new UserResource(resource: $user->refresh()))
                 ->additional(data: [
                     'message' => 'The user was updated successfully.',
-                    // 'success' => true,
-                    // 'status_code' => Response::HTTP_OK,
                 ]);
         });
     }
@@ -137,21 +129,17 @@ class UserController extends Controller implements HasMiddleware
 
                 $user->delete();
 
-                $this->imageServiceV2->delete(path: $this->avatarPath, image: $avatar, disk: $this->disk);
+                $this->imageService->delete(path: User::AVATAR_PATH, image: $avatar, disk: User::DISK);
 
                 return (new UserResource(resource: null))
                     ->additional(data: [
                         'message' => 'The user was deleted successfully.',
-                        // 'success' => true,
-                        // 'status_code' => Response::HTTP_OK,
                     ]);
             });
         } catch (\Exception $e) {
             return (new UserResource(resource: null))
                 ->additional(data: [
                     'message' => $e->getMessage(),
-                    // 'success' => false,
-                    // 'status_code' => Response::HTTP_INTERNAL_SERVER_ERROR,
                 ])
                 ->response()
                 ->setStatusCode(code: Response::HTTP_INTERNAL_SERVER_ERROR);

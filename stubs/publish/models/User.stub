@@ -31,6 +31,10 @@ class User extends Authenticatable implements PasskeyUserContract, BasePasskeyUs
         'avatar',
     ];
 
+    public const AVATAR_PATH = 'avatars';
+
+    public const DISK = 'storage.public';
+
     /**
      * The attributes that should be hidden for serialization.
      *
@@ -75,18 +79,17 @@ class User extends Authenticatable implements PasskeyUserContract, BasePasskeyUs
      */
     private function getAvatarUrl(?string $value): string
     {
-        $path = 'avatars';
         $imageService = new ImageServiceV2;
-        $disk = $imageService->setDiskName(disk: 'storage.public');
+        $disk = $imageService->setDiskName(disk: self::DISK);
 
         if (! $value) {
             return $imageService->getPlaceholderImage();
         }
 
         return match (true) {
-            $imageService->isPrivateS3(disk: $disk) || $disk === 'local' => $imageService->getTemporaryUrl(disk: $disk, image: "$path/$value"),
-            in_array(needle: $disk, haystack: ['s3', 'public']) => $imageService->getStoragePublicUrl(disk: $disk, image: "$path/$value"),
-            default => $imageService->getPublicAssetUrl(image: "$path/$value"),
+            $imageService->isPrivateS3(disk: $disk) || $disk === 'local' => $imageService->getTemporaryUrl(disk: $disk, image: self::AVATAR_PATH."/$value"),
+            in_array(needle: $disk, haystack: ['s3', 'public']) => $imageService->getStoragePublicUrl(disk: $disk, image: self::AVATAR_PATH."/$value"),
+            default => $imageService->getPublicAssetUrl(image: self::AVATAR_PATH."/$value"),
         };
     }
 }

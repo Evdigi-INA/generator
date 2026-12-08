@@ -156,7 +156,7 @@ class GeneratorTest extends TestCase
             'model' => $modelName,
             'generate_type' => GeneratorType::ALL->value,
             'generate_variant' => GeneratorVariant::DEFAULT->value,
-            'target' => 'blade',
+            'target' => 'generate',
             'fields' => ['name'],
             'column_types' => ['string'],
             'input_types' => ['text'],

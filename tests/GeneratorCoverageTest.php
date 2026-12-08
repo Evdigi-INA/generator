@@ -769,7 +769,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             $model = $this->readFile($modelPath);
 
             // The controller only knows the service, not the path/disk.
-            $this->assertStringContainsString('public function __construct(public ImageServiceV2 $imageServiceV2)', $controller);
+            $this->assertStringContainsString('public function __construct(public ImageServiceV2 $imageService)', $controller);
             $this->assertStringNotContainsString('$this->imagePath', $controller);
             $this->assertStringNotContainsString('$this->disk', $controller);
 

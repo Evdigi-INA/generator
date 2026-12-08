@@ -42,8 +42,6 @@ class RoleAndPermissionController extends Controller implements HasMiddleware
         return (new RoleCollection(resource: $roles))
             ->additional(data: [
                 'message' => 'The roles was received successfully.',
-                // 'success' => true,
-                // 'status_code' => Response::HTTP_OK,
             ]);
     }
 
@@ -59,8 +57,6 @@ class RoleAndPermissionController extends Controller implements HasMiddleware
             return (new RoleResource(resource: $role))
                 ->additional(data: [
                     'message' => 'The role was created successfully.',
-                    // 'success' => true,
-                    // 'status_code' => Response::HTTP_CREATED,
                 ])
                 ->response()
                 ->setStatusCode(code: Response::HTTP_CREATED);
@@ -77,8 +73,6 @@ class RoleAndPermissionController extends Controller implements HasMiddleware
         return (new RoleResource(resource: $role))
             ->additional(data: [
                 'message' => 'The role was received successfully.',
-                // 'success' => true,
-                // 'status_code' => Response::HTTP_OK,
             ]);
     }
 
@@ -95,8 +89,6 @@ class RoleAndPermissionController extends Controller implements HasMiddleware
             return (new RoleResource(resource: $role))
                 ->additional(data: [
                     'message' => 'The role was updated successfully.',
-                    // 'success' => true,
-                    // 'status_code' => Response::HTTP_OK,
                 ]);
         });
     }
@@ -115,16 +107,12 @@ class RoleAndPermissionController extends Controller implements HasMiddleware
                 return (new RoleResource(resource: null))
                     ->additional(data: [
                         'message' => 'The role was deleted successfully.',
-                        // 'success' => true,
-                        // 'status_code' => Response::HTTP_OK,
                     ]);
             }
 
             return (new RoleResource(resource: $role))
                 ->additional(data: [
                     'message' => 'Can`t delete role.',
-                    // 'success' => false,
-                    // 'status_code' => Response::HTTP_FORBIDDEN,
                 ])
                 ->response()
                 ->setStatusCode(code: Response::HTTP_FORBIDDEN);
@@ -141,8 +129,6 @@ class RoleAndPermissionController extends Controller implements HasMiddleware
         return response()->json(data: [
             'permissions' => $permissions,
             'message' => 'The permissions was received successfully.',
-            // 'success' => true,
-            // 'status_code' => Response::HTTP_OK,
         ], status: Response::HTTP_OK);
     }
 }

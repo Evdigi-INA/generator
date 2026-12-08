@@ -11,11 +11,6 @@ use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
 
 class UpdateUserProfileInformation implements UpdatesUserProfileInformation
 {
-    public function __construct(public string $avatarPath = 'avatars', public string $disk = 'storage.public')
-    {
-        //
-    }
-
     /**
      * Validate and update the given user's profile information.
      */
@@ -34,7 +29,7 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
         ])->validateWithBag(errorBag: 'updateProfileInformation');
 
         if (isset($input['avatar']) && $input['avatar']->isValid()) {
-            $filename = (new ImageServiceV2)->upload(name: 'avatar', path: $this->avatarPath, defaultImage: $user?->avatar);
+            $filename = (new ImageServiceV2)->upload(name: 'avatar', path: User::AVATAR_PATH, defaultImage: $user?->avatar, disk: User::DISK);
 
             $user->forceFill(attributes: ['avatar' => $filename])->save();
         }

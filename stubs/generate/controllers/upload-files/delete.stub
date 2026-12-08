@@ -1,0 +1,1 @@
+$this->imageService->delete(path: {{modelNameSingularPascalCase}}::{{fieldPascalUpper}}_PATH, image: ${{fieldCamelCase}}, disk: {{modelNameSingularPascalCase}}::DISK);

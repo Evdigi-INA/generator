@@ -1,0 +1,1 @@
+        $validated['{{fieldSnakeCase}}'] = $this->imageService->upload(name: '{{fieldSnakeCase}}', path: {{modelNameSingularPascalCase}}::{{fieldPascalUpper}}_PATH, disk: {{modelNameSingularPascalCase}}::DISK);
