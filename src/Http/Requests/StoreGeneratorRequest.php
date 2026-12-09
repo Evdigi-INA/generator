@@ -117,6 +117,7 @@ class StoreGeneratorRequest extends FormRequest
             'new_submenu' => ['nullable'],
             'generate_variant' => ['required', new Enum(GeneratorVariant::class)],
             'generate_export' => ['nullable'],
+            'export_extension' => ['nullable', 'in:csv,xls,xlsx'],
             'target' => ['nullable', 'in:generate'],
         ];
 

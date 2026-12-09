@@ -173,6 +173,18 @@
                                                     </label>
                                                 </div>
                                             </div>
+                                            <div class="form-check form-check-inline align-top"
+                                                @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class)) data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Install 'composer require maatwebsite/excel' to enable this feature" @endif>
+                                                <div class="checkbox">
+                                                    <label class="form-check-label mb-1" for="export-extension">{{ __(key: 'Export Format') }}</label>
+                                                    <select class="form-select form-select-sm" id="export-extension" name="export_extension"
+                                                        @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class)) disabled @endif>
+                                                        <option value="xlsx" @selected(old(key: 'export_extension', default: config(key: 'generator.export.extension', default: 'xlsx')) == 'xlsx')>xlsx</option>
+                                                        <option value="xls" @selected(old(key: 'export_extension', default: config(key: 'generator.export.extension', default: 'xlsx')) == 'xls')>xls</option>
+                                                        <option value="csv" @selected(old(key: 'export_extension', default: config(key: 'generator.export.extension', default: 'xlsx')) == 'csv')>csv</option>
+                                                    </select>
+                                                </div>
+                                            </div>
                                             <div class="form-check form-check-inline align-top">
                                                 <div class="checkbox">
                                                     <input type="checkbox" class="form-check-input"

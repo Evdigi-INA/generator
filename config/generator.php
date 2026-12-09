@@ -80,6 +80,22 @@ return [
         'limit_text' => 100,
     ],
 
+    'export' => [
+        /**
+         * File extension used by the generated Excel export.
+         *
+         * Available options:
+         * 1. xlsx (Excel 2007+, the default)
+         * 2. xls  (Excel 2003)
+         * 3. csv  (comma separated values)
+         *
+         * Laravel-Excel picks the writer from this extension through the
+         * Extension Detector (config('excel.extension_detector')), so the
+         * generated download() call only needs the right file name.
+         */
+        'extension' => 'xlsx',
+    ],
+
     /**
      * Format generated PHP files with the host project's Pint binary
      * (vendor/bin/pint) after each generate run, so files are tidy

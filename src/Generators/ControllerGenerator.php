@@ -463,12 +463,28 @@ class ControllerGenerator
             $template = GeneratorUtils::replaceStub(replaces: [
                 'modelPluralPascalCase' => GeneratorUtils::pluralPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
                 'modelPluralKebabCase' => GeneratorUtils::pluralKebabCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
+                'exportExtension' => $this->exportExtension(request: $request),
             ], stubName: 'controllers/export-function');
 
             return $template;
         }
 
         return '';
+    }
+
+    /**
+     * The file extension used by the generated export download.
+     *
+     * Laravel-Excel resolves the writer from this extension through the
+     * Extension Detector, so it must stay one of the supported formats.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    protected function exportExtension(array $request): string
+    {
+        $extension = $request['export_extension'] ?? config(key: 'generator.export.extension', default: 'xlsx');
+
+        return in_array(needle: $extension, haystack: ['csv', 'xls', 'xlsx'], strict: true) ? $extension : 'xlsx';
     }
 
     /**

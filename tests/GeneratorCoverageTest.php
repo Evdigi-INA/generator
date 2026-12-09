@@ -266,6 +266,42 @@ return [
     }
 
     #[Test]
+    public function it_uses_the_configured_export_extension_for_the_download(): void
+    {
+        $generator = new ControllerGenerator;
+
+        // Default from config.
+        $this->assertStringContainsString(
+            "download(fileName: 'widgets.xlsx')",
+            $generator->generateExportFunction(['model' => 'widget', 'generate_export' => 'on'])
+        );
+
+        // Per-generation override wins.
+        $this->assertStringContainsString(
+            "download(fileName: 'widgets.csv')",
+            $generator->generateExportFunction(['model' => 'widget', 'generate_export' => 'on', 'export_extension' => 'csv'])
+        );
+        $this->assertStringContainsString(
+            "download(fileName: 'widgets.xls')",
+            $generator->generateExportFunction(['model' => 'widget', 'generate_export' => 'on', 'export_extension' => 'xls'])
+        );
+
+        // Config default is consulted when no override is given.
+        config(['generator.export.extension' => 'xls']);
+        $this->assertStringContainsString(
+            "download(fileName: 'widgets.xls')",
+            $generator->generateExportFunction(['model' => 'widget', 'generate_export' => 'on'])
+        );
+        config(['generator.export.extension' => 'xlsx']);
+
+        // An unsupported value falls back to the safe default.
+        $this->assertStringContainsString(
+            "download(fileName: 'widgets.xlsx')",
+            $generator->generateExportFunction(['model' => 'widget', 'generate_export' => 'on', 'export_extension' => 'ods'])
+        );
+    }
+
+    #[Test]
     public function it_keeps_mimes_files_optional_and_email_unique_on_update(): void
     {
         $storePath = app_path('Http/Requests/CoverageDocs/StoreCoverageDocRequest.php');

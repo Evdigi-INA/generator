@@ -3,5 +3,5 @@
      */
     public function export(): BinaryFileResponse
     {
-        return (new {{modelPluralPascalCase}}Export)->download(fileName: '{{modelPluralKebabCase}}.xlsx');
+        return (new {{modelPluralPascalCase}}Export)->download(fileName: '{{modelPluralKebabCase}}.{{exportExtension}}');
     }
