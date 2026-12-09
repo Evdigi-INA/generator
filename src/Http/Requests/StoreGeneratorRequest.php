@@ -31,7 +31,7 @@ class StoreGeneratorRequest extends FormRequest
         'column_types', 'input_types', 'requireds', 'uniques', 'select_options',
         'constrains', 'foreign_ids', 'on_update_foreign', 'on_delete_foreign',
         'min_lengths', 'max_lengths', 'steps', 'default_values', 'mimes',
-        'files_sizes', 'file_types',
+        'files_sizes', 'file_types', 'indexes',
     ];
 
     public function withValidator(Validator $validator): void
@@ -117,6 +117,10 @@ class StoreGeneratorRequest extends FormRequest
             'new_submenu' => ['nullable'],
             'generate_variant' => ['required', new Enum(GeneratorVariant::class)],
             'generate_export' => ['nullable'],
+            'generate_import' => ['nullable'],
+            'generate_enum' => ['nullable'],
+            'index_type' => ['nullable', 'in:datatables,pagination'],
+            'indexes.*' => ['nullable', 'in:index,fulltext'],
             'export_extension' => ['nullable', 'in:csv,xls,xlsx'],
             'target' => ['nullable', 'in:generate'],
         ];

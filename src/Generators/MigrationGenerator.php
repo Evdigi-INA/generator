@@ -109,6 +109,14 @@ class MigrationGenerator
                 $setFields .= '->unique()';
             }
 
+            $indexKind = $request['indexes'][$i] ?? null;
+
+            if ($indexKind === 'index') {
+                $setFields .= '->index()';
+            } elseif ($indexKind === 'fulltext' && in_array($columnType, ['string', 'text', 'char', 'tinyText', 'mediumText', 'longText'], true)) {
+                $setFields .= '->fullText()';
+            }
+
             $constrainName = '';
             $onUpdateForeign = $request['on_update_foreign'][$i] ?? null;
             $onDeleteForeign = $request['on_delete_foreign'][$i] ?? null;

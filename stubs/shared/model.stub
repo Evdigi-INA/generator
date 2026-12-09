@@ -5,6 +5,7 @@
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 {{importCastImage}}
+{{importEnumCasts}}
 {{importSoftDelete}}
 class {{modelName}} extends Model
 {

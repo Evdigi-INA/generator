@@ -1,0 +1,12 @@
+
+    /**
+     * Import records from an uploaded Excel or CSV file.
+     */
+    public function import(Request $request): RedirectResponse
+    {
+        $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv']]);
+
+        (new {{modelPluralPascalCase}}Import)->import($request->file('file'));
+
+        return back()->with(key: 'success', value: __(key: 'The {{modelNameCleanPlural}} was imported successfully.'));
+    }

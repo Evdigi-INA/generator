@@ -20,6 +20,15 @@ class MakeCrudCommand extends Command
         {--tests : Generate Pest feature tests}
         {--seeders : Generate a seeder with one sample row}
         {--export : Generate an Excel export action and route}
+        {--export-format= : Export download extension: xlsx, xls, or csv (defaults to generator.export.extension)}
+        {--import : Generate an Excel import action and route}
+        {--index-type= : Index page type: datatables or pagination (web default variant)}
+        {--enum : Generate PHP backed enums for enum fields}
+        {--on-delete= : Foreign key on-delete action: 1=cascade, 2=restrict, 3=null, 0=none (foreignId fields without their own modifier)}
+        {--on-update= : Foreign key on-update action: 1=cascade, 2=restrict, 3=null, 0=none}
+        {--dry-run : Print the files that would be generated without writing or migrating anything}
+        {--preset= : Load a JSON generator preset file instead of asking for options}
+        {--save-preset= : Save this generation request as a JSON preset file}
         {--test-matrix : Fill all fields with the same 46 sample columns used by the web Load Test Matrix button}
     ';
 
@@ -88,6 +97,23 @@ class MakeCrudCommand extends Command
             return Command::FAILURE;
         }
 
+        if ($this->option('dry-run')) {
+            $files = $generatorService->previewFiles($request);
+            $this->info('Dry run — would generate '.count($files).' file(s), nothing written:');
+
+            foreach ($files as $file) {
+                $this->line('  '.$file);
+            }
+
+            return Command::SUCCESS;
+        }
+
+        if ($presetPath = $this->option('save-preset')) {
+            $presetPath = (string) $presetPath;
+            $this->savePreset($presetPath, $request);
+            $this->info("Preset saved to {$presetPath}");
+        }
+
         try {
             $generatorService->generate($request);
             $this->info("Module '{$model}' generated successfully!");
@@ -143,6 +169,16 @@ class MakeCrudCommand extends Command
     {
         $this->assertValidModelName($model);
 
+        if ($presetPath = $this->option('preset')) {
+            $preset = $this->loadPreset((string) $presetPath);
+
+            return array_merge($preset, [
+                'model' => $model,
+                'generate_type' => $preset['generate_type'] ?? GeneratorType::ALL->value,
+                'is_simple_generator' => $preset['is_simple_generator'] ?? true,
+            ]);
+        }
+
         if ($this->option('test-matrix')) {
             $fields = $this->testMatrixFields();
         } else {
@@ -151,7 +187,7 @@ class MakeCrudCommand extends Command
             $fields = $this->parseFields($fieldString);
         }
 
-        return [
+        return array_merge([
             'model' => $model,
             'generate_type' => GeneratorType::ALL->value,
             'is_simple_generator' => true,
@@ -161,24 +197,61 @@ class MakeCrudCommand extends Command
             'generate_factory' => 'on',
             'generate_seeder' => $this->option('seeders') || $this->option('test-matrix') ? 'on' : null,
             'generate_export' => $this->option('export') || $this->option('test-matrix') ? 'on' : null,
-            'fields' => $fields['fields'],
-            'column_types' => $fields['column_types'],
-            'input_types' => $fields['input_types'],
-            'requireds' => $fields['requireds'],
-            'uniques' => $fields['uniques'],
-            'select_options' => $fields['select_options'],
-            'constrains' => $fields['constrains'],
-            'foreign_ids' => $fields['foreign_ids'],
-            'on_update_foreign' => $fields['on_update_foreign'],
-            'on_delete_foreign' => $fields['on_delete_foreign'],
-            'min_lengths' => $fields['min_lengths'],
-            'max_lengths' => $fields['max_lengths'],
-            'mimes' => $fields['mimes'],
-            'files_sizes' => $fields['files_sizes'],
-            'file_types' => $fields['file_types'],
-            'steps' => $fields['steps'],
-            'default_values' => $fields['default_values'],
-        ];
+            'generate_import' => $this->option('import') || $this->option('test-matrix') ? 'on' : null,
+            'generate_enum' => $this->option('enum') ? 'on' : null,
+            'index_type' => $this->option('index-type') ?: null,
+            'export_extension' => $this->option('export-format') ?: null,
+        ], $this->withFieldDefaults($fields));
+    }
+
+    /**
+     * @param  array<string, mixed>  $fields
+     * @return array<string, mixed>
+     */
+    private function withFieldDefaults(array $fields): array
+    {
+        $fields['indexes'] ??= array_fill(0, count($fields['fields'] ?? []), null);
+        $fields['default_values'] ??= array_fill(0, count($fields['fields'] ?? []), null);
+
+        return $fields;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function loadPreset(string $path): array
+    {
+        if (! file_exists($path)) {
+            throw ValidationException::withMessages([
+                'preset' => "Preset file not found: {$path}",
+            ]);
+        }
+
+        $decoded = json_decode((string) file_get_contents($path), true);
+
+        if (! is_array($decoded)) {
+            throw ValidationException::withMessages([
+                'preset' => "Preset file is not valid JSON: {$path}",
+            ]);
+        }
+
+        foreach (['generate_variant', 'fields', 'column_types', 'input_types'] as $key) {
+            if (! isset($decoded[$key])) {
+                throw ValidationException::withMessages([
+                    'preset' => "Preset file is missing required key: {$key}",
+                ]);
+            }
+        }
+
+        return $this->withFieldDefaults($decoded);
+    }
+
+    /**
+     * @param  array<string, mixed>  $request
+     */
+    private function savePreset(string $path, array $request): void
+    {
+        file_put_contents($path, json_encode($request, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
     }
 
     /**
@@ -258,6 +331,7 @@ class MakeCrudCommand extends Command
             'file_types' => [],
             'steps' => [],
             'default_values' => [],
+            'indexes' => [],
         ];
 
         foreach ($rows as [$field, $column, $input, $extra]) {
@@ -278,6 +352,7 @@ class MakeCrudCommand extends Command
             $fields['file_types'][] = $extra['fileType'] ?? null;
             $fields['steps'][] = $extra['step'] ?? null;
             $fields['default_values'][] = null;
+            $fields['indexes'][] = $extra['index'] ?? null;
         }
 
         return $fields;
@@ -338,6 +413,7 @@ class MakeCrudCommand extends Command
                 'file_types' => [null],
                 'steps' => [null],
                 'default_values' => [null],
+                'indexes' => [null],
             ];
         }
 
@@ -359,6 +435,7 @@ class MakeCrudCommand extends Command
         $fileTypes = [];
         $steps = [];
         $defaultValues = [];
+        $indexes = [];
 
         $columnTypes = (new GeneratorService)->columnTypes();
 
@@ -411,6 +488,14 @@ class MakeCrudCommand extends Command
             $fileTypes[] = $fileType;
             $steps[] = null;
             $defaultValues[] = null;
+            $indexes[] = in_array('index', $parts, true) ? 'index' : (in_array('fulltext', $parts, true) ? 'fulltext' : null);
+        }
+
+        if ($globalOnDelete = $this->option('on-delete')) {
+            $onDeleteForeign = array_map(fn () => $globalOnDelete, $names);
+        }
+        if ($globalOnUpdate = $this->option('on-update')) {
+            $onUpdateForeign = array_map(fn () => $globalOnUpdate, $names);
         }
 
         return [
@@ -431,6 +516,7 @@ class MakeCrudCommand extends Command
             'file_types' => $fileTypes,
             'steps' => $steps,
             'default_values' => $defaultValues,
+            'indexes' => $indexes,
         ];
     }
 

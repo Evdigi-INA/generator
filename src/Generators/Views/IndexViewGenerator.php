@@ -20,7 +20,16 @@ class IndexViewGenerator
         $modelNamePluralUcWords = GeneratorUtils::cleanPluralUcWords($model);
         $modelNamePluralKebabCase = GeneratorUtils::pluralKebabCase($model);
         $modelNamePluralLowerCase = GeneratorUtils::cleanPluralLowerCase($model);
+        $modelNamePluralCamelCase = GeneratorUtils::pluralCamelCase($model);
         $modelNameSingularLowercase = GeneratorUtils::cleanSingularLowerCase($model);
+
+        $usePagination = isset($request['index_type']) && $request['index_type'] === 'pagination' && ! empty($request['generate_type']) && $request['generate_type'] != 'api' && GeneratorUtils::checkGeneratorVariant() != GeneratorUtils::isGenerateApi();
+
+        if ($usePagination) {
+            $this->generatePaginationView($request, $model, $path, $pathOnDisk);
+
+            return;
+        }
 
         $thColumns = '';
         $tdColumns = '';
@@ -135,9 +144,12 @@ class IndexViewGenerator
                 'modelNamePluralKebabCase' => $modelNamePluralKebabCase,
                 'modelNameSingularLowerCase' => $modelNameSingularLowercase,
                 'modelNamePluralLowerCase' => $modelNamePluralLowerCase,
+                'modelNamePluralCamelCase' => $modelNamePluralCamelCase,
+                'modelNameSingularClean' => $modelNameSingularLowercase,
                 'thColumns' => $thColumns,
                 'tdColumns' => $tdColumns,
                 'exportButton' => $this->generateExportButton(request: $request),
+                'importButton' => $this->generateImportButton(request: $request),
             ],
             stubName: empty($request['is_simple_generator']) ? 'views/index' : 'views/simple/index'
         );
@@ -153,6 +165,118 @@ class IndexViewGenerator
                 file_put_contents("$fullPath/index.blade.php", $template);
                 break;
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $request
+     */
+    public function generateImportButton(array $request): string
+    {
+        if (isset($request['generate_import']) && $request['generate_import'] == 'on') {
+            return GeneratorUtils::replaceStub(
+                replaces: [
+                    'modelNamePluralKebabCase' => GeneratorUtils::pluralKebabCase(GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
+                    'modelNameSingularClean' => GeneratorUtils::cleanSingularLowerCase(GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
+                ],
+                stubName: 'views/import-button'
+            );
+        }
+
+        return '';
+    }
+
+    /**
+     * @param  array<string, mixed>  $request
+     */
+    protected function generatePaginationView(array $request, string $model, string $path, string $pathOnDisk): void
+    {
+        $modelNamePluralUcWords = GeneratorUtils::cleanPluralUcWords($model);
+        $modelNamePluralKebabCase = GeneratorUtils::pluralKebabCase($model);
+        $modelNamePluralCamelCase = GeneratorUtils::pluralCamelCase($model);
+
+        $thColumns = '';
+        $tdRows = '';
+
+        foreach ($request['fields'] as $i => $field) {
+            if ($request['input_types'][$i] == 'password') {
+                continue;
+            }
+
+            if ($request['column_types'][$i] != 'foreignId') {
+                $thColumns .= "<th>{{ __(key: '".GeneratorUtils::cleanUcWords($field)."') }}</th>";
+            } else {
+                $constrainModel = GeneratorUtils::setModelName($request['constrains'][$i] ?? '', 'default');
+                $thColumns .= "<th>{{ __(key: '".GeneratorUtils::foreignKeyLabel($field)."') }}</th>";
+            }
+
+            $cell = $this->paginationCell($request, $i, $field);
+            $tdRows .= '    <td>'.$cell.'</td>';
+
+            if ($i + 1 != count($request['fields'])) {
+                $thColumns .= "\n                                    ";
+                $tdRows .= "\n";
+            }
+        }
+
+        $thColumns .= "\n                                    <th>{{ __(key: 'Created At') }}</th>\n                                    <th>{{ __(key: 'Action') }}</th>";
+        $tdRows .= '    <td>{{ $item->created_at }}</td>'.'\n    <td><a href="{{ route(name: \''.$modelNamePluralKebabCase.'.edit\', $item) }}" class="btn btn-sm btn-warning">{{ __(key: \'Edit\') }}</a></td>';
+
+        $template = GeneratorUtils::replaceStub(
+            replaces: [
+                'modelNamePluralUcWords' => $modelNamePluralUcWords,
+                'modelNamePluralKebabCase' => $modelNamePluralKebabCase,
+                'modelNamePluralCamelCase' => $modelNamePluralCamelCase,
+                'modelNameSingularClean' => GeneratorUtils::cleanSingularLowerCase($model),
+                'thColumns' => $thColumns,
+                'tdRows' => $tdRows,
+                'exportButton' => $this->generateExportButton(request: $request),
+                'importButton' => $this->generateImportButton(request: $request),
+            ],
+            stubName: 'views/index-pagination'
+        );
+
+        if ($path === '') {
+            GeneratorUtils::checkFolder(resource_path("/views/$modelNamePluralKebabCase"));
+            file_put_contents(resource_path("/views/$modelNamePluralKebabCase/index.blade.php"), $template);
+        } else {
+            $fullPath = resource_path('/views/'.strtolower(string: $pathOnDisk)."/$modelNamePluralKebabCase");
+            GeneratorUtils::checkFolder($fullPath);
+            file_put_contents("$fullPath/index.blade.php", $template);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $request
+     */
+    protected function paginationCell(array $request, int $index, string $field): string
+    {
+        $snake = str()->snake($field);
+
+        if ($request['input_types'][$index] == 'file' && ($request['file_types'][$index] ?? 'image') === 'image') {
+            return "{!! \$item->$snake ? '<img src=\"'.\$item->$snake.'\" width=\"50\" height=\"40\" style=\"object-fit: cover\">' : '' !!}";
+        }
+
+        if ($request['column_types'][$index] == 'boolean') {
+            return '{{ $item->'.$snake.' ? __(\'Yes\') : __(\'No\') }}';
+        }
+
+        if ($request['column_types'][$index] == 'foreignId') {
+            $relationName = GeneratorUtils::relationNameFromField(field: $field);
+            $constrainModel = GeneratorUtils::setModelName($request['constrains'][$index] ?? '', 'default');
+            $columnAfterId = GeneratorUtils::getColumnAfterId(table: $constrainModel);
+
+            return '{{ $item->'.$relationName.'?->'.$columnAfterId.' ?? \'\' }}';
+        }
+
+        if (in_array($request['column_types'][$index], ['date', 'time', 'dateTime'], true)) {
+            return '{{ $item->'.$snake.'?->format(config(key: \'generator.format.date\', default: \'d/m/Y\')) ?? \'\' }}';
+        }
+
+        if ($request['column_types'][$index] == 'enum' && isset($request['generate_enum']) && $request['generate_enum'] == 'on') {
+            return '{{ $item->'.$snake.'?->label() ?? $item->'.$snake.' }}';
+        }
+
+        return '{{ $item->'.$snake.' }}';
     }
 
     /**

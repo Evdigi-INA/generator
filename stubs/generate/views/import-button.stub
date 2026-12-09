@@ -1,0 +1,16 @@
+
+<div class="dropdown">
+    <button class="btn btn-primary mb-3 me-3 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-upload"></i>
+        {{ __(key: 'Import {{modelNameSingularClean}}') }}
+    </button>
+    <div class="dropdown-menu">
+        <form action="{{ route(name: '{{modelNamePluralKebabCase}}.import') }}" method="POST" enctype="multipart/form-data">
+            @csrf
+            <div class="p-3">
+                <input type="file" name="file" class="form-control mb-2" accept=".xlsx,.xls,.csv" required>
+                <button type="submit" class="btn btn-primary btn-sm w-100">{{ __(key: 'Upload') }}</button>
+            </div>
+        </form>
+    </div>
+</div>

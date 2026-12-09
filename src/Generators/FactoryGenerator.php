@@ -79,7 +79,9 @@ class FactoryGenerator
         }
 
         $value = match ($request['column_types'][$index] ?? 'string') {
-            'integer', 'tinyInteger', 'mediumInteger', 'bigInteger' => '$this->faker->numberBetween(1, 100)',
+            'integer', 'tinyInteger', 'mediumInteger', 'bigInteger', 'unsignedInteger', 'unsignedBigInteger' => '$this->faker->numberBetween(1, 100)',
+            'uuid' => '$this->faker->uuid()',
+            'json' => 'json_encode($this->faker->words(3, true))',
             'decimal', 'double', 'float' => '$this->faker->randomFloat(2, 1, 1000)',
             'boolean' => '$this->faker->boolean()',
             'date' => '$this->faker->date()',

@@ -8,6 +8,7 @@ use EvdigiIna\Generator\Commands\MakeCrudRevertCommand;
 use EvdigiIna\Generator\Commands\PublishAllFiles;
 use EvdigiIna\Generator\Commands\PublishApiCommand;
 use EvdigiIna\Generator\Commands\PublishImageServiceV2Command;
+use EvdigiIna\Generator\Commands\PublishStubsCommand;
 use EvdigiIna\Generator\Commands\PublishUtilsCommand;
 use EvdigiIna\Generator\Commands\SetSidebarType;
 use EvdigiIna\Generator\Generator;
@@ -423,6 +424,7 @@ class GeneratorServiceProvider extends ServiceProvider
                 PublishApiCommand::class,
                 PublishUtilsCommand::class,
                 PublishImageServiceV2Command::class,
+                PublishStubsCommand::class,
             ]);
         }
     }

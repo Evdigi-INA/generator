@@ -66,6 +66,14 @@ class RouteGenerator
                 File::append($routeFile, $exportRoute);
             }
         }
+
+        if (isset($request['generate_import']) && $request['generate_import'] == 'on') {
+            $importRoute = "\nRoute::post('/import/$modelNamePluralKebabCase', [$controllerPath, 'import'])->name('$modelNamePluralKebabCase.import')$middleware;";
+
+            if (! $this->routeExists(routeFile: $routeFile, route: $importRoute)) {
+                File::append($routeFile, $importRoute);
+            }
+        }
     }
 
     /**

@@ -28,6 +28,33 @@ class ControllerGenerator
 
         $query = "$modelNameSingularPascalCase::query()";
 
+        $searchableTypes = ['string', 'char', 'text', 'tinyText', 'mediumText', 'longText', 'varchar'];
+        $searchConditions = [];
+
+        foreach ($request['fields'] as $i => $field) {
+            if (in_array($request['column_types'][$i], $searchableTypes, true)) {
+                $searchConditions[] = str($field)->snake();
+            }
+        }
+
+        $searchQuery = '';
+
+        if ($searchConditions !== []) {
+            $searchQuery = "->when(request('search'), fn (\Illuminate\Database\Eloquent\Builder \$q) => \$q->where(function (\Illuminate\Database\Eloquent\Builder \$q) { ";
+
+            foreach ($searchConditions as $position => $column) {
+                $searchQuery .= ($position === 0 ? '$q->' : '$q->or')."where('$column', 'like', '%' . request('search') . '%')";
+            }
+
+            $searchQuery .= ' }));';
+        }
+
+        $usePagination = isset($request['index_type']) && $request['index_type'] === 'pagination' && ! GeneratorUtils::isGenerateApi() && GeneratorUtils::checkGeneratorVariant() != GeneratorVariant::SINGLE_FORM->value;
+
+        $indexReturn = $usePagination
+            ? "        \$$modelNamePluralCamelCase = $query$searchQuery".'->latest()->paginate(15)->appends(request()->query());'."\n\n        return view(view: '{{viewPath}}{{modelNamePluralKebabCase}}.index', data: compact(var_name: '$modelNamePluralCamelCase'));"
+            : "        return view(view: '{{viewPath}}{{modelNamePluralKebabCase}}.index');";
+
         switch ($path) {
             case '':
                 $namespace = "namespace App\Http\Controllers;\n";
@@ -315,6 +342,8 @@ class ControllerGenerator
                         'loadRelation' => $relations,
                         'addColumns' => $addColumns,
                         'query' => $query,
+                        'searchQuery' => $searchQuery,
+                        'indexReturn' => $indexReturn,
                         'namespace' => $namespace,
                         'requestPath' => $requestPath,
                         'modelPath' => $path != '' ? "App\Models\\$path\\$modelNameSingularPascalCase" : "App\Models\\$modelNameSingularPascalCase",
@@ -332,6 +361,8 @@ class ControllerGenerator
                         'middlewareName' => GeneratorUtils::isGenerateApi() ? "'auth:sanctum'," : "'auth',",
                         'useExportNamespace' => $this->generateExportNamespace(request: $request),
                         'exportFunction' => $this->generateExportFunction(request: $request),
+                        'importFunction' => $this->generateImportFunction(request: $request),
+                        'useImportNamespace' => $this->generateImportNamespace(request: $request),
                     ],
                     stubName: GeneratorUtils::getControllerStubByGeneratorVariant(withUploadFile: true)
                 );
@@ -364,6 +395,8 @@ class ControllerGenerator
                     'loadRelation' => $relations,
                     'addColumns' => $addColumns,
                     'query' => $query,
+                    'searchQuery' => $searchQuery,
+                    'indexReturn' => $indexReturn,
                     'namespace' => $namespace,
                     'requestPath' => $requestPath,
                     'modelPath' => $path != '' ? "App\Models\\$path\\$modelNameSingularPascalCase" : "App\Models\\$modelNameSingularPascalCase",
@@ -379,7 +412,9 @@ class ControllerGenerator
                     'relations' => $relations,
                     'middlewareName' => GeneratorUtils::isGenerateApi() ? "'auth:sanctum'," : "'auth',",
                     'exportFunction' => $this->generateExportFunction(request: $request),
+                    'importFunction' => $this->generateImportFunction(request: $request),
                     'useExportNamespace' => $this->generateExportNamespace(request: $request),
+                    'useImportNamespace' => $this->generateImportNamespace(request: $request),
                 ], stubName: GeneratorUtils::getControllerStubByGeneratorVariant());
                 break;
         }
@@ -499,6 +534,36 @@ class ControllerGenerator
             $exportClass = GeneratorUtils::pluralPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default'));
 
             return "\nuse $namespace\\".$exportClass.'Export;'."\nuse Symfony\\Component\\HttpFoundation\\BinaryFileResponse;";
+        }
+
+        return '';
+    }
+
+    public function generateImportFunction(array $request): string
+    {
+        if (isset($request['generate_import']) && $request['generate_import'] == 'on') {
+            $template = GeneratorUtils::replaceStub(replaces: [
+                'modelPluralPascalCase' => GeneratorUtils::pluralPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
+                'modelNameCleanPlural' => GeneratorUtils::cleanPluralLowerCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
+            ], stubName: 'controllers/import-function');
+
+            return $template;
+        }
+
+        return '';
+    }
+
+    /**
+     * @param  array<string, mixed>  $request
+     */
+    public function generateImportNamespace(array $request): string
+    {
+        if (isset($request['generate_import']) && $request['generate_import'] == 'on') {
+            $path = GeneratorUtils::getModelLocation(model: $request['model']);
+            $namespace = $path ? "App\\Imports\\$path" : 'App\\Imports';
+            $importClass = GeneratorUtils::pluralPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default'));
+
+            return "\nuse $namespace\\".$importClass.'Import;'."\nuse Illuminate\\Http\\Request;";
         }
 
         return '';

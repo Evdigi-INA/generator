@@ -5,7 +5,7 @@ use {{modelPath}};
 use {{requestPath}};
 use Illuminate\Routing\Controllers\{HasMiddleware, Middleware};
 use Illuminate\Contracts\View\View;
-use Illuminate\Http\RedirectResponse;{{useExportNamespace}}
+use Illuminate\Http\RedirectResponse;{{useExportNamespace}}{{useImportNamespace}}
 
 class {{modelNameSingularPascalCase}}Controller extends Controller implements HasMiddleware
 {

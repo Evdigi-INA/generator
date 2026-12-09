@@ -31,6 +31,7 @@
                 {{-- @endcan --}}
 
                 {{exportButton}}
+                {{importButton}}
             </div>
 
             <div class="row">

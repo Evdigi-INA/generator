@@ -7,7 +7,7 @@ use Illuminate\Contracts\View\View;
 use Yajra\DataTables\Facades\DataTables;
 use App\Generators\Services\ImageServiceV2;
 use Illuminate\Http\{JsonResponse, RedirectResponse};
-use Illuminate\Routing\Controllers\{HasMiddleware, Middleware};{{useExportNamespace}}
+use Illuminate\Routing\Controllers\{HasMiddleware, Middleware};{{useExportNamespace}}{{useImportNamespace}}
 
 class {{modelNameSingularPascalCase}}Controller extends Controller implements HasMiddleware
 {
@@ -46,7 +46,7 @@ class {{modelNameSingularPascalCase}}Controller extends Controller implements Ha
                 ->toJson();
         }
 
-        return view(view: '{{viewPath}}{{modelNamePluralKebabCase}}.index');
+        {{indexReturn}}
     }
 
     /**
@@ -116,4 +116,5 @@ class {{modelNameSingularPascalCase}}Controller extends Controller implements Ha
     }
     
     {{exportFunction}}
+    {{importFunction}}
 }

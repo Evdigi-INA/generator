@@ -18,6 +18,7 @@ class ModelGenerator
 
         $fields = '[';
         $casts = '[';
+        $enumCasts = [];
         $relations = '';
         $totalFields = count(value: $request['fields']);
         $dateTimeFormat = config(key: 'generator.format.datetime') ?? 'Y-m-d H:i:s';
@@ -88,6 +89,23 @@ class ModelGenerator
                     break;
                 case 'double':
                     $casts .= "'".str()->snake($field)."' => 'double', ";
+                    break;
+                case 'enum':
+                    if (isset($request['generate_enum']) && $request['generate_enum'] == 'on') {
+                        $enumName = $modelNameSingularPascalCase.GeneratorUtils::singularPascalCase(str($field)->snake());
+                        $casts .= "'".str()->snake($field)."' => \\App\\Enums\\$enumName::class, ";
+                        $enumCasts[$enumName] = true;
+                    }
+                    break;
+                case 'uuid':
+                    $casts .= "'".str()->snake($field)."' => 'string', ";
+                    break;
+                case 'json':
+                    $casts .= "'".str()->snake($field)."' => 'array', ";
+                    break;
+                case 'unsignedInteger':
+                case 'unsignedBigInteger':
+                    $casts .= "'".str()->snake($field)."' => 'integer', ";
                     break;
                 case 'foreignId':
                     $constrainPath = GeneratorUtils::getModelLocation($request['constrains'][$i]);
@@ -204,6 +222,7 @@ class ModelGenerator
             'importCastImage' => $castImages !== ''
                 ? "use Illuminate\Database\Eloquent\Casts\Attribute;\nuse App\Generators\Services\ImageServiceV2;\n"
                 : '',
+            'importEnumCasts' => $enumCasts !== [] ? implode('', array_map(static fn (string $name): string => 'use App\\Enums\\'.$name.";\n", array_keys($enumCasts))) : '',
             'hasSoftDelete' => ! empty($request['soft_delete'])
                 ? 'use SoftDeletes;'
                 : '',

@@ -210,7 +210,14 @@ class RequestGenerator
     {
         switch ($request['column_types'][$index]) {
             case 'enum':
-                return $validation.$this->buildEnumValidation($request['select_options'][$index]);
+                return $validation.$this->buildEnumValidation(request: $request, index: $index);
+            case 'uuid':
+                return $validation."'uuid', ";
+            case 'json':
+                return $validation."'array', ";
+            case 'unsignedInteger':
+            case 'unsignedBigInteger':
+                return $validation.RequestGeneratorEnum::getRule('numeric');
             case 'boolean':
                 return $validation.RequestGeneratorEnum::getRule('boolean');
             case 'year':
@@ -225,9 +232,16 @@ class RequestGenerator
     /**
      * Build validation for enum fields.
      */
-    protected function buildEnumValidation(string $options): string
+    protected function buildEnumValidation(array $request, int $index): string
     {
-        $options = explode('|', $options);
+        if (isset($request['generate_enum']) && $request['generate_enum'] == 'on') {
+            $model = GeneratorUtils::setModelName($request['model'], 'default');
+            $enumName = GeneratorUtils::singularPascalCase($model).GeneratorUtils::singularPascalCase(str($request['fields'][$index])->snake());
+
+            return "Rule::enum(\\App\\Enums\\$enumName::class), ";
+        }
+
+        $options = explode('|', $request['select_options'][$index]);
 
         return RequestGeneratorEnum::in($options);
     }

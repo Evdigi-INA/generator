@@ -39,6 +39,7 @@
                     </a>
 
                     {{exportButton}}
+                    {{importButton}}
                 </div>
 
                 <div class="table-responsive p-1">
