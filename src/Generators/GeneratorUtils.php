@@ -6,6 +6,7 @@ use Composer\InstalledVersions;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Generators\Interfaces\GeneratorUtilsInterface;
 use Exception;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
@@ -392,7 +393,9 @@ class GeneratorUtils implements GeneratorUtilsInterface
             return null;
         }
 
-        return (new $relatedModel)->getTable();
+        $instance = new $relatedModel;
+
+        return $instance instanceof Model ? $instance->getTable() : null;
     }
 
     /**

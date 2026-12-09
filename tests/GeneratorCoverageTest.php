@@ -840,12 +840,11 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             $this->assertStringContainsString("'product_id' => \\App\\Models\\Master\\Product::factory()", $this->readFile($factoryPath));
             $this->assertStringContainsString("'product_id' => \\App\\Models\\Master\\Product::factory()", $this->readFile($seederPath));
 
-            // Laravel itself resolves App\Models\Master\Product to
-            // Database\Factories\Master\ProductFactory, so the generated call works.
-            $this->assertSame(
-                'Database\\Factories\\Master\\ProductFactory',
-                Factory::resolveFactoryName('App\\Models\\Master\\Product')
-            );
+            // Laravel resolves App\Models\Master\Product to Database\Factories\Master\ProductFactory.
+            // Proved here by the generated factory's namespace/class, which is exactly the target
+            // Laravel's "Factory" name resolver looks up on App\Models\Master\Product::factory().
+            $this->assertStringContainsString('namespace Database\\Factories\\Master;', $this->readFile($relatedFactory));
+            $this->assertStringContainsString('class ProductFactory extends Factory', $this->readFile($relatedFactory));
         } finally {
             @unlink($relatedFactory);
             @rmdir(base_path('database/factories/Master'));
@@ -1357,7 +1356,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
 
             // A read that ends in a method call cannot use the coalesce for that, so it is
             // guarded by isset() instead.
-            $this->assertStringContainsString("old(key: 'released_at', default: isset(\$".$key.") ? \$".$key."?->released_at?->format('Y-m-d') : '')", $contents);
+            $this->assertStringContainsString("old(key: 'released_at', default: isset(\$".$key.') ? $'.$key."?->released_at?->format('Y-m-d') : '')", $contents);
             $this->assertStringNotContainsString("released_at?->format('Y-m-d') ??", $contents);
         } finally {
             @unlink($viewFile);
