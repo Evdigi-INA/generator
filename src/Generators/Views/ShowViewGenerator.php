@@ -97,7 +97,7 @@ class ShowViewGenerator
                 'date' => $this->generateDateRow(request: $request, i: $i, modelName: $modelName, fieldUcWords: $fieldUcWords, fieldSnakeCase: $fieldSnakeCase),
                 'dateTime' => "<tr>
                                 <td class=\"fw-bold\">{{ __(key: '$fieldUcWords') }}</td>
-                                <td>{{ isset($".$modelName."->$fieldSnakeCase) ? $".$modelName.'->'.$fieldSnakeCase."?->format(\"$dateTimeFormat\") : '' }}</td>
+                                <td>{{ $".$modelName.'->'.$fieldSnakeCase."?->format(\"$dateTimeFormat\") ?? '' }}</td>
                                </tr>",
                 'boolean' => $this->generateBooleanRow(field: $field, model: $model),
                 'time' => $this->generateTimeRow(modelName: $modelName, fieldUcWords: $fieldUcWords, fieldSnakeCase: $fieldSnakeCase),
@@ -118,7 +118,7 @@ class ShowViewGenerator
 
             return "<tr>
                     <td class=\"fw-bold\">{{ __(key: '$fieldUcWords') }}</td>
-                    <td>{{ isset($".$modelName."->$fieldSnakeCase) ? $".$modelName.'->'.$fieldSnakeCase."?->format(\"$weekFormat\") : '' }}</td>
+                    <td>{{ $".$modelName.'->'.$fieldSnakeCase."?->format(\"$weekFormat\") ?? '' }}</td>
                 </tr>";
         }
 
@@ -196,9 +196,11 @@ class ShowViewGenerator
         $constrainModel = GeneratorUtils::setModelName(model: $request['constrains'][$i], style: 'default');
         $relationName = GeneratorUtils::relationNameFromField(field: $request['fields'][$i]);
 
+        $relation = '$'.$modelName.'->'.$relationName;
+
         return "<tr>
-                    <td class=\"fw-bold\">{{ __(key: '".GeneratorUtils::cleanSingularUcWords(string: $constrainModel)."') }}</td>
-                    <td>{{ $".$modelName.'->'.$relationName.' ? $'.$modelName.'->'.$relationName.'->'.GeneratorUtils::getColumnAfterId($constrainModel)." : '' }}</td>
+                    <td class=\"fw-bold\">{{ __(key: '".GeneratorUtils::foreignKeyLabel($request['fields'][$i])."') }}</td>
+                    <td>{{ ".$relation.'?->'.GeneratorUtils::getColumnAfterId($constrainModel)." ?? '' }}</td>
                 </tr>";
     }
 
@@ -216,7 +218,7 @@ class ShowViewGenerator
 
         return "<tr>
                     <td class=\"fw-bold\">{{ __(key: '$fieldUcWords') }}</td>
-                    <td>{{ isset($".$modelName."->$fieldSnakeCase) ? $".$modelName.'->'.$fieldSnakeCase."?->format(\"$dateFormat\") : '' }}</td>
+                    <td>{{ $".$modelName.'->'.$fieldSnakeCase."?->format(\"$dateFormat\") ?? '' }}</td>
                 </tr>";
     }
 
@@ -229,7 +231,7 @@ class ShowViewGenerator
 
         return "<tr>
                     <td class=\"fw-bold\">{{ __(key: '$fieldUcWords') }}</td>
-                    <td>{{ isset($".$modelName."->$fieldSnakeCase) ? $".$modelName.'->'.$fieldSnakeCase."?->format(\"$timeFormat\") : '' }}</td>
+                    <td>{{ $".$modelName.'->'.$fieldSnakeCase."?->format(\"$timeFormat\") ?? '' }}</td>
                 </tr>";
     }
 

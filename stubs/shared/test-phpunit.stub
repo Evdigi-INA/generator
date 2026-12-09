@@ -24,7 +24,7 @@ class {{ modelName }}Test extends TestCase
     public function test_it_can_list_{{ modelPluralSnake }}(): void
     {
 {{ createModelStmt }}
-        $response = $this->get('/{{ modelPluralKebab }}');
+        $response = $this->get('/{{ urlPrefix }}{{ modelPluralKebab }}');
 
         $response->assertOk();
     }
@@ -32,9 +32,9 @@ class {{ modelName }}Test extends TestCase
     public function test_it_can_create_a_{{ modelSingularSnake }}(): void
     {
 {{ payloadStmt }}
-        $response = $this->post('/{{ modelPluralKebab }}', $payload);
+        $response = $this->post('/{{ urlPrefix }}{{ modelPluralKebab }}', $payload);
 
-        $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
+        $response->{{ storeAssertion }};
         $this->assertDatabaseCount('{{ modelPluralSnake }}', 1);
     }
 
@@ -42,7 +42,7 @@ class {{ modelName }}Test extends TestCase
     public function test_it_can_show_a_{{ modelSingularSnake }}(): void
     {
 {{ createModelStmt }}
-        $response = $this->get('/{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id);
+        $response = $this->get('/{{ urlPrefix }}{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id);
 
         $response->assertOk();
     }
@@ -51,9 +51,9 @@ class {{ modelName }}Test extends TestCase
     {
 {{ createModelStmt }}
 {{ payloadStmt }}
-        $response = $this->put('/{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id, $payload);
+        $response = $this->put('/{{ urlPrefix }}{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id, $payload);
 
-        $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
+        $response->{{ updateAssertion }};
         $this->assertDatabaseHas('{{ modelPluralSnake }}', [
             'id' => ${{ modelSingularCamel }}->id,
         ]);
@@ -62,9 +62,9 @@ class {{ modelName }}Test extends TestCase
     public function test_it_can_delete_a_{{ modelSingularSnake }}(): void
     {
 {{ createModelStmt }}
-        $response = $this->delete('/{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id);
+        $response = $this->delete('/{{ urlPrefix }}{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id);
 
-        $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
+        $response->{{ destroyResponseAssertion }};
         $this->{{ deleteAssertion }}(${{ modelSingularCamel }});
     }
 }

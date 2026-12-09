@@ -1,13 +1,13 @@
 <td>
     {{-- @can('{{modelNameSingularLowercase}} view') --}}
         <a href="{{ route(name: '{{modelNamePluralKebabCase}}.show', parameters: $model->id) }}" class="mb-1 btn btn-outline-success btn-sm">
-            <i class="fa fa-eye"></i>
+            <i class="bi bi-eye"></i>
         </a>
     {{-- @endcan --}}
 
     {{-- @can('{{modelNameSingularLowercase}} edit') --}}
         <a href="{{ route(name: '{{modelNamePluralKebabCase}}.edit', parameters: $model->id) }}" class="mb-1 btn btn-outline-primary btn-sm">
-            <i class="fa fa-pencil-alt"></i>
+            <i class="bi bi-pencil"></i>
         </a>
     {{-- @endcan --}}
 
@@ -18,7 +18,7 @@
             @method('delete')
 
             <button class="mb-1 btn btn-outline-danger btn-sm">
-                <i class="ace-icon fa fa-trash-alt"></i>
+                <i class="bi bi-trash"></i>
             </button>
         </form>
     {{-- @endcan --}}

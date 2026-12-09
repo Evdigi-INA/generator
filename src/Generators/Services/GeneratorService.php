@@ -35,12 +35,22 @@ use Throwable;
 class GeneratorService implements GeneratorServiceInterface
 {
     /**
+     * Non-fatal notices collected while generating (e.g. a foreign-key constraint
+     * that only matched an existing table). Rendered by the CLI, ignored on the web.
+     *
+     * @var array<int, string>
+     */
+    public array $warnings = [];
+
+    /**
      * Generate all CRUD modules(API/Blade).
      *
      * @param  array<string, mixed>  $request
      */
     public function generate(array $request): void
     {
+        $this->warnings = [];
+
         $request['target'] ??= 'generate';
 
         // A console command has no request payload, but the helpers below read request(),
@@ -169,6 +179,8 @@ class GeneratorService implements GeneratorServiceInterface
      */
     public function onlyGenerateModelAndMigration(array $request): void
     {
+        $this->warnings = [];
+
         $this->ensureForeignKeysHaveRelatedModels($request);
 
         $createdFiles = [];
@@ -256,31 +268,89 @@ class GeneratorService implements GeneratorServiceInterface
     }
 
     /**
-     * A foreignId without a related model used to crash with a TypeError deep in the model
-     * generator, so it is rejected with a message that names the field.
-     *
+     * A foreignId needs a related model that really exists, and the model gets written
+     * back in its real form ("masterproduct" becomes "MasterProduct"), so every
+     * generator downstream reads the same, correct model name.
      *
      * @param  array<string, mixed>  $request
      *
      * @throws ValidationException
      */
-    private function ensureForeignKeysHaveRelatedModels(array $request): void
+    private function ensureForeignKeysHaveRelatedModels(array &$request): void
     {
         foreach ($request['column_types'] ?? [] as $index => $type) {
             if ($type !== 'foreignId') {
                 continue;
             }
 
-            if (trim((string) ($request['constrains'][$index] ?? '')) !== '') {
+            $field = (string) ($request['fields'][$index] ?? 'unknown');
+            $constrain = trim((string) ($request['constrains'][$index] ?? ''));
+
+            if ($constrain === '') {
+                throw ValidationException::withMessages([
+                    'constrains.'.$index => "The field \"{$field}\" is a foreignId, so it needs a related model, e.g. {$field}:foreignId:Category.",
+                ]);
+            }
+
+            /** @var string|null $relatedModel */
+            $relatedModel = GeneratorUtils::relatedModelClass(constrain: $constrain);
+
+            if ($relatedModel !== null) {
+                $request['constrains'][$index] = str_replace(search: 'App\\Models\\', replace: '', subject: $relatedModel);
+
+                $table = GeneratorUtils::relatedTableName(constrain: $constrain);
+                $derivedTable = GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($constrain));
+
+                if ($table !== null && $table !== $derivedTable) {
+                    $this->warnings[] = "The model {$relatedModel} uses the table \"{$table}\", so the foreign key of field \"{$field}\" constrains that table instead of \"{$derivedTable}\".";
+                }
+
                 continue;
             }
 
-            $field = (string) ($request['fields'][$index] ?? 'unknown');
+            // A constraint may also name a table that already exists, as the command
+            // line examples do, so the migration can constrain it right away. That is
+            // a CLI convenience only: the web form requires a real model, otherwise a
+            // typo could silently generate a relation to a class that does not exist.
+            if ($this->relationTableExists($constrain)) {
+                if (($request['source'] ?? '') === 'web') {
+                    throw ValidationException::withMessages([
+                        'constrains.'.$index => "The related model \"{$constrain}\" of field \"{$field}\" does not exist. Expected a model like App\\Models\\"
+                            .str_replace(search: '/', replace: '\\', subject: GeneratorUtils::expectedRelatedModelLocation(constrain: $constrain))
+                            .'.',
+                    ]);
+                }
+
+                $this->warnings[] = "The constraint \"{$constrain}\" of field \"{$field}\" only matched an existing table, so the generated relation points to App\\Models\\"
+                    .GeneratorUtils::setModelName($constrain)
+                    .'::class. Make sure that model exists, or use a real model name.';
+
+                continue;
+            }
 
             throw ValidationException::withMessages([
-                'constrains' => "The field \"{$field}\" is a foreignId, so it needs a related model, e.g. {$field}:foreignId:Category.",
+                'constrains.'.$index => "The related model \"{$constrain}\" of field \"{$field}\" does not exist. Expected a model like App\\Models\\"
+                    .str_replace(search: '/', replace: '\\', subject: GeneratorUtils::expectedRelatedModelLocation(constrain: $constrain))
+                    .', or an existing table.',
             ]);
         }
+    }
+
+    /**
+     * Whether the table a foreignId constraint names already exists.
+     */
+    private function relationTableExists(string $constrain): bool
+    {
+        $segments = array_values(array_filter(explode(separator: '/', string: GeneratorUtils::toDirectorySeparators(path: trim($constrain)))));
+        $last = (string) end($segments);
+
+        foreach (array_unique([$last, GeneratorUtils::pluralSnakeCase(string: $last), GeneratorUtils::toDirectorySeparators(path: $constrain)]) as $table) {
+            if ($table !== '' && Schema::hasTable(table: $table)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -103,10 +103,14 @@ enum RequestGeneratorEnum: string
 
     /**
      * Build exists rule
+     *
+     * @param  bool  $resolved  the caller already resolved the real table name
      */
-    public static function exists(string $table): string
+    public static function exists(string $table, bool $resolved = false): string
     {
-        $table = GeneratorUtils::pluralSnakeCase($table);
+        if (! $resolved) {
+            $table = GeneratorUtils::pluralSnakeCase($table);
+        }
 
         return self::RULE_EXISTS_OPEN->value."'$table'".self::RULE_EXISTS_CLOSE->value;
     }

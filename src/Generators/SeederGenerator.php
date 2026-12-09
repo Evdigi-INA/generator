@@ -2,7 +2,6 @@
 
 namespace EvdigiIna\Generator\Generators;
 
-use Carbon\Carbon;
 use RuntimeException;
 
 class SeederGenerator
@@ -108,10 +107,8 @@ class SeederGenerator
             return "'".$request['fields'][$index].".jpg'";
         }
 
-        $rawWeekValue = Carbon::now()->startOfWeek()->format('Y-\WW');
-
         $byInput = match ($request['input_types'][$index] ?? '') {
-            'week' => var_export($rawWeekValue, true),
+            'week' => 'fake()->date(\'Y-\\WW\')',
             'month' => 'fake()->date(\'Y-m\')',
             'color' => 'fake()->hexColor()',
             'email' => 'fake()->email()',
@@ -135,7 +132,7 @@ class SeederGenerator
             'year' => 'fake()->year()',
             'dateTime' => "fake()->dateTime()->format('Y-m-d H:i:s')",
             'enum' => $this->enumValue($request, $index),
-            'foreignId' => '1',
+            'foreignId' => $this->relatedValue($request, $index) ?? '1',
             default => 'fake()->word()',
         };
     }
@@ -154,6 +151,17 @@ class SeederGenerator
         );
 
         return 'fake()->randomElement(['.implode(', ', $options).'])';
+    }
+
+    /**
+     * Use the related model's factory when it exists, otherwise an existing row, so the
+     * seeded foreign key never points at a factory class that is not there.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function relatedValue(array $request, int $index): ?string
+    {
+        return GeneratorUtils::foreignKeyValue(constrain: $request['constrains'][$index] ?? null);
     }
 
     /**

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace EvdigiIna\Generator\Generators;
 
-use Carbon\Carbon;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 
 class TestGenerator
@@ -35,6 +34,7 @@ class TestGenerator
 
         $usesFactory = $this->usesFactory($request);
         $singleForm = $this->isSingleForm();
+        $isApi = GeneratorUtils::isGenerateApi();
 
         $content = GeneratorUtils::replaceStub(
             replaces: [
@@ -47,12 +47,16 @@ class TestGenerator
                 '{{ modelSingularKebab }}' => GeneratorUtils::singularKebabCase($model),
                 '{{ modelSingularSnake }}' => GeneratorUtils::singularSnakeCase($model),
                 '{{ modelPluralSnake }}' => GeneratorUtils::pluralSnakeCase($model),
+                '{{ urlPrefix }}' => $isApi ? 'api/' : '',
+                '{{ storeAssertion }}' => $isApi ? 'assertCreated()' : "assertRedirect(route('{$pluralKebab}.index'))",
+                '{{ updateAssertion }}' => $isApi ? 'assertOk()' : "assertRedirect(route('{$pluralKebab}.index'))",
+                '{{ destroyResponseAssertion }}' => $isApi ? 'assertOk()' : "assertRedirect(route('{$pluralKebab}.index'))",
                 '{{ createModelStmt }}' => $this->createModelStmt($request, $singularCamel, $name, $usesFactory, $indent),
                 '{{ payloadStmt }}' => $this->payloadStmt($request, $name, $usesFactory, $indent),
                 '{{ uploadFileImport }}' => $hasFileFields ? 'use Illuminate\\Http\\UploadedFile;' : '',
-                '{{ validationTest }}' => $this->validationTest($request, $allRequiredFields, $pluralKebab, $pest),
+                '{{ validationTest }}' => $this->validationTest($request, $allRequiredFields, $pluralKebab, $pest, $isApi),
                 '{{ deleteAssertion }}' => empty($request['soft_delete']) ? 'assertModelMissing' : 'assertSoftDeleted',
-                '{{ pestImports }}' => $pest ? $this->pestImports($singleForm, $request) : '',
+                '{{ pestImports }}' => $pest ? $this->pestImports($singleForm, $request, $isApi) : '',
             ],
             stubName: $this->stubName($pest, $singleForm)
         );
@@ -79,7 +83,7 @@ class TestGenerator
      *
      * @param  array<string, mixed>  $request
      */
-    private function pestImports(bool $singleForm, array $request): string
+    private function pestImports(bool $singleForm, array $request, bool $isApi = false): string
     {
         $lines = [
             'use function Pest\Laravel\actingAs;',
@@ -89,6 +93,10 @@ class TestGenerator
         if ($singleForm) {
             $lines[] = 'use function Pest\Laravel\get;';
             $lines[] = 'use function Pest\Laravel\post;';
+
+            if ($isApi) {
+                $lines[] = 'use function Pest\Laravel\postJson;';
+            }
 
             return implode("\n", $lines)."\n";
         }
@@ -100,6 +108,11 @@ class TestGenerator
         $lines[] = 'use function Pest\Laravel\delete;';
         $lines[] = 'use function Pest\Laravel\get;';
         $lines[] = 'use function Pest\Laravel\post;';
+
+        if ($isApi) {
+            $lines[] = 'use function Pest\Laravel\postJson;';
+        }
+
         $lines[] = 'use function Pest\Laravel\put;';
 
         return implode("\n", $lines)."\n";
@@ -176,7 +189,7 @@ class TestGenerator
                 continue;
             }
 
-            if (in_array($request['input_types'][$index] ?? '', ['week', 'month', 'time', 'datetime-local'], true)) {
+            if (in_array($request['input_types'][$index] ?? '', ['week', 'month', 'time', 'datetime-local', 'range'], true)) {
                 continue;
             }
 
@@ -309,7 +322,7 @@ class TestGenerator
                 continue;
             }
 
-            if (! in_array($inputType, ['week', 'month', 'time', 'datetime-local'], true)) {
+            if (! in_array($inputType, ['week', 'month', 'time', 'datetime-local', 'range'], true)) {
                 continue;
             }
 
@@ -379,10 +392,19 @@ class TestGenerator
                 : "'{$field}.{$extension}'";
         }
 
-        $rawWeekValue = Carbon::now()->startOfWeek()->format('Y-\WW');
+        if ($inputType === 'range') {
+            $min = (int) ($request['min_lengths'][$index] ?? 0);
+            $max = (int) ($request['max_lengths'][$index] ?? 100);
+
+            if ($max < $min) {
+                $max = $min;
+            }
+
+            return "fake()->numberBetween({$min}, {$max})";
+        }
 
         $byInput = match ($inputType) {
-            'week' => var_export($rawWeekValue, true),
+            'week' => 'fake()->date(\'Y-\\WW\')',
             'month' => 'fake()->date(\'Y-m\')',
             'color' => 'fake()->hexColor()',
             'email' => 'fake()->email()',
@@ -454,7 +476,7 @@ class TestGenerator
     /**
      * @param  array<string, mixed>  $request
      */
-    private function validationTest(array $request, string $requiredFields, string $pluralKebab, bool $pest): string
+    private function validationTest(array $request, string $requiredFields, string $pluralKebab, bool $pest, bool $isApi = false): string
     {
         $hasRequiredField = false;
 
@@ -468,17 +490,21 @@ class TestGenerator
             return '';
         }
 
+        $url = $isApi ? "api/{$pluralKebab}" : $pluralKebab;
+        $requestMethod = $isApi ? 'postJson' : 'post';
+        $assertion = $isApi ? 'assertJsonValidationErrors' : 'assertSessionHasErrors';
+
         if (! $pest) {
             return "    public function test_it_validates_required_fields(): void\n"
                 ."    {\n"
-                ."        \$response = \$this->post('/{$pluralKebab}', []);\n\n"
-                .'        $response->assertSessionHasErrors(['.$requiredFields."]);\n"
+                ."        \$response = \$this->{$requestMethod}('/{$url}', []);\n\n"
+                .'        $response->'.$assertion.'(['.$requiredFields."]);\n"
                 ."    }\n";
         }
 
         return "it('validates required fields', function () {\n"
-            ."    \$response = post('/{$pluralKebab}', []);\n\n"
-            .'    $response->assertSessionHasErrors(['.$requiredFields."]);\n"
+            ."    \$response = {$requestMethod}('/{$url}', []);\n\n"
+            .'    $response->'.$assertion.'(['.$requiredFields."]);\n"
             ."});\n";
     }
 }

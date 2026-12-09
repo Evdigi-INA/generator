@@ -5,11 +5,14 @@ namespace Tests;
 use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Exceptions\GeneratorRollbackException;
+use EvdigiIna\Generator\Generators\FactoryGenerator;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
 use EvdigiIna\Generator\Generators\MigrationGenerator;
 use EvdigiIna\Generator\Generators\RouteGenerator;
+use EvdigiIna\Generator\Generators\SeederGenerator;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use EvdigiIna\Generator\Generators\TestGenerator;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithViews;
 use Illuminate\Support\Carbon;
@@ -431,6 +434,22 @@ class GeneratorTest extends TestCase
     {
         $modelName = 'ForeignTest'.$this->generateRandomString();
 
+        Schema::create('categories', function (Blueprint $table): void {
+            $table->id();
+        });
+
+        // The web form only accepts a real model, not a bare table name.
+        file_put_contents(app_path('Models/Category.php'), "<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Category extends Model
+{
+}
+");
+
         $this->postJson('/simple-generators', [
             'model' => $modelName,
             'generate_type' => GeneratorType::ALL->value,
@@ -595,6 +614,22 @@ class GeneratorTest extends TestCase
     public function it_names_relations_after_the_column_when_two_foreign_keys_share_a_table(): void
     {
         $modelName = 'RelationTest'.$this->generateRandomString();
+
+        Schema::create('categories', function (Blueprint $table): void {
+            $table->id();
+        });
+
+        // The web form only accepts a real model, not a bare table name.
+        file_put_contents(app_path('Models/Category.php'), "<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Category extends Model
+{
+}
+");
 
         $this->postJson('/simple-generators', [
             'model' => $modelName,
@@ -1062,6 +1097,48 @@ use Illuminate\Support\Facades\Route;
     }
 
     #[Test]
+    public function it_writes_an_api_test_that_hits_the_api_prefix_with_json_assertions(): void
+    {
+        $name = 'GeneratedApi'.$this->generateRandomString();
+        $path = base_path('tests/Feature/'.$name.'Test.php');
+        request()->merge(['generate_variant' => 'api']);
+
+        try {
+            (new TestGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'generate_tests' => true,
+                'generate_factory' => 'on',
+                'fields' => ['title', 'price'],
+                'column_types' => ['string', 'decimal'],
+                'requireds' => ['yes', 'no'],
+                'uniques' => [null, null],
+                'select_options' => [null, null],
+                'constrains' => [null, null],
+            ]);
+
+            $contents = $this->readFile($path);
+
+            $this->assertStringContainsString("get('/api/", $contents);
+            $this->assertStringContainsString("post('/api/", $contents);
+            $this->assertStringContainsString("put('/api/", $contents);
+            $this->assertStringContainsString("delete('/api/", $contents);
+            $this->assertStringContainsString('$response->assertCreated();', $contents);
+            $this->assertStringContainsString('$response->assertOk();', $contents);
+            $this->assertStringNotContainsString('assertRedirect', $contents);
+            $this->assertStringContainsString("postJson('/api/", $contents);
+            $this->assertStringContainsString("assertJsonValidationErrors(['title'])", $contents);
+            $this->assertStringNotContainsString('assertSessionHasErrors', $contents);
+
+            if (file_exists(base_path('tests/Pest.php'))) {
+                $this->assertStringContainsString('use function Pest\\Laravel\\postJson;', $contents);
+            }
+        } finally {
+            @unlink($path);
+            request()->merge(['generate_variant' => 'default']);
+        }
+    }
+
+    #[Test]
     public function it_uses_an_uploaded_file_for_a_required_image_field(): void
     {
         $name = 'ImageField'.$this->generateRandomString();
@@ -1215,6 +1292,102 @@ uses(Tests\TestCase::class)->in('Feature');
     }
 
     #[Test]
+    public function it_writes_a_syntactically_valid_test_for_every_generator_variant(): void
+    {
+        $pestMarker = base_path('tests/Pest.php');
+        GeneratorUtils::checkFolder(base_path('tests'));
+
+        $name = 'VariantSyntax'.$this->generateRandomString();
+        $path = base_path('tests/Feature/'.$name.'Test.php');
+
+        $request = [
+            'model' => str($name)->snake()->toString(),
+            'generate_tests' => true,
+            'generate_factory' => 'on',
+            'fields' => ['title', 'photo', 'document', 'secret', 'born', 'quantity'],
+            'column_types' => ['string', 'string', 'string', 'string', 'string', 'integer'],
+            'input_types' => ['text', 'file', 'file', 'password', 'month', 'range'],
+            'file_types' => [null, 'image', 'mimes', null, null, null],
+            'mimes' => [null, null, 'pdf', null, null, null],
+            'min_lengths' => [null, null, null, null, null, '0'],
+            'max_lengths' => [null, null, null, null, null, '10'],
+            'requireds' => ['yes', 'yes', 'yes', 'yes', 'yes', 'yes'],
+            'uniques' => [null, null, null, null, null, null],
+            'select_options' => [null, null, null, null, null, null],
+            'constrains' => [null, null, null, null, null, null],
+        ];
+
+        try {
+            file_put_contents($pestMarker, "<?php\n\nuses(Tests\\TestCase::class)->in('Feature');\n");
+
+            foreach (['default', 'api', 'single-form'] as $variant) {
+                foreach ([true, false] as $pest) {
+                    if ($pest === false) {
+                        @unlink($pestMarker);
+                    } else {
+                        file_put_contents($pestMarker, "<?php\n\nuses(Tests\\TestCase::class)->in('Feature');\n");
+                    }
+
+                    request()->merge(['generate_variant' => $variant]);
+                    (new TestGenerator)->generate($request);
+
+                    $contents = $this->readFile($path);
+                    $label = $variant.' + '.($pest ? 'pest' : 'phpunit');
+
+                    try {
+                        /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
+                        token_get_all(code: $contents, flags: TOKEN_PARSE);
+                    } catch (\ParseError $exception) {
+                        $this->fail("The {$label} test stub is not valid PHP: {$exception->getMessage()}");
+                    }
+
+                    $this->assertStringContainsString("UploadedFile::fake()->image('photo.jpg')", $contents, $label);
+                    $this->assertStringContainsString("UploadedFile::fake()->create('document.pdf', 100, 'application/pdf')", $contents, $label);
+                    $this->assertStringContainsString('fake()->numberBetween(0, 10)', $contents, $label);
+
+                    if ($pest) {
+                        $this->assertStringContainsString('uses(RefreshDatabase::class);', $contents, $label);
+                        $this->assertStringContainsString("it('can create a", $contents, $label);
+                        $this->assertStringNotContainsString('extends TestCase', $contents, $label);
+                        $this->assertStringContainsString('use function Pest\\Laravel\\actingAs;', $contents, $label);
+                    } else {
+                        $this->assertStringContainsString('extends TestCase', $contents, $label);
+                        $this->assertStringContainsString('public function test_it_can_create_a_', $contents, $label);
+                        $this->assertStringContainsString('$this->actingAs(', $contents, $label);
+                        $this->assertStringNotContainsString('use function Pest', $contents, $label);
+                    }
+
+                    if ($variant === 'api') {
+                        $this->assertStringContainsString("'/api/", $contents, $label);
+                        $this->assertStringContainsString('assertCreated()', $contents, $label);
+                        $this->assertStringContainsString('postJson', $contents, $label);
+                        $this->assertStringNotContainsString('assertRedirect', $contents, $label);
+                        $this->assertStringNotContainsString('assertSessionHasErrors', $contents, $label);
+                    } else {
+                        $this->assertStringNotContainsString("'/api/", $contents, $label);
+                        $this->assertStringContainsString('assertRedirect(route(', $contents, $label);
+                        $this->assertStringContainsString('assertSessionHasErrors', $contents, $label);
+                    }
+
+                    if ($variant === 'single-form') {
+                        $this->assertStringContainsString(
+                            $pest ? "it('can list" : 'test_it_can_list_',
+                            $contents,
+                            $label
+                        );
+                        $this->assertStringNotContainsString('can update a', $contents, $label);
+                        $this->assertStringNotContainsString('delete(', $contents, $label);
+                    }
+                }
+            }
+        } finally {
+            @unlink($pestMarker);
+            @unlink($path);
+            request()->merge(['generate_variant' => 'default']);
+        }
+    }
+
+    #[Test]
     public function it_marks_a_migration_unique_and_keeps_a_zero_default(): void
     {
         $name = 'MigrationFlags'.$this->generateRandomString();
@@ -1266,6 +1439,48 @@ uses(Tests\TestCase::class)->in('Feature');
             $this->assertStringNotContainsString("->decimal('price', 8)", $contents);
         } finally {
             @unlink($path);
+        }
+    }
+
+    #[Test]
+    public function it_never_writes_a_hardcoded_iso_week_value(): void
+    {
+        $name = 'Weekly'.$this->generateRandomString();
+        $model = str($name)->snake()->toString();
+        $request = [
+            'model' => $name,
+            'fields' => ['title', 'start_week'],
+            'column_types' => ['string', 'char'],
+            'input_types' => ['text', 'week'],
+            'requireds' => ['yes', 'yes'],
+            'uniques' => [null, null],
+            'constrains' => [null, null],
+            'min_lengths' => [null, null],
+            'max_lengths' => [null, null],
+            'generate_factory' => true,
+            'generate_seeder' => true,
+            'generate_tests' => true,
+        ];
+
+        $testPath = base_path('tests/Feature/'.$name.'Test.php');
+        $factoryPath = base_path('database/factories/'.$name.'Factory.php');
+        $seederPath = base_path('database/seeders/'.$name.'Seeder.php');
+
+        try {
+            (new TestGenerator)->generate($request);
+            (new FactoryGenerator)->generate($request);
+            (new SeederGenerator)->generate($request);
+
+            $this->assertStringContainsString("fake()->date('Y-\\WW')", $this->readFile($testPath));
+            $this->assertStringContainsString("\$this->faker->date('Y-\\WW')", $this->readFile($factoryPath));
+
+            foreach ([$testPath, $factoryPath, $seederPath] as $path) {
+                $this->assertDoesNotMatchRegularExpression("/'\d{4}-W\d{2}'/", $this->readFile($path));
+            }
+        } finally {
+            @unlink($testPath);
+            @unlink($factoryPath);
+            @unlink($seederPath);
         }
     }
 

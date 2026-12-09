@@ -2,8 +2,6 @@
 
 namespace EvdigiIna\Generator\Generators;
 
-use Carbon\Carbon;
-
 class FactoryGenerator
 {
     /**
@@ -53,10 +51,8 @@ class FactoryGenerator
      */
     private function fakeValue(array $request, int $index): ?string
     {
-        $rawWeekValue = Carbon::now()->startOfWeek()->format('Y-\WW');
-
         $byInput = match ($request['input_types'][$index] ?? '') {
-            'week' => var_export($rawWeekValue, true),
+            'week' => '$this->faker->date(\'Y-\\WW\')',
             'month' => '$this->faker->date(\'Y-m\')',
             'color' => '$this->faker->hexColor()',
             'email' => '$this->faker->email()',
@@ -115,30 +111,13 @@ class FactoryGenerator
     }
 
     /**
-     * Use the related model's factory when it exists, so the generated test can create
-     * a record without a hand-written value for the foreign key. A missing factory
-     * leaves the column empty instead of pointing at a class that does not exist.
+     * Delegate to GeneratorUtils::foreignKeyValue(), which falls back to an existing row
+     * when the related model ships without a factory.
      *
      * @param  array<string, mixed>  $request
      */
     private function relatedFactory(array $request, int $index): ?string
     {
-        $constrain = (string) ($request['constrains'][$index] ?? '');
-
-        if ($constrain === '') {
-            return null;
-        }
-
-        $segments = explode(separator: '/', string: str_replace(search: '\\', replace: '/', subject: $constrain));
-        $class = GeneratorUtils::singularPascalCase((string) array_pop($segments));
-        $location = implode(separator: '\\', array: array_map(fn (string $segment): string => GeneratorUtils::pascalCase($segment), $segments));
-
-        $factory = database_path('factories/'.($location !== '' ? $location.'/' : '').$class.'Factory.php');
-
-        if (! file_exists($factory)) {
-            return null;
-        }
-
-        return '\\App\\Models\\'.($location !== '' ? $location.'\\' : '').$class.'::factory()';
+        return GeneratorUtils::foreignKeyValue(constrain: $request['constrains'][$index] ?? null);
     }
 }

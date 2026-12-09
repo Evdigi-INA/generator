@@ -115,7 +115,8 @@ class MigrationGenerator
 
             if ($columnType == 'foreignId') {
                 // remove path or '/' if exists
-                $constrainName = GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($request['constrains'][$i] ?? ''));
+                $constrainName = GeneratorUtils::relatedTableName(constrain: $request['constrains'][$i] ?? null)
+                    ?? GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($request['constrains'][$i] ?? ''));
 
                 // a nullable foreign key must declare ->nullable() wherever it is positioned
                 if ((int) $onDeleteForeign === ActionForeign::NULL->value) {

@@ -95,6 +95,14 @@ class ControllerGenerator
             }
         }
 
+        // non-image file columns always resolve to the accessor placeholder, so fall back to null when empty
+        foreach ($request['input_types'] as $i => $input) {
+            if ($input === 'file' && ($request['file_types'][$i] ?? 'image') !== 'image') {
+                $fieldSnakeCase = str(string: $request['fields'][$i])->snake();
+                $addColumns .= "->editColumn(name: '".$fieldSnakeCase."', content: fn (\$row): ?string => filled(value: \$row->getRawOriginal(key: '".$fieldSnakeCase."')) ? \$row->".$fieldSnakeCase." : null)\n\t\t\t\t";
+            }
+        }
+
         // load the relations for create, show, and edit
         if (in_array(needle: 'foreignId', haystack: $request['column_types'])) {
             $constrainRelations = [];

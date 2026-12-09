@@ -35,6 +35,7 @@ class SimpleGeneratorController extends Controller
         $validated = $request->validated();
         $validated['is_simple_generator'] = true;
         $validated['generate_variant'] = GeneratorVariant::DEFAULT->value;
+        $validated['source'] = 'web';
 
         $checkFile = $this->generatorService->checkFilesAreSame($validated);
 

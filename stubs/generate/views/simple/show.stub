@@ -12,6 +12,13 @@
   </head>
   <body class="bg-dark" data-bs-theme="dark">
     <div class="container my-5">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/">{{ __(key: 'Home') }}</a></li>
+                <li class="breadcrumb-item"><a href="{{ route(name: '{{modelNamePluralKebabCase}}.index') }}">{{ __(key: '{{modelNamePluralUcWords}}') }}</a></li>
+                <li class="breadcrumb-item active" aria-current="page">{{ ${{modelNameSingularCamelCase}}->id }}</li>
+            </ol>
+        </nav>
         <div class="row">
             <div class="col-md-12">
                 <div class="card">

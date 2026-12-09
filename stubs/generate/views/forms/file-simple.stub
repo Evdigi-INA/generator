@@ -1,0 +1,23 @@
+            <div class="col-md-6 mb-3">
+                <div class="form-group">
+                    <label for="{{fieldKebabCase}}" class="form-label mb-2">{{ __(key: '{{fieldUcWords}}') }}</label>
+                    @if (! empty(${{modelCamelCase}} ?? null) && ! empty(${{modelCamelCase}}->getRawOriginal('{{fieldSnakeCase}}')))
+                        <div class="mb-2">
+                            <a href="{{ ${{modelCamelCase}}->{{fieldSnakeCase}} }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-file-earmark-arrow-down"></i> {{ __(key: 'View current file') }}
+                            </a>
+                        </div>
+                    @endif
+                    <input type="file" name="{{fieldSnakeCase}}" accept="{{accept}}" class="form-control @error('{{fieldSnakeCase}}') is-invalid @enderror" id="{{fieldKebabCase}}"{{nullable}}>
+                    @error('{{fieldSnakeCase}}')
+                        <span class="text-danger">
+                            {{ $message }}
+                        </span>
+                    @enderror
+                    @isset(${{modelCamelCase}})
+                        <div id="{{fieldKebabCase}}-help-block" class="form-text">
+                            {{ __(key: 'If you do not want to change the {{fieldLowercase}}, leave it blank.') }}
+                        </div>
+                    @endisset
+                </div>
+            </div>

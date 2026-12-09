@@ -1,6 +1,6 @@
     <div class="col-md-6">
         <div class="form-group">
-            <label for="{{fieldKebabCase}}">{{ __(key: '{{fieldUcWords}}') }}</label>
+            <label for="{{fieldKebabCase}}" class="form-label mb-2">{{ __(key: '{{fieldUcWords}}') }}</label>
             <select class="form-select @error('{{fieldSnakeCase}}') is-invalid @enderror" name="{{fieldSnakeCase}}" id="{{fieldKebabCase}}" class="form-control"{{nullable}}>
                 <option value="" selected disabled>-- {{ __(key: 'Select {{fieldSpaceLowercase}}') }} --</option>
                 {{options}}

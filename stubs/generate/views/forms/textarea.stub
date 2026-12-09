@@ -1,6 +1,6 @@
     <div class="col-md-6">
         <div class="form-group">
-            <label for="{{fieldKebabCase}}">{{ __(key: '{{fieldUppercase}}') }}</label>
+            <label for="{{fieldKebabCase}}" class="form-label mb-2">{{ __(key: '{{fieldUppercase}}') }}</label>
             <textarea name="{{fieldSnakeCase}}" id="{{fieldKebabCase}}" class="form-control @error('{{fieldSnakeCase}}') is-invalid @enderror" placeholder="{{ __(key: '{{fieldUppercase}}') }}"{{nullable}}>{{formatValue}}</textarea>
             @error('{{fieldSnakeCase}}')
                 <span class="text-danger">

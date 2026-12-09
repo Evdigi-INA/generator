@@ -15,10 +15,13 @@
 
                 <x-breadcrumb>
                     <li class="breadcrumb-item">
-                        <a href="/">{{ __(key: 'Dashboard') }}</a>
+                        <a href="/">{{ __(key: 'Home') }}</a>
                     </li>
                     <li class="breadcrumb-item">
                         <a href="{{ route(name: '{{modelNamePluralKebabCase}}.index') }}">{{ __(key: '{{modelNamePluralUcWords}}') }}</a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <a href="{{ route(name: '{{modelNamePluralKebabCase}}.show', parameters: ${{modelNameSingularCamelCase}}->id) }}">{{ ${{modelNameSingularCamelCase}}->id }}</a>
                     </li>
                     <li class="breadcrumb-item active" aria-current="page">
                         {{ __(key: 'Edit') }}
@@ -40,7 +43,7 @@
 
                                 <a href="{{ route(name: '{{modelNamePluralKebabCase}}.index') }}" class="btn btn-secondary mt-2 me-2"><i class="bi bi-arrow-left"></i> {{ __(key: 'Back') }}</a>
 
-                                <button type="submit" class="btn btn-primary mt-2"><i class="bi bi-pencil"></i> {{ __(key: 'Update') }}</button>
+                                <button type="submit" class="btn btn-primary mt-2"><i class="bi bi-save"></i> {{ __(key: 'Update') }}</button>
                             </form>
                         </div>
                     </div>

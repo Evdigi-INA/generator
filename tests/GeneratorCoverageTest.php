@@ -19,7 +19,9 @@ use EvdigiIna\Generator\Generators\ViewComposerGenerator;
 use EvdigiIna\Generator\Generators\Views\CreateViewGenerator;
 use EvdigiIna\Generator\Generators\Views\EditViewGenerator;
 use EvdigiIna\Generator\Generators\Views\FormViewGenerator;
+use EvdigiIna\Generator\Generators\Views\IndexViewGenerator;
 use EvdigiIna\Generator\Generators\Views\ShowViewGenerator;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
@@ -710,11 +712,145 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
 
             $factory = $this->readFile($factoryPath);
             $this->assertStringNotContainsString("'start_week' => \$this->faker->word()", $factory);
-            $this->assertMatchesRegularExpression("/'start_week' => '\\d{4}-W\\d{2}'/", $factory);
+            $this->assertStringContainsString("'start_week' => \$this->faker->date('Y-\\WW')", $factory);
+            $this->assertDoesNotMatchRegularExpression("/'start_week' => '\\d{4}-W\\d{2}'/", $factory);
             $this->assertStringContainsString("'start_month' => \$this->faker->date('Y-m')", $factory);
             $this->assertStringContainsString("'theme' => \$this->faker->hexColor()", $factory);
         } finally {
             @unlink($factoryPath);
+        }
+    }
+
+    #[Test]
+    public function it_uses_an_existing_row_when_the_related_model_has_no_factory(): void
+    {
+        $factoryPath = base_path('database/factories/VisitorFactory.php');
+        $relatedFactory = base_path('database/factories/DepartmentFactory.php');
+        @unlink($factoryPath);
+        @unlink($relatedFactory);
+
+        $request = [
+            'model' => 'Visitor',
+            'fields' => ['name', 'department_id'],
+            'column_types' => ['string', 'foreignId'],
+            'input_types' => ['text', 'select'],
+            'requireds' => ['yes', 'yes'],
+            'uniques' => [null, null],
+            'select_options' => [null, null],
+            'constrains' => [null, 'departments'],
+            'generate_factory' => true,
+            'generate_seeder' => true,
+        ];
+
+        try {
+            (new FactoryGenerator)->generate($request);
+
+            $factory = $this->readFile($factoryPath);
+            $this->assertStringContainsString("'department_id' => \\App\\Models\\Department::query()->inRandomOrder()->value('id')", $factory);
+            $this->assertStringNotContainsString('Department::factory()', $factory);
+
+            file_put_contents(filename: $relatedFactory, data: "<?php\n\nnamespace Database\\Factories;\n\nuse Illuminate\\Database\\Eloquent\\Factories\\Factory;\n\nclass DepartmentFactory extends Factory\n{\n    public function definition(): array\n    {\n        return [];\n    }\n}\n");
+
+            (new FactoryGenerator)->generate($request);
+
+            $factory = $this->readFile($factoryPath);
+            $this->assertStringContainsString("'department_id' => \\App\\Models\\Department::factory()", $factory);
+            $this->assertStringNotContainsString('inRandomOrder', $factory);
+        } finally {
+            @unlink($factoryPath);
+            @unlink($relatedFactory);
+            @unlink(base_path('database/seeders/VisitorSeeder.php'));
+        }
+    }
+
+    #[Test]
+    public function it_fills_a_seeder_foreign_key_with_the_related_factory_instead_of_a_hardcoded_id(): void
+    {
+        $relatedFactory = base_path('database/factories/DepartmentFactory.php');
+        $seederPath = base_path('database/seeders/VisitorSeeder.php');
+        @unlink($relatedFactory);
+        @unlink($seederPath);
+
+        $request = [
+            'model' => 'Visitor',
+            'fields' => ['name', 'department_id'],
+            'column_types' => ['string', 'foreignId'],
+            'constrains' => [null, 'departments'],
+            'generate_seeder' => true,
+        ];
+
+        try {
+            (new SeederGenerator)->generate($request);
+
+            $seeder = $this->readFile($seederPath);
+            $this->assertStringContainsString("'department_id' => \\App\\Models\\Department::query()->inRandomOrder()->value('id')", $seeder);
+            $this->assertStringNotContainsString("'department_id' => '1'", $seeder);
+            $this->assertStringNotContainsString('Department::factory()', $seeder);
+
+            file_put_contents(filename: $relatedFactory, data: "<?php\n\nnamespace Database\\Factories;\n\nuse Illuminate\\Database\\Eloquent\\Factories\\Factory;\n\nclass DepartmentFactory extends Factory\n{\n    public function definition(): array\n    {\n        return [];\n    }\n}\n");
+
+            (new SeederGenerator)->generate($request);
+
+            $seeder = $this->readFile($seederPath);
+            $this->assertStringContainsString("'department_id' => \\App\\Models\\Department::factory()", $seeder);
+        } finally {
+            @unlink($relatedFactory);
+            @unlink($seederPath);
+        }
+    }
+
+    #[Test]
+    public function it_resolves_a_related_model_inside_a_sub_folder_from_a_constraint(): void
+    {
+        $factoryPath = base_path('database/factories/VisitorFactory.php');
+        $seederPath = base_path('database/seeders/VisitorSeeder.php');
+        $relatedFactory = base_path('database/factories/Master/ProductFactory.php');
+
+        GeneratorUtils::checkFolder(base_path('database/factories/Master'));
+        @unlink($relatedFactory);
+        @unlink($factoryPath);
+        @unlink($seederPath);
+
+        $request = [
+            'model' => 'Visitor',
+            'fields' => ['name', 'product_id'],
+            'column_types' => ['string', 'foreignId'],
+            'input_types' => ['text', 'select'],
+            'constrains' => [null, 'Master/Product'],
+            'generate_factory' => true,
+            'generate_seeder' => true,
+        ];
+
+        try {
+            $seederRequest = $request;
+            unset($seederRequest['generate_factory']);
+
+            (new FactoryGenerator)->generate($request);
+            (new SeederGenerator)->generate($seederRequest);
+
+            // Without a factory the relation is read from the sub folder as well.
+            $this->assertStringContainsString("'product_id' => \\App\\Models\\Master\\Product::query()->inRandomOrder()->value('id')", $this->readFile($factoryPath));
+            $this->assertStringContainsString("'product_id' => \\App\\Models\\Master\\Product::query()->inRandomOrder()->value('id')", $this->readFile($seederPath));
+
+            file_put_contents(filename: $relatedFactory, data: "<?php\n\nnamespace Database\\Factories\\Master;\n\nuse Illuminate\\Database\\Eloquent\\Factories\\Factory;\n\nclass ProductFactory extends Factory\n{\n    public function definition(): array\n    {\n        return [];\n    }\n}\n");
+
+            (new FactoryGenerator)->generate($request);
+            (new SeederGenerator)->generate($seederRequest);
+
+            $this->assertStringContainsString("'product_id' => \\App\\Models\\Master\\Product::factory()", $this->readFile($factoryPath));
+            $this->assertStringContainsString("'product_id' => \\App\\Models\\Master\\Product::factory()", $this->readFile($seederPath));
+
+            // Laravel itself resolves App\Models\Master\Product to
+            // Database\Factories\Master\ProductFactory, so the generated call works.
+            $this->assertSame(
+                'Database\\Factories\\Master\\ProductFactory',
+                Factory::resolveFactoryName('App\\Models\\Master\\Product')
+            );
+        } finally {
+            @unlink($relatedFactory);
+            @rmdir(base_path('database/factories/Master'));
+            @unlink($factoryPath);
+            @unlink($seederPath);
         }
     }
 
@@ -1003,6 +1139,127 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
     }
 
     #[Test]
+    public function it_rejects_a_related_model_that_does_not_exist(): void
+    {
+        $modelName = 'TypoRelated'.random_int(100000, 999999);
+
+        $payload = $this->orphanPayload($modelName);
+        $payload['fields'] = ['title', 'product_id'];
+        $payload['column_types'] = ['string', 'foreignId'];
+        $payload['input_types'] = ['text', 'select'];
+        $payload['requireds'] = ['yes', 'no'];
+        $payload['select_options'] = [null, null];
+        $payload['constrains'] = [null, 'Matser/Product'];
+        $payload['foreign_ids'] = [null, 'id'];
+        $payload['on_update_foreign'] = [null, null];
+        $payload['on_delete_foreign'] = [null, null];
+        $payload['min_lengths'] = [null, null];
+        $payload['max_lengths'] = [null, null];
+        $payload['default_values'] = [null, null];
+
+        $response = $this->postJson('/api-generators', $payload);
+
+        $response->assertUnprocessable();
+        $response->assertJsonValidationErrors(['constrains.1']);
+        $this->assertSame(
+            'The related model "Matser/Product" of field "product_id" does not exist. Expected a model like App\\Models\\Matser\\Product, or an existing table.',
+            $response->json('errors')['constrains.1'][0] ?? null
+        );
+        $this->assertFileDoesNotExist(app_path("Models/{$modelName}.php"));
+    }
+
+    #[Test]
+    public function it_rejects_a_table_only_constraint_on_the_web_form(): void
+    {
+        $modelName = 'TableOnly'.random_int(100000, 999999);
+        $table = 'orphan_table_'.random_int(100000, 999999);
+
+        Schema::create($table, function (Blueprint $blueprint): void {
+            $blueprint->id();
+        });
+
+        $payload = $this->orphanPayload($modelName);
+        $payload['fields'] = ['title', 'orphan_id'];
+        $payload['column_types'] = ['string', 'foreignId'];
+        $payload['input_types'] = ['text', 'select'];
+        $payload['requireds'] = ['yes', 'no'];
+        $payload['select_options'] = [null, null];
+        $payload['constrains'] = [null, $table];
+        $payload['foreign_ids'] = [null, null];
+        $payload['on_update_foreign'] = [null, null];
+        $payload['on_delete_foreign'] = [null, null];
+        $payload['min_lengths'] = [null, null];
+        $payload['max_lengths'] = [null, null];
+        $payload['default_values'] = [null, null];
+
+        try {
+            $response = $this->postJson('/api-generators', $payload);
+
+            $response->assertUnprocessable();
+            $response->assertJsonValidationErrors(['constrains.1']);
+
+            $message = (string) ($response->json('errors')['constrains.1'][0] ?? '');
+            $this->assertStringContainsString('does not exist', $message);
+            $this->assertStringContainsString('Expected a model like', $message);
+            $this->assertStringNotContainsString('or an existing table', $message);
+            $this->assertFileDoesNotExist(app_path("Models/{$modelName}.php"));
+        } finally {
+            Schema::dropIfExists($table);
+        }
+    }
+
+    #[Test]
+    public function it_finds_a_related_model_written_without_the_right_case_or_separator(): void
+    {
+        $modelName = 'CaseTolerant'.random_int(100000, 999999);
+        $table = GeneratorUtils::pluralSnakeCase($modelName);
+        $relatedPath = app_path('Models/MasterProduct.php');
+
+        file_put_contents($relatedPath, "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass MasterProduct extends Model\n{\n}\n");
+
+        Schema::create('master_products', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+        });
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $response = $this->postJson('/simple-generators', [
+                'model' => $modelName,
+                'generate_type' => GeneratorType::ALL->value,
+                'generate_variant' => GeneratorVariant::DEFAULT->value,
+                'fields' => ['title', 'master_product_id'],
+                'column_types' => ['string', 'foreignId'],
+                'input_types' => ['text', 'select'],
+                'requireds' => ['yes', 'no'],
+                'select_options' => [null, null],
+                'constrains' => [null, 'masterproduct'],
+                'foreign_ids' => [null, null],
+                'on_update_foreign' => [null, null],
+                'on_delete_foreign' => [null, null],
+                'min_lengths' => [null, null],
+                'max_lengths' => [null, null],
+                'uniques' => [null, null],
+                'file_types' => [null, null],
+                'mimes' => [null, null],
+                'default_values' => [null, null],
+            ]);
+
+            $response->assertCreated();
+
+            $migration = (glob(database_path("/migrations/*_create_{$table}_table.php")) ?: [])[0] ?? '';
+            $this->assertStringContainsString("->constrained('master_products')", (string) $this->readFile($migration));
+            $model = $this->readFile(app_path("Models/{$modelName}.php"));
+            $this->assertStringContainsString('MasterProduct::class', $model);
+            $this->assertStringContainsString("foreignKey: 'master_product_id'", $model);
+        } finally {
+            @unlink($relatedPath);
+            Schema::dropIfExists('master_products');
+        }
+    }
+
+    #[Test]
     public function it_tells_the_command_which_field_needs_a_related_model(): void
     {
         $this->artisanCommand('generator:crud', [
@@ -1070,6 +1327,46 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
     }
 
     #[Test]
+    public function it_reads_the_model_value_through_old_and_the_nullsafe_operator(): void
+    {
+        $name = 'ValueForm'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $model = str($name)->snake()->toString();
+        $viewFile = resource_path("views/$plural/include/form.blade.php");
+
+        try {
+            (new FormViewGenerator)->generate([
+                'model' => $model,
+                'fields' => ['title', 'released_at', 'status'],
+                'column_types' => ['string', 'date', 'string'],
+                'input_types' => ['text', 'date', 'text'],
+                'requireds' => ['no', 'no', 'no'],
+                'select_options' => [null, null, null],
+                'min_lengths' => [],
+                'max_lengths' => [],
+                'default_values' => [null, null, 'draft'],
+            ]);
+
+            $contents = $this->readFile($viewFile);
+            $key = str($name)->camel()->toString();
+
+            // A plain read leans on the coalesce, which is what silences the missing model
+            // variable on the create view.
+            $this->assertStringContainsString("old(key: 'title', default: \$".$key."?->title ?? '')", $contents);
+            $this->assertStringContainsString("old(key: 'status', default: \$".$key."?->status ?? 'draft')", $contents);
+
+            // A read that ends in a method call cannot use the coalesce for that, so it is
+            // guarded by isset() instead.
+            $this->assertStringContainsString("old(key: 'released_at', default: isset(\$".$key.") ? \$".$key."?->released_at?->format('Y-m-d') : '')", $contents);
+            $this->assertStringNotContainsString("released_at?->format('Y-m-d') ??", $contents);
+        } finally {
+            @unlink($viewFile);
+            @rmdir(resource_path("views/$plural/include"));
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
+
+    #[Test]
     public function it_renders_char_week_and_month_inputs_as_raw_values_in_the_form(): void
     {
         $name = 'WeekForm'.random_int(100000, 999999);
@@ -1091,9 +1388,50 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
 
             $contents = $this->readFile($viewFile);
 
-            $this->assertStringContainsString('$'.str($name)->camel()->toString().'->week_char', $contents);
+            $this->assertStringContainsString('$'.str($name)->camel()->toString().'?->week_char', $contents);
             $this->assertStringNotContainsString('week_char?->format', $contents);
             $this->assertStringNotContainsString('month_char?->format', $contents);
+        } finally {
+            @unlink($viewFile);
+            @rmdir(resource_path("views/$plural/include"));
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
+
+    #[Test]
+    public function it_marks_select_options_and_radios_with_the_blade_directives(): void
+    {
+        $name = 'SelectForm'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $key = str($name)->camel()->toString();
+        $viewFile = resource_path("views/$plural/include/form.blade.php");
+
+        try {
+            (new FormViewGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'fields' => ['status_enum', 'year_end', 'flag_select', 'user_id', 'grade_radio'],
+                'column_types' => ['enum', 'year', 'boolean', 'foreignId', 'enum'],
+                'input_types' => ['select', 'select', 'select', 'select', 'radio'],
+                'requireds' => ['no', 'no', 'no', 'no', 'no'],
+                'select_options' => ['draft|published', null, null, null, 'a|b'],
+                'constrains' => [null, null, null, 'User', null],
+                'min_lengths' => [null, null, null, null, null],
+                'max_lengths' => [null, null, null, null, null],
+                'default_values' => [null, null, null, null, null],
+            ]);
+
+            $contents = $this->readFile($viewFile);
+
+            $this->assertStringContainsString("@selected(old(key: 'status_enum', default: \$".$key."?->status_enum ?? '') == 'draft')", $contents);
+            $this->assertStringContainsString("@selected(old(key: 'year_end', default: \$".$key."?->year_end ?? '') == \$year)", $contents);
+            $this->assertStringContainsString("@selected(old(key: 'flag_select', default: \$".$key."?->flag_select ?? '') == 1)", $contents);
+            $this->assertStringContainsString("@selected(old(key: 'user_id', default: \$".$key."?->user_id ?? '') == \$user?->id)", $contents);
+            $this->assertStringContainsString("@checked(old(key: 'grade_radio', default: \$".$key."?->grade_radio ?? '') == 'a')", $contents);
+
+            // The ternary form must be gone.
+            $this->assertStringNotContainsString("? 'selected'", $contents);
+            $this->assertStringNotContainsString("? 'checked'", $contents);
+            $this->assertStringNotContainsString('isset(\$'.$key.')', $contents);
         } finally {
             @unlink($viewFile);
             @rmdir(resource_path("views/$plural/include"));
@@ -1273,6 +1611,149 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
     }
 
     #[Test]
+    public function it_renders_a_bootstrap_breadcrumb_on_the_simple_views(): void
+    {
+        $name = 'SimpleCrumb'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $indexFile = resource_path("views/$plural/index.blade.php");
+        $createFile = resource_path("views/$plural/create.blade.php");
+        $editFile = resource_path("views/$plural/edit.blade.php");
+        $request = [
+            'model' => str($name)->snake()->toString(),
+            'fields' => ['name'],
+            'column_types' => ['string'],
+            'input_types' => ['text'],
+            'file_types' => [null],
+            'requireds' => ['yes'],
+            'select_options' => [null],
+            'generate_variant' => 'default',
+            'is_simple_generator' => 1,
+        ];
+
+        try {
+            (new IndexViewGenerator)->generate($request);
+            (new CreateViewGenerator)->generate($request);
+            (new EditViewGenerator)->generate($request);
+
+            $index = $this->readFile($indexFile);
+            $create = $this->readFile($createFile);
+            $edit = $this->readFile($editFile);
+
+            $this->assertStringContainsString('<nav aria-label="breadcrumb">', $index);
+            $this->assertStringContainsString('<ol class="breadcrumb">', $index);
+            $this->assertStringContainsString('class="breadcrumb-item active" aria-current="page"', $index);
+            $this->assertStringContainsString('<nav aria-label="breadcrumb">', $create);
+            $this->assertStringContainsString("route(name: '{$plural}.index')", $create);
+            $singularCamelCase = str($name)->camel()->toString();
+
+            $this->assertStringContainsString("route(name: '{$plural}.show', parameters: \$".$singularCamelCase.'->id)', $edit);
+            $this->assertStringContainsString('{{ $'.$singularCamelCase.'->id }}', $edit);
+        } finally {
+            @unlink($indexFile);
+            @unlink($createFile);
+            @unlink($editFile);
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
+
+    #[Test]
+    public function it_renders_breadcrumbs_with_the_record_id_on_the_full_version_edit_and_show_views(): void
+    {
+        $name = 'FullCrumb'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $singularCamelCase = str($name)->camel()->toString();
+        $editFile = resource_path("views/$plural/edit.blade.php");
+        $showFile = resource_path("views/$plural/show.blade.php");
+        $request = [
+            'model' => str($name)->snake()->toString(),
+            'fields' => ['name'],
+            'column_types' => ['string'],
+            'input_types' => ['text'],
+            'file_types' => [null],
+            'requireds' => ['yes'],
+            'select_options' => [null],
+            'generate_variant' => 'default',
+        ];
+
+        try {
+            (new EditViewGenerator)->generate($request);
+            (new ShowViewGenerator)->generate($request);
+
+            $edit = $this->readFile($editFile);
+            $show = $this->readFile($showFile);
+
+            $this->assertStringContainsString("__(key: 'Home')", $edit);
+            $this->assertStringContainsString('route(name: \''.$plural.'.show\', parameters: $'.$singularCamelCase.'->id)', $edit);
+            $this->assertStringContainsString('{{ $'.$singularCamelCase.'->id }}', $edit);
+            $this->assertStringContainsString('{{ $'.$singularCamelCase.'->id }}', $show);
+            $this->assertStringNotContainsString("__(key: 'Detail')", $show);
+            $this->assertStringNotContainsString("__(key: 'Dashboard')", $edit.$show);
+        } finally {
+            @unlink($editFile);
+            @unlink($showFile);
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
+
+    #[Test]
+    public function it_renders_a_download_button_for_a_non_image_file_column_in_the_index_view(): void
+    {
+        $name = 'IndexFile'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $indexFile = resource_path("views/$plural/index.blade.php");
+
+        try {
+            (new IndexViewGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'fields' => ['photo_image', 'document_file'],
+                'column_types' => ['string', 'string'],
+                'input_types' => ['file', 'file'],
+                'file_types' => ['image', 'mimes'],
+            ]);
+
+            $index = $this->readFile($indexFile);
+
+            $this->assertStringContainsString('bi-file-earmark-arrow-down', $index);
+            $this->assertStringContainsString('btn btn-outline-primary btn-sm', $index);
+            $this->assertStringContainsString('avatar', $index);
+            $this->assertStringContainsString('if (!data)', $index);
+        } finally {
+            @unlink($indexFile);
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
+
+    #[Test]
+    public function it_returns_null_for_an_empty_non_image_file_column_in_the_controller(): void
+    {
+        $name = 'FileColumn'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+
+        try {
+            (new ControllerGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'fields' => ['photo_image', 'document_file'],
+                'column_types' => ['string', 'string'],
+                'input_types' => ['file', 'file'],
+                'file_types' => ['image', 'mimes'],
+                'files_sizes' => ['1024', '1024'],
+                'requireds' => ['yes', 'yes'],
+                'select_options' => [null, null],
+                'constrains' => [null, null],
+            ]);
+
+            $controller = $this->readFile(app_path("Http/Controllers/{$name}Controller.php"));
+
+            $this->assertStringContainsString("->editColumn(name: 'document_file', content: fn (\$row): ?string => filled(value: \$row->getRawOriginal(key: 'document_file')) ? \$row->document_file : null)", $controller);
+            $this->assertStringNotContainsString("->editColumn(name: 'photo_image'", $controller);
+        } finally {
+            @unlink(app_path("Http/Controllers/{$name}Controller.php"));
+            @unlink(app_path("Http/Requests/{$plural}/Store{$name}Request.php"));
+            @unlink(app_path("Http/Requests/{$plural}/Update{$name}Request.php"));
+        }
+    }
+
+    #[Test]
     public function it_keeps_a_field_name_ending_in_s_for_a_range_input(): void
     {
         $name = 'RangeKeep'.random_int(100000, 999999);
@@ -1299,6 +1780,54 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             $this->assertStringNotContainsString('name="tiga_bela"', $contents);
         } finally {
             @unlink($viewFile);
+            @rmdir(resource_path("views/$plural/include"));
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
+
+    #[Test]
+    public function it_labels_a_foreign_key_column_after_the_column_not_the_related_model(): void
+    {
+        $name = 'Editor'.random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $indexFile = resource_path("views/$plural/index.blade.php");
+        $showFile = resource_path("views/$plural/show.blade.php");
+
+        $request = [
+            'model' => str($name)->snake()->toString(),
+            'fields' => ['title', 'created_by_id', 'updated_by_id'],
+            'column_types' => ['string', 'foreignId', 'foreignId'],
+            'input_types' => ['text', 'select', 'select'],
+            'constrains' => [null, 'User', 'User'],
+            'foreign_ids' => [null, null, null],
+            'requireds' => ['yes', 'yes', 'no'],
+            'select_options' => [null, null, null],
+            'min_lengths' => [],
+            'max_lengths' => [],
+            'default_values' => [null, null, null],
+        ];
+
+        try {
+            (new IndexViewGenerator)->generate($request);
+            (new ShowViewGenerator)->generate($request);
+
+            $index = $this->readFile($indexFile);
+            $show = $this->readFile($showFile);
+
+            // Two foreign keys to the same table must not render two columns labelled "User".
+            $this->assertSame(2, substr_count($index, "__(key: 'Created By')") + substr_count($index, "__(key: 'Updated By')"));
+            $this->assertStringNotContainsString("__(key: 'User')", $index);
+            $this->assertSame(1, substr_count($show, "key: 'Created By'"));
+            $this->assertSame(1, substr_count($show, "key: 'Updated By'"));
+            $this->assertStringNotContainsString("key: 'User'", $show);
+
+            // A nullable relation must read through the nullsafe operator, not a ternary.
+            $this->assertStringContainsString("->createdBy?->name ?? ''", $show);
+            $this->assertStringContainsString("->updatedBy?->name ?? ''", $show);
+            $this->assertStringNotContainsString('->createdBy ? ', $show);
+        } finally {
+            @unlink($indexFile);
+            @unlink($showFile);
             @rmdir(resource_path("views/$plural/include"));
             @rmdir(resource_path("views/$plural"));
         }

@@ -2,12 +2,12 @@
         <p class="mb-1">{{fieldUcWords}}</p>
         <div class="form-check form-check-inline mb-2">
             <input class="form-check-input" type="radio" name="{{fieldSnakeCase}}" id="{{fieldKebabCase}}-1" value="1"
-                {{ isset(${{modelNameSingularCamelCase}}) && ${{modelNameSingularCamelCase}}?->{{fieldSnakeCase}} == '1' ? 'checked' : (old(key: '{{fieldSnakeCase}}') == '1' ? 'checked' : '') }}>
+                @checked(old(key: '{{fieldSnakeCase}}', default: ${{modelNameSingularCamelCase}}?->{{fieldSnakeCase}} ?? '') == '1')>
             <label class="form-check-label" for="{{fieldSnakeCase}}-1">{{ __(key: 'True') }}</label>
         </div>
         <div class="form-check form-check-inline mb-2">
             <input class="form-check-input" type="radio" name="{{fieldSnakeCase}}" id="{{fieldKebabCase}}-0" value="0"
-                {{ isset(${{modelNameSingularCamelCase}}) && ${{modelNameSingularCamelCase}}?->{{fieldSnakeCase}} == '0' ? 'checked' : (old(key: '{{fieldSnakeCase}}') == '0' ? 'checked' : '') }}>
+                @checked(old(key: '{{fieldSnakeCase}}', default: ${{modelNameSingularCamelCase}}?->{{fieldSnakeCase}} ?? '') == '0')>
             <label class="form-check-label" for="{{fieldSnakeCase}}-0">{{ __(key: 'False') }}</label>
         </div>
     </div>

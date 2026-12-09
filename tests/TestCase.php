@@ -21,6 +21,16 @@ class TestCase extends \Orchestra\Testbench\TestCase
     use InteractsWithViews, RefreshDatabase, WithWorkbench;
 
     /**
+     * Generated model files that already existed before the test, so tearDown() can
+     * remove only the ones the test itself produced. Without this the testbench
+     * skeleton accumulates thousands of stale models, and a foreignId constraint
+     * could resolve against one of them.
+     *
+     * @var array<int, string>
+     */
+    private array $modelFilesBeforeTest = [];
+
+    /**
      * Read a file, failing the test when it cannot be read.
      */
     protected function readFile(string $path): string
@@ -49,9 +59,6 @@ class TestCase extends \Orchestra\Testbench\TestCase
      */
     protected function setUp(): void
     {
-        $this->afterApplicationCreated(function () {
-            // Artisan::call('view:clear');
-        });
 
         $this->beforeApplicationDestroyed(function () {
             // Artisan::call('view:clear');
@@ -83,6 +90,53 @@ class TestCase extends \Orchestra\Testbench\TestCase
 use Illuminate\Support\Facades\Route;
 ");
         });
+
+        $this->modelFilesBeforeTest = $this->generatedModelFiles();
+    }
+
+    /**
+     * Remove the model files the test generated.
+     */
+    protected function tearDown(): void
+    {
+        foreach (array_diff($this->generatedModelFiles(), $this->modelFilesBeforeTest) as $file) {
+            @unlink($file);
+        }
+
+        foreach (glob(app_path('Models/*'), GLOB_ONLYDIR) ?: [] as $directory) {
+            if ((glob($directory.'/*') ?: []) === []) {
+                @rmdir($directory);
+            }
+        }
+
+        $this->modelFilesBeforeTest = [];
+
+        parent::tearDown();
+    }
+
+    /**
+     * Every PHP file inside app/Models, including the ones in sub folders.
+     *
+     * @return array<int, string>
+     */
+    private function generatedModelFiles(): array
+    {
+        $root = app_path('Models');
+
+        if (! is_dir($root)) {
+            return [];
+        }
+
+        $files = [];
+        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+
+        foreach ($iterator as $file) {
+            if ($file instanceof \SplFileInfo && $file->isFile() && $file->getExtension() === 'php') {
+                $files[] = $file->getPathname();
+            }
+        }
+
+        return $files;
     }
 
     /**

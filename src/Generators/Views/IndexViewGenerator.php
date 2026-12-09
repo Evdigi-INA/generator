@@ -67,6 +67,13 @@ class IndexViewGenerator
                         </div>`;
                         }
                     },";
+                } elseif ($request['input_types'][$i] == 'file') {
+                    $tdColumns .= GeneratorUtils::replaceStub(
+                        replaces: [
+                            'fieldSnakeCase' => str()->snake($field),
+                        ],
+                        stubName: 'views/index/file'
+                    );
                 } elseif ($request['input_types'][$i] == 'color') {
                     $tdColumns .= GeneratorUtils::replaceStub(
                         replaces: [
@@ -85,7 +92,7 @@ class IndexViewGenerator
                     // remove '/' or sub folders
                     $constrainModel = GeneratorUtils::setModelName($request['constrains'][$i], 'default');
 
-                    $thColumns .= "<th>{{ __(key: '".GeneratorUtils::cleanSingularUcWords($constrainModel)."') }}</th>";
+                    $thColumns .= "<th>{{ __(key: '".GeneratorUtils::foreignKeyLabel($field)."') }}</th>";
 
                     /**
                      * will generate something like:

@@ -19,23 +19,23 @@ beforeEach(function () {
 
 it('can list {{ modelPluralKebab }}', function () {
 {{ createModelStmt }}
-    $response = get('/{{ modelPluralKebab }}');
+    $response = get('/{{ urlPrefix }}{{ modelPluralKebab }}');
 
     $response->assertOk();
 });
 
 it('can create a {{ modelSingularKebab }}', function () {
 {{ payloadStmt }}
-    $response = post('/{{ modelPluralKebab }}', $payload);
+    $response = post('/{{ urlPrefix }}{{ modelPluralKebab }}', $payload);
 
-    $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
+    $response->{{ storeAssertion }};
     assertDatabaseCount('{{ modelPluralSnake }}', 1);
 });
 
 {{ validationTest }}
 it('can show a {{ modelSingularKebab }}', function () {
 {{ createModelStmt }}
-    $response = get('/{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id);
+    $response = get('/{{ urlPrefix }}{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id);
 
     $response->assertOk();
 });
@@ -43,9 +43,9 @@ it('can show a {{ modelSingularKebab }}', function () {
 it('can update a {{ modelSingularKebab }}', function () {
 {{ createModelStmt }}
 {{ payloadStmt }}
-    $response = put('/{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id, $payload);
+    $response = put('/{{ urlPrefix }}{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id, $payload);
 
-    $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
+    $response->{{ updateAssertion }};
     assertDatabaseHas('{{ modelPluralSnake }}', [
         'id' => ${{ modelSingularCamel }}->id,
     ]);
@@ -53,8 +53,8 @@ it('can update a {{ modelSingularKebab }}', function () {
 
 it('can delete a {{ modelSingularKebab }}', function () {
 {{ createModelStmt }}
-    $response = delete('/{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id);
+    $response = delete('/{{ urlPrefix }}{{ modelPluralKebab }}/'.${{ modelSingularCamel }}->id);
 
-    $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
+    $response->{{ destroyResponseAssertion }};
     {{ deleteAssertion }}(${{ modelSingularCamel }});
 });

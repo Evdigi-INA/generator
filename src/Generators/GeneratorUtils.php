@@ -341,6 +341,15 @@ class GeneratorUtils implements GeneratorUtilsInterface
     }
 
     /**
+     * Column label for a foreign key, taken from the column so two foreign keys to the
+     * same table do not read the same: created_by_id is "Created By", not "User".
+     */
+    public static function foreignKeyLabel(string $field): string
+    {
+        return str_replace(search: ' Id', replace: '', subject: self::cleanUcWords(string: $field));
+    }
+
+    /**
      * A path with the namespace separator used by getModelLocation() turned into a
      * directory separator, which is what the filesystem helpers expect on every OS.
      */
@@ -355,6 +364,156 @@ class GeneratorUtils implements GeneratorUtilsInterface
     public static function getModelLocationPath(string $model): string
     {
         return self::toDirectorySeparators(path: self::getModelLocation(model: $model));
+    }
+
+    /**
+     * The model location a foreignId constraint is expected to write, e.g. "Master/Product"
+     * for "master/product", "master_product" or "Master\\Product".
+     *
+     * This is only the expectation. relatedModelClass() tells whether a model there exists.
+     */
+    public static function expectedRelatedModelLocation(string $constrain): string
+    {
+        return str_replace(search: '\\', replace: '/', subject: self::modelLocationClassFromConstrain(constrain: $constrain));
+    }
+
+    /**
+     * The database table a foreignId constraint points at, taken from the model itself
+     * when it is loadable, so a model with a custom $table constrains the right table.
+     *
+     * Null means the table cannot be read and the caller has to fall back to deriving it
+     * from the model name.
+     */
+    public static function relatedTableName(?string $constrain): ?string
+    {
+        $relatedModel = self::relatedModelClass(constrain: $constrain);
+
+        if ($relatedModel === null || ! class_exists(class: $relatedModel)) {
+            return null;
+        }
+
+        return (new $relatedModel)->getTable();
+    }
+
+    /**
+     * The related model class a foreignId constraint really points at.
+     *
+     * Matching ignores case and separators, so "masterproduct", "master_product" and
+     * "master/product" all find App\Models\MasterProduct or App\Models\Master\Product,
+     * whichever exists inside app/Models.
+     *
+     * Null means no model of the application matches the constraint.
+     */
+    public static function relatedModelClass(?string $constrain): ?string
+    {
+        $segments = self::constrainSegments(constrain: trim((string) $constrain));
+
+        if ($segments === []) {
+            return null;
+        }
+
+        $directory = app_path(path: 'Models');
+        $location = [];
+
+        foreach (array_slice($segments, 0, -1) as $segment) {
+            $entry = self::findEntryIgnoringCase(directory: $directory, name: self::pascalCase(string: $segment));
+
+            if ($entry === null) {
+                return null;
+            }
+
+            $location[] = $entry;
+            $directory .= '/'.$entry;
+        }
+
+        $lastSegment = (string) end($segments);
+        $candidates = array_unique([self::singularPascalCase(string: $lastSegment), self::pascalCase(string: $lastSegment)]);
+
+        foreach ($candidates as $candidate) {
+            $entry = self::findEntryIgnoringCase(directory: $directory, name: $candidate.'.php');
+
+            if ($entry !== null) {
+                return 'App\\Models\\'.implode(separator: '\\', array: [...$location, substr(string: $entry, offset: 0, length: -4)]);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Code that fills a foreignId column in a factory or seeder: the related model's
+     * factory while it exists, otherwise an existing row of the related table, so the
+     * generated code never references a factory class that is not there.
+     *
+     * Null means the relation is unknown and the column must be filled by hand.
+     */
+    public static function foreignKeyValue(?string $constrain): ?string
+    {
+        $constrain = trim((string) $constrain);
+
+        if ($constrain === '') {
+            return null;
+        }
+
+        $modelClass = self::relatedModelClass(constrain: $constrain)
+            ?? 'App\\Models\\'.self::modelLocationClassFromConstrain(constrain: $constrain);
+
+        $location = str_starts_with(haystack: $modelClass, needle: 'App\\Models\\')
+            ? substr(string: $modelClass, offset: strlen(string: 'App\\Models\\'))
+            : $modelClass;
+
+        $segments = explode(separator: '\\', string: $location);
+        $class = (string) array_pop($segments);
+        $namespace = implode(separator: '\\', array: $segments);
+        $model = '\\'.$modelClass;
+        $factory = database_path(path: 'factories/'.($namespace !== '' ? self::toDirectorySeparators(path: $namespace).'/' : '').$class.'Factory.php');
+
+        if (file_exists(filename: $factory)) {
+            return $model.'::factory()';
+        }
+
+        return $model.'::query()->inRandomOrder()->value(\'id\')';
+    }
+
+    /**
+     * The predicted class of the model a foreignId constraint writes.
+     */
+    private static function modelLocationClassFromConstrain(string $constrain): string
+    {
+        $segments = self::constrainSegments(constrain: $constrain);
+        $class = self::singularPascalCase(string: (string) array_pop($segments));
+        $location = implode(separator: '\\', array: array_map(static fn (string $segment): string => self::pascalCase(string: $segment), $segments));
+
+        return ($location !== '' ? $location.'\\' : '').$class;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function constrainSegments(string $constrain): array
+    {
+        return array_values(array_filter(
+            explode(separator: '/', string: self::toDirectorySeparators(path: $constrain)),
+            static fn (string $segment): bool => trim($segment) !== ''
+        ));
+    }
+
+    /**
+     * The file or folder name of a directory, matched without caring about the written case.
+     */
+    private static function findEntryIgnoringCase(string $directory, string $name): ?string
+    {
+        if (! is_dir(filename: $directory)) {
+            return null;
+        }
+
+        foreach (scandir(directory: $directory) ?: [] as $entry) {
+            if (strtolower(string: $entry) === strtolower(string: $name)) {
+                return $entry;
+            }
+        }
+
+        return null;
     }
 
     /**

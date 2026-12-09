@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use EvdigiIna\Generator\Enums\RequestGeneratorEnum;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -217,5 +218,32 @@ class GeneratorUtilsTest extends TestCase
         // InstalledVersions knows about the vendor folder, even when the application
         // composer.json does not declare the package itself.
         $this->assertTrue(GeneratorUtils::checkPackage(name: 'laravel/framework'));
+    }
+
+    #[Test]
+    public function it_labels_a_foreign_key_from_the_column_name(): void
+    {
+        $this->assertSame('Created By', GeneratorUtils::foreignKeyLabel('created_by_id'));
+        $this->assertSame('User', GeneratorUtils::foreignKeyLabel('user_id'));
+        $this->assertSame('User Select', GeneratorUtils::foreignKeyLabel('user_select'));
+        $this->assertSame('Master Product', GeneratorUtils::foreignKeyLabel('master_product_id'));
+    }
+
+    #[Test]
+    public function it_keeps_an_already_resolved_table_name_as_it_is(): void
+    {
+        // A model with a custom $table already knows its table, so the rule must not
+        // pluralize it again ("kategori" would otherwise become "kategoris").
+        $this->assertSame("Rule::exists(table: 'kategori', column: 'id'), ", RequestGeneratorEnum::exists('kategori', resolved: true));
+        $this->assertSame("Rule::exists(table: 'categories', column: 'id'), ", RequestGeneratorEnum::exists('Category'));
+    }
+
+    #[Test]
+    public function it_cannot_read_a_table_name_when_the_model_is_not_loadable(): void
+    {
+        // The testbench skeleton does not autoload App\, so the resolver falls back to
+        // deriving the table from the model name instead of guessing.
+        $this->assertNull(GeneratorUtils::relatedTableName(constrain: 'Master/Product'));
+        $this->assertNull(GeneratorUtils::relatedTableName(constrain: null));
     }
 }

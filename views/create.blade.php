@@ -3,9 +3,6 @@
 @section('title', __(key: 'Create Module'))
 
 @push('css')
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css"
-        integrity="sha512-KfkfwYDsLkIlwQp6LFnl8zNdLGxu9YAA1QvwINks4PhcElQSvqcyVLLD9aMhXd13uQjoXtEKNosOWaZqXgel0g=="
-        crossorigin="anonymous" referrerpolicy="no-referrer" />
     <style>
         .generator-sticky-header {
             position: sticky;
@@ -73,9 +70,9 @@
 
                                 @include('generator::include.form')
 
-                                <a href="{{ route(name: 'generators.create') }}" id="btn-back" class="btn btn-secondary">{{ __(key: 'Back') }}</a>
+                                <a href="{{ route(name: 'generators.create') }}" id="btn-back" class="btn btn-secondary me-2"><i class="bi bi-arrow-left"></i> {{ __(key: 'Back') }}</a>
 
-                                <button type="submit" id="btn-save" class="btn btn-primary">{{ __(key: 'Generate') }}</button>
+                                <button type="submit" id="btn-save" class="btn btn-primary"><i class="bi bi-save"></i> {{ __(key: 'Generate') }}</button>
                             </form>
                         </div>
                     </div>

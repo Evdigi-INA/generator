@@ -1,0 +1,15 @@
+                        {
+                            data: '{{fieldSnakeCase}}',
+                            name: '{{fieldSnakeCase}}',
+                            orderable: false,
+                            searchable: false,
+                            render: function(data) {
+                                if (!data) {
+                                    return '';
+                                }
+
+                                return `<a href="${data}" target="_blank" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-file-earmark-arrow-down"></i>
+                                </a>`;
+                                }
+                        },

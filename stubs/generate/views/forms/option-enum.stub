@@ -1,1 +1,1 @@
- <option value="{{value}}" {{ isset(${{modelNameSingularCamelCase}}) && ${{modelNameSingularCamelCase}}->{{fieldSnakeCase}} == '{{value}}' ? 'selected' : (old(key: '{{fieldSnakeCase}}') == '{{value}}' ? 'selected' : '') }}>{{value}}</option>
+ <option value="{{value}}" @selected(old(key: '{{fieldSnakeCase}}', default: ${{modelNameSingularCamelCase}}?->{{fieldSnakeCase}} ?? '') == '{{value}}')>{{value}}</option>

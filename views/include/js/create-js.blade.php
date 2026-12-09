@@ -72,7 +72,7 @@
                 </td>
                 <td>
                     <button type="button" class="btn btn-outline-danger btn-sm btn-delete">
-                        <i class="fa fa-trash-alt"></i>
+                        <i class="bi bi-trash"></i>
                     </button>
                 </td>
             </tr>

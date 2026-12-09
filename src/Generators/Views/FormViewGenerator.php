@@ -270,26 +270,64 @@ class FormViewGenerator
 
     /**
      * Returns a formatted value based on the given default value and field name.
-     * If the default value is not empty, it will be used as a fallback.
-     * If the default value is empty, the old value will be used as a fallback.
-     * If the old value is also empty, the field will be empty.
+     * The old input wins, the model attribute is the default, and the generator
+     * default value is the last resort. On the create page the model variable does
+     * not exist yet, so the model attribute is read through the nullsafe operator.
      */
     protected function getFormattedValue(?string $defaultValue, string $modelNameSingularCamelCase, string $fieldSnakeCase): string
     {
-        $fallback = ($defaultValue !== null && $defaultValue !== '')
-            ? ' ?? '.var_export($defaultValue, true)
-            : '';
+        return '{{ '.$this->buildValueExpression(
+            model: $modelNameSingularCamelCase,
+            field: $fieldSnakeCase,
+            defaultValue: $defaultValue
+        ).' }}';
+    }
 
-        return "{{ (isset($$modelNameSingularCamelCase) ? $$modelNameSingularCamelCase->$fieldSnakeCase : old(key: '$fieldSnakeCase'))".$fallback.' }}';
+    /**
+     * old() is the first argument, so a failed validation keeps what the user typed;
+     * the model attribute is only the default, and the generator default is the last resort.
+     *
+     * Guarding against the missing model variable on the create view takes two shapes,
+     * because "??" only silences the undefined variable warning while it is the outermost
+     * operator. A plain read can lean on it: "$model?->field ?? ''". A read that ends in a
+     * method call cannot, "$model?->date?->format('Y-m-d') ?? ''" still warns, so those are
+     * wrapped in an isset() ternary instead.
+     */
+    protected function buildValueExpression(string $model, string $field, ?string $defaultValue, string $accessor = ''): string
+    {
+        $fallback = ($defaultValue !== null && $defaultValue !== '')
+            ? var_export($defaultValue, true)
+            : "''";
+
+        if ($accessor !== '') {
+            return "old(key: '$field', default: isset(\$$model) ? \$$model?->$field$accessor : $fallback)";
+        }
+
+        return "old(key: '$field', default: \$$model?->$field$accessor ?? $fallback)";
+    }
+
+    /**
+     * Marks a select option as selected; old input wins over the stored value.
+     */
+    protected function buildSelectedExpression(string $model, string $field, string $optionValue): string
+    {
+        return "@selected(old(key: '$field', default: \$$model?->$field ?? '') == $optionValue)";
+    }
+
+    /**
+     * Marks a radio button as checked; old input wins over the stored value.
+     */
+    protected function buildCheckedExpression(string $model, string $field, string $optionValue): string
+    {
+        return "@checked(old(key: '$field', default: \$$model?->$field ?? '') == $optionValue)";
     }
 
     /**
      * Handles datetime-local, date, time, week, and month field types.
      *
      * Returns a formatted value based on the given default value and field name.
-     * If the default value is not empty, it will be used as a fallback.
-     * If the default value is empty, the old value will be used as a fallback.
-     * If the old value is also empty, the field will be empty.
+     * The old input wins, the formatted model attribute is the default, and the
+     * generator default value is the last resort.
      */
     protected function handleDateTimeFields(string $inputType, string $field, string $modelNameSingularCamelCase, string $required, ?string $defaultValue = null): string
     {
@@ -302,11 +340,12 @@ class FormViewGenerator
             'month' => 'Y-m',
         ];
 
-        $fallback = ($defaultValue !== null && $defaultValue !== '')
-            ? ' ?? '.var_export($defaultValue, true)
-            : '';
-
-        $formatValue = "{{ (isset($$modelNameSingularCamelCase) && $".$modelNameSingularCamelCase."?->$fieldSnakeCase ? $".$modelNameSingularCamelCase.'?->'.$fieldSnakeCase."?->format('".$formatMap[$inputType]."') : old(key: '$fieldSnakeCase'))".$fallback.' }}';
+        $formatValue = '{{ '.$this->buildValueExpression(
+            model: $modelNameSingularCamelCase,
+            field: $fieldSnakeCase,
+            defaultValue: $defaultValue,
+            accessor: "?->format('".$formatMap[$inputType]."')"
+        ).' }}';
 
         return $this->setInputTypeTemplate(
             field: $field,
@@ -323,9 +362,7 @@ class FormViewGenerator
      */
     protected function generateSelectInput(string $field, string $options, string $required): string
     {
-        $fieldUcWords = GeneratorUtils::cleanUcWords(string: $field);
-        // remove ID from fieldUcWords if from foreign key
-        $fieldUcWords = str_replace(' Id', '', $fieldUcWords);
+        $fieldUcWords = GeneratorUtils::foreignKeyLabel(field: $field);
 
         return GeneratorUtils::replaceStub(
             replaces: [
@@ -345,9 +382,7 @@ class FormViewGenerator
      */
     protected function generateDatalistInput(string $field, string $options, string $required, string $modelNameSingularCamelCase): string
     {
-        $fieldUcWords = GeneratorUtils::cleanUcWords(string: $field);
-        // remove ID from fieldUcWords if from foreign key
-        $fieldUcWords = str_replace(' Id', '', $fieldUcWords);
+        $fieldUcWords = GeneratorUtils::foreignKeyLabel(field: $field);
 
         $fieldSnakeCase = $this->getFieldSnakeCase(field: $field);
 
@@ -359,7 +394,7 @@ class FormViewGenerator
                 'fieldKebabCase' => $this->getFieldKebabCase(field: $field),
                 'fieldCamelCase' => str(string: $field)->camel(),
                 'nullable' => $this->isRequired(required: $required),
-                'value' => '{{ isset($'.$modelNameSingularCamelCase.') && $'.$modelNameSingularCamelCase.'?->'.$fieldSnakeCase.' ? $'.$modelNameSingularCamelCase.'?->'.$fieldSnakeCase." : old(key: '".$fieldSnakeCase."') }}",
+                'value' => '{{ '.$this->buildValueExpression(model: $modelNameSingularCamelCase, field: $fieldSnakeCase, defaultValue: null).' }}',
             ],
             stubName: 'views/forms/datalist'
         );
@@ -381,7 +416,7 @@ class FormViewGenerator
                     'optionKebabCase' => str(string: strtolower(string: $value))->kebab(),
                     'fieldSnakeCase' => $this->getFieldSnakeCase(field: $field),
                     'optionLowerCase' => GeneratorUtils::cleanSingularLowerCase(string: $value),
-                    'checked' => '{{ isset($'.$modelNameSingularCamelCase.') && $'.$modelNameSingularCamelCase."?->$field == '$value' ? 'checked' : (old(key: '$field') == '$value' ? 'checked' : '') }}",
+                    'checked' => $this->buildCheckedExpression(model: $modelNameSingularCamelCase, field: $field, optionValue: "'$value'"),
                     'nullable' => $this->isRequired(required: $required),
                 ],
                 stubName: 'views/forms/radio'
@@ -517,9 +552,11 @@ class FormViewGenerator
                 'defaultImage' => config(key: 'generator.image.default', default: $defaultValue),
                 'accept' => $accept !== '.' ? $accept : '.pdf,.doc,.docx,.xls,.xlsx',
             ],
-            stubName: ($request['file_types'][$index] ?? 'image') === 'image'
-                ? 'views/forms/image'
-                : 'views/forms/file'
+            stubName: match (true) {
+                ($request['file_types'][$index] ?? 'image') === 'image' => 'views/forms/image',
+                ! empty($request['is_simple_generator']) => 'views/forms/file-simple',
+                default => 'views/forms/file',
+            }
         );
     }
 

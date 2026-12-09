@@ -79,6 +79,10 @@ class MakeCrudCommand extends Command
         try {
             $generatorService->generate($request);
             $this->info("Module '{$model}' generated successfully!");
+
+            foreach ($generatorService->warnings as $warning) {
+                $this->warn($warning);
+            }
         } catch (ValidationException $e) {
             $errors = $e->errors();
             $this->error('Failed: '.(string) (reset($errors)[0] ?? $e->getMessage()));

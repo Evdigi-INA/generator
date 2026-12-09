@@ -3,7 +3,7 @@
         <div class="form-group">
             <label for="name">{{ __(key: 'Name') }}</label>
             <input type="text" name="name" id="name" class="form-control @error('name') is-invalid @enderror"
-                placeholder="{{ __(key: 'Name') }}" value="{{ isset($role) ? $role->name : old(key: 'name') }}" autofocus required>
+                placeholder="{{ __(key: 'Name') }}" value="{{ old(key: 'name', default: $role?->name ?? '') }}" autofocus required>
             @error('name')
                 <span class="text-danger">
                     {{ $message }}

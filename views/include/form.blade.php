@@ -4,7 +4,7 @@
     {{-- model name --}}
     <div class="col-md-3">
         <div class="form-group">
-            <label for="model">{{ __(key: 'Model') }}</label>
+            <label for="model" class="form-label mb-2">{{ __(key: 'Model') }}</label>
             <input type="text" name="model" id="model" class="form-control @error('model') is-invalid @enderror"
                 placeholder="{{ __(key: 'Product') }}" value="{{ old(key: 'model') }}" autofocus required>
             <small
@@ -62,7 +62,6 @@
 
     <div class="col-md-12">
         <p class="mb-2">{{ __(key: 'Add-ons') }}
-            <small style="font-size: 8px;">Beta</small>
         </p>
 
         <div class="form-check form-check-inline align-top">
@@ -87,7 +86,7 @@
                     {{ __(key: 'Generate Export') }}
 
                     @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class))
-                        <i class="fas fa-question fa-xs"></i>
+                        <i class="bi bi-question-circle"></i>
                     @endif
                 </label>
             </div>
@@ -96,9 +95,6 @@
             <div class="checkbox">
                 <input type="checkbox" class="form-check-input" id="soft_delete" name="soft_delete" value="1">
                 <label class="form-check-label" for="soft_delete">{{ __(key: 'Soft Deletes') }}</label>
-                <br>
-                <small
-                    class="text-secondary">{{ __(key: 'Add soft deletes to the model and migration') }}</small>
             </div>
         </div>
         <div class="form-check form-check-inline align-top">
@@ -106,9 +102,6 @@
                 <input type="checkbox" class="form-check-input" id="generate_tests" name="generate_tests" value="1">
                 <label class="form-check-label"
                     for="generate_tests">{{ __(key: 'Generate Tests') }}</label>
-                <br>
-                <small
-                    class="text-secondary">{{ __(key: 'Generate Pest feature tests') }}</small>
             </div>
         </div>
     </div>
@@ -121,12 +114,12 @@
         <div class="d-flex justify-content-end gap-2">
             @if (request()->boolean('test-matrix'))
                 <button type="button" id="btn-test-matrix" class="btn btn-info">
-                    <i class="fas fa-vial"></i>
+                    <i class="bi bi-grid-3x3-gap"></i>
                     {{ __(key: 'Load Test Matrix') }}
                 </button>
             @endif
             <button type="button" id="btn-add" class="btn btn-success">
-                <i class="fas fa-plus"></i>
+                <i class="bi bi-plus-lg"></i>
                 {{ __(key: 'Add') }}
             </button>
         </div>
@@ -221,7 +214,7 @@
                     </td>
                     <td>
                         <button type="button" class="btn btn-outline-danger btn-sm btn-delete" disabled>
-                            <i class="fa fa-trash-alt"></i>
+                            <i class="bi bi-trash"></i>
                         </button>
                     </td>
                 </tr>

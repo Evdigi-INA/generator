@@ -19,16 +19,16 @@ beforeEach(function () {
 
 it('can list {{ modelPluralKebab }}', function () {
 {{ createModelStmt }}
-    $response = get('/{{ modelPluralKebab }}');
+    $response = get('/{{ urlPrefix }}{{ modelPluralKebab }}');
 
     $response->assertOk();
 });
 
 it('can create a {{ modelSingularKebab }}', function () {
 {{ payloadStmt }}
-    $response = post('/{{ modelPluralKebab }}', $payload);
+    $response = post('/{{ urlPrefix }}{{ modelPluralKebab }}', $payload);
 
-    $response->assertRedirect(route('{{ modelPluralKebab }}.index'));
+    $response->{{ storeAssertion }};
     assertDatabaseCount('{{ modelPluralSnake }}', 1);
 });
 

@@ -120,6 +120,30 @@ class CommandTest extends TestCase
     }
 
     #[Test]
+    public function it_warns_but_allows_a_table_only_foreign_key_constraint_from_the_command(): void
+    {
+        Schema::create('orphan_categories', function (Blueprint $table): void {
+            $table->id();
+        });
+
+        $model = 'CliTableOnly'.(string) random_int(100000, 999999);
+        $table = GeneratorUtils::pluralSnakeCase($model);
+
+        $this->artisanCommand('generator:crud', [
+            'model' => $model,
+            '--fields' => 'name:string,orphan_category_id:foreignId:orphan_categories',
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ])
+            ->expectsOutputToContain('only matched an existing table')
+            ->assertSuccessful()
+            ->assertExitCode(0);
+
+        $migration = $this->generatedFile("database/migrations/*_create_{$table}_table.php");
+        $this->assertStringContainsString("->constrained('orphan_categories')", $migration);
+    }
+
+    #[Test]
     public function it_generates_a_mimes_file_field_from_the_command(): void
     {
         $model = 'MimesAttachmentTest'.(string) random_int(100000, 999999);

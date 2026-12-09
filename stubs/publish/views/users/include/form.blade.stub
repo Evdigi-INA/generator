@@ -3,7 +3,7 @@
         <div class="form-group">
             <label for="name">{{ __(key: 'Name') }}</label>
             <input type="text" name="name" id="name" class="form-control @error('name') is-invalid @enderror"
-                placeholder="{{ __(key: 'Name') }}" value="{{ isset($user) ? $user->name : old(key: 'name') }}" required
+                placeholder="{{ __(key: 'Name') }}" value="{{ old(key: 'name', default: $user?->name ?? '') }}" required
                 autofocus>
             @error('name')
                 <span class="text-danger">
@@ -17,7 +17,7 @@
             <label for="email">{{ __(key: 'Email') }}</label>
             <input type="email" name="email" id="email"
                 class="form-control @error('email') is-invalid @enderror" placeholder="{{ __(key: 'Email') }}"
-                value="{{ isset($user) ? $user->email : old(key: 'email') }}" required>
+                value="{{ old(key: 'email', default: $user?->email ?? '') }}" required>
             @error('email')
                 <span class="text-danger">
                     {{ $message }}
@@ -58,7 +58,7 @@
                 @foreach ($roles as $role)
                     @isset($user)
                         <option value="{{ $role->id }}"
-                            {{ $user->getRoleNames()->toArray() !== [] && $user->getRoleNames()[0] == $role->name ? 'selected' : '-' }}>
+                            @selected(old(key: 'role', default: $user->roles->first()?->id) == $role->id)>
                             {{ $role->name }}</option>
                     @else
                         <option value="{{ $role->id }}">{{ $role->name }}</option>

@@ -37,7 +37,10 @@ class GeneratorController extends BaseController
      */
     public function store(StoreGeneratorRequest $request): JsonResponse
     {
-        $checkFile = $this->generatorService->checkFilesAreSame($request->validated());
+        $validated = $request->validated();
+        $validated['source'] = 'web';
+
+        $checkFile = $this->generatorService->checkFilesAreSame($validated);
 
         if (count($checkFile) > 0) {
             return response()->json($checkFile, Response::HTTP_FORBIDDEN);
@@ -46,10 +49,10 @@ class GeneratorController extends BaseController
         try {
             switch ($request->generate_type) {
                 case GeneratorType::ALL->value:
-                    $this->generatorService->generate($request->validated());
+                    $this->generatorService->generate($validated);
                     break;
                 default:
-                    $this->generatorService->onlyGenerateModelAndMigration($request->validated());
+                    $this->generatorService->onlyGenerateModelAndMigration($validated);
                     break;
             }
         } catch (GeneratorRollbackException $exception) {

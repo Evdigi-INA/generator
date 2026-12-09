@@ -59,7 +59,7 @@ class ExportExcelGenerator
                         $constrainModel = GeneratorUtils::setModelName(model: $request['constrains'][$i], style: 'default');
 
                         $map .= '$row->'.GeneratorUtils::relationNameFromField(field: $f).'?->'.GeneratorUtils::getColumnAfterId(table: $constrainModel).',';
-                        $headings .= "'".GeneratorUtils::cleanSingularUcWords(string: $constrainModel)."',";
+                        $headings .= "'".GeneratorUtils::foreignKeyLabel(field: $f)."',";
                         break;
                     case 'time':
                         $map .= '$row->'.str(string: $f)->snake()."?->format('".config(key: 'generator.format.time', default: 'H:i')."'),";
