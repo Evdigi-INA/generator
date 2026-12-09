@@ -43,7 +43,7 @@ class ControllerGenerator
             $searchQuery = "->when(request('search'), fn (\Illuminate\Database\Eloquent\Builder \$q) => \$q->where(function (\Illuminate\Database\Eloquent\Builder \$q) { ";
 
             foreach ($searchConditions as $position => $column) {
-                $searchQuery .= ($position === 0 ? '$q->' : '$q->or')."where('$column', 'like', '%' . request('search') . '%')";
+                $searchQuery .= ($position === 0 ? '$q->where(' : '$q->orWhere(')."'$column', 'like', '%' . request('search') . '%')".($position === count($searchConditions) - 1 ? '' : '; ');
             }
 
             $searchQuery .= ' }));';
@@ -102,6 +102,7 @@ class ControllerGenerator
         }
 
         $relations = '';
+        $apiQuery = 'query()';
         $addColumns = '';
 
         if (
@@ -150,6 +151,7 @@ class ControllerGenerator
 
             if (GeneratorUtils::isGenerateApi()) {
                 $relations = "with(relations: [$relationList])->";
+                $apiQuery = "with(relations: [$relationList])->";
                 $query = "$modelNameSingularPascalCase::query()";
                 // Replace query with with() if there are relations
                 if (! empty($constrainRelations)) {
@@ -343,6 +345,7 @@ class ControllerGenerator
                         'addColumns' => $addColumns,
                         'query' => $query,
                         'searchQuery' => $searchQuery,
+                        'apiQuery' => $apiQuery,
                         'indexReturn' => $indexReturn,
                         'namespace' => $namespace,
                         'requestPath' => $requestPath,
@@ -396,6 +399,7 @@ class ControllerGenerator
                     'addColumns' => $addColumns,
                     'query' => $query,
                     'searchQuery' => $searchQuery,
+                    'apiQuery' => $apiQuery,
                     'indexReturn' => $indexReturn,
                     'namespace' => $namespace,
                     'requestPath' => $requestPath,

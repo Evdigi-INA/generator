@@ -7,6 +7,7 @@ namespace EvdigiIna\Generator\Commands;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 
 class PublishStubsCommand extends Command
 {
@@ -32,8 +33,8 @@ class PublishStubsCommand extends Command
                     continue;
                 }
 
-                $relative = File::relativePath($sourceBase, $file->getPathname());
-                $destination = $destinationBase.'/'.$relative;
+                $relative = Str::after(str_replace('\\', '/', $file->getPathname()), str_replace('\\', '/', $sourceBase).'/');
+                $destination = $destinationBase.'/'.str_replace('\\', '/', $relative);
 
                 if (File::exists($destination) && ! $this->option('force')) {
                     $skipped++;

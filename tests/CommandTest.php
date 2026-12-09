@@ -446,4 +446,179 @@ class CommandTest extends TestCase
 
         return (string) $this->readFile($files[0]);
     }
+
+    #[Test]
+    public function it_reports_files_without_writing_anything_in_dry_run_mode(): void
+    {
+        $this->withoutExceptionHandling();
+
+        $model = 'DryRunCli'.(string) random_int(100000, 999999);
+        $manifest = storage_path('app/generator-manifests/'.$model.'.json');
+
+        if (file_exists($manifest)) {
+            unlink($manifest);
+        }
+
+        $this->artisanCommand('generator:crud', [
+            'model' => $model,
+            '--fields' => 'title:string,ref:uuid,tags:json',
+            '--variant' => 'default',
+            '--dry-run' => true,
+            '--no-interaction' => true,
+        ])->expectsOutputToContain('Dry run')
+            ->expectsOutputToContain($model)
+            ->assertSuccessful()
+            ->assertExitCode(0);
+
+        $this->assertFileDoesNotExist(app_path("/Models/{$model}.php"));
+        $this->assertFileDoesNotExist($manifest);
+    }
+
+    #[Test]
+    public function it_saves_and_loads_a_preset_file(): void
+    {
+        $this->withoutExceptionHandling();
+
+        $model = 'PresetSave'.(string) random_int(100000, 999999);
+        $preset = storage_path('app/preset-'.strtolower($model).'.json');
+
+        if (file_exists($preset)) {
+            unlink($preset);
+        }
+
+        $this->artisanCommand('generator:crud', [
+            'model' => $model,
+            '--fields' => 'title:string,status:enum:draft|published',
+            '--variant' => 'default',
+            '--enum' => true,
+            '--save-preset' => $preset,
+            '--no-interaction' => true,
+        ])->assertSuccessful()
+            ->assertExitCode(0);
+
+        $this->assertFileExists($preset);
+        $decoded = json_decode((string) file_get_contents($preset), true);
+        $this->assertSame($model, $decoded['model']);
+        $this->assertSame('on', $decoded['generate_enum']);
+        $this->assertCount(count($decoded['fields']), $decoded['indexes'] ?? []);
+
+        unlink($preset);
+
+        $modelTwo = 'PresetLoad'.(string) random_int(100000, 999999);
+        $presetTwo = storage_path('app/preset-'.strtolower($modelTwo).'.json');
+        file_put_contents($presetTwo, json_encode([
+            'model' => $modelTwo,
+            'generate_type' => 'all',
+            'generate_variant' => 'default',
+            'fields' => ['title'],
+            'column_types' => ['uuid'],
+            'input_types' => ['text'],
+            'requireds' => ['no'],
+            'select_options' => [null],
+            'constrains' => [null],
+            'foreign_ids' => [null],
+            'on_update_foreign' => [null],
+            'on_delete_foreign' => [null],
+            'min_lengths' => [null],
+            'max_lengths' => [null],
+            'mimes' => [null],
+            'files_sizes' => [null],
+            'file_types' => [null],
+            'steps' => [null],
+            'default_values' => [null],
+        ]));
+
+        $this->artisanCommand('generator:crud', [
+            'model' => $modelTwo,
+            '--preset' => $presetTwo,
+            '--no-interaction' => true,
+        ])->assertSuccessful()
+            ->assertExitCode(0);
+
+        $this->assertFileExists(app_path("/Models/{$modelTwo}.php"));
+
+        unlink($presetTwo);
+    }
+
+    #[Test]
+    public function it_refuses_a_preset_with_missing_required_keys(): void
+    {
+        $preset = storage_path('app/preset-broken.json');
+        file_put_contents($preset, json_encode(['model' => 'X']));
+
+        try {
+            $this->artisanCommand('generator:crud', [
+                'model' => 'PresetBroken'.(string) random_int(100000, 999999),
+                '--preset' => $preset,
+                '--no-interaction' => true,
+            ])->assertExitCode(1);
+        } finally {
+            unlink($preset);
+        }
+    }
+
+    #[Test]
+    public function it_applies_cli_parity_options_from_the_command(): void
+    {
+        $this->withoutExceptionHandling();
+
+        Schema::create('categories', function (Blueprint $table): void {
+            $table->id();
+        });
+
+        $model = 'Parity'.(string) random_int(100000, 999999);
+        $table = GeneratorUtils::pluralSnakeCase($model);
+
+        $this->artisanCommand('generator:crud', [
+            'model' => $model,
+            '--fields' => 'title:string:index,category_id:foreignId:Category,ref:uuid:index',
+            '--variant' => 'default',
+            '--index-type' => 'pagination',
+            '--on-delete' => '3',
+            '--on-update' => '1',
+            '--no-interaction' => true,
+        ])->assertSuccessful()
+            ->assertExitCode(0);
+
+        $migration = $this->generatedFile('database/migrations/*_create_'.$table.'_table.php');
+        $this->assertStringContainsString('$table->uuid(', $migration);
+        $this->assertStringContainsString('->index()', $migration);
+        $this->assertStringContainsString('cascadeOnUpdate()', $migration);
+        $this->assertStringContainsString('nullOnDelete()', $migration);
+
+        $indexView = (string) file_get_contents(resource_path('/views/'.GeneratorUtils::pluralKebabCase($model).'/index.blade.php'));
+        $this->assertStringContainsString('->links()', $indexView);
+        $this->assertStringContainsString('name="search"', $indexView);
+
+        $controller = (string) file_get_contents(app_path("/Http/Controllers/{$model}Controller.php"));
+        $this->assertStringContainsString('paginate(15)', $controller);
+    }
+
+    #[Test]
+    public function it_generates_import_export_and_enum_via_cli_flags_when_excel_is_installed(): void
+    {
+        $this->withoutExceptionHandling();
+
+        $model = 'ParityFlags'.(string) random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralPascalCase($model);
+
+        $this->artisanCommand('generator:crud', [
+            'model' => $model,
+            '--fields' => 'title:string,status:enum:draft|published',
+            '--variant' => 'default',
+            '--export' => true,
+            '--export-format' => 'csv',
+            '--import' => true,
+            '--enum' => true,
+            '--no-interaction' => true,
+        ])->assertSuccessful()
+            ->assertExitCode(0);
+
+        $this->assertFileExists(app_path("/Imports/{$plural}Import.php"));
+        $this->assertFileExists(app_path("/Enums/{$model}Status.php"));
+
+        $controller = (string) file_get_contents(app_path("/Http/Controllers/{$model}Controller.php"));
+        $this->assertStringContainsString('function import(Request $request)', $controller);
+        $this->assertStringContainsString('.csv', $controller);
+    }
 }

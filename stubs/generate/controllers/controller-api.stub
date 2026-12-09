@@ -32,7 +32,7 @@ class {{modelNameSingularPascalCase}}Controller extends Controller implements Ha
      */
     public function index(): {{modelNameSingularPascalCase}}Collection|{{modelNameSingularPascalCase}}Resource
     {
-        return (new {{modelNameSingularPascalCase}}Collection(resource: {{modelNameSingularPascalCase}}::{{relations}}{{searchQuery}}latest()->paginate(perPage: request()->query(key: 'per_page', default: 10))))
+        return (new {{modelNameSingularPascalCase}}Collection(resource: {{modelNameSingularPascalCase}}::{{apiQuery}}{{searchQuery}}latest()->paginate(perPage: request()->query(key: 'per_page', default: 10))))
             ->additional(data: [
                 'message' => 'The {{modelNameCleanPlural}} was received successfully.',
             ]);

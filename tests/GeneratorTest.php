@@ -5,6 +5,7 @@ namespace Tests;
 use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Exceptions\GeneratorRollbackException;
+use EvdigiIna\Generator\Generators\ControllerGenerator;
 use EvdigiIna\Generator\Generators\FactoryGenerator;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
 use EvdigiIna\Generator\Generators\MigrationGenerator;
@@ -1638,6 +1639,48 @@ uses(Tests\TestCase::class)->in('Feature');
         $this->assertFileExists($enumPath);
         $this->assertStringContainsString('enum '.$model.'Status', (string) file_get_contents($enumPath));
         $this->assertStringContainsString("'draft'", (string) file_get_contents($enumPath));
+
+        $migrations = glob(database_path('migrations/*create_'.GeneratorUtils::pluralSnakeCase($model).'_table.php')) ?: [];
+        $this->assertNotEmpty($migrations);
+        $migration = (string) file_get_contents($migrations[0]);
+        $this->assertStringContainsString('$table->uuid(', $migration);
+        $this->assertStringContainsString('$table->json(', $migration);
+        $this->assertStringContainsString('$table->unsignedBigInteger(', $migration);
+        $this->assertStringContainsString('->index()', $migration);
+    }
+
+    #[Test]
+    public function it_generates_api_search_in_the_api_controller(): void
+    {
+        $payload = [
+            'model' => 'Product',
+            'generate_variant' => GeneratorVariant::API->value,
+            'fields' => ['title', 'description'],
+            'column_types' => ['string', 'text'],
+            'input_types' => ['text', 'textarea'],
+            'requireds' => ['yes', 'no'],
+            'select_options' => [null, null],
+            'constrains' => [null, null],
+            'foreign_ids' => [null, null],
+            'on_update_foreign' => [null, null],
+            'on_delete_foreign' => [null, null],
+            'min_lengths' => [null, null],
+            'max_lengths' => [null, null],
+            'mimes' => [null, null],
+            'files_sizes' => [null, null],
+            'file_types' => [null, null],
+            'steps' => [null, null],
+            'default_values' => [null, null],
+        ];
+
+        request()->merge(['generate_variant' => GeneratorVariant::API->value]);
+
+        (new ControllerGenerator)->generate($payload);
+
+        $controller = (string) file_get_contents(app_path('/Http/Controllers/Api/ProductController.php'));
+
+        $this->assertStringContainsString("request('search')", $controller);
+        $this->assertStringContainsString('orWhere', $controller);
     }
 
     #[Test]

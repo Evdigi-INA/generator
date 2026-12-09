@@ -121,7 +121,55 @@ class GeneratorUtilsTest extends TestCase
 
         $this->assertContains('string', $columnTypes);
         $this->assertContains('foreignId', $columnTypes);
+        $this->assertContains('uuid', $columnTypes);
+        $this->assertContains('json', $columnTypes);
+        $this->assertContains('unsignedInteger', $columnTypes);
+        $this->assertContains('unsignedBigInteger', $columnTypes);
         $this->assertCount(count(array_unique($columnTypes)), $columnTypes);
+        $this->assertGreaterThanOrEqual(24, count($columnTypes));
+    }
+
+    #[Test]
+    public function it_marks_uuid_json_and_unsigned_integer_as_server_generated_column_types(): void
+    {
+        $types = GeneratorUtils::serverGeneratedColumnTypes();
+
+        $this->assertContains('uuid', $types);
+        $this->assertContains('json', $types);
+        $this->assertContains('unsignedInteger', $types);
+        $this->assertContains('unsignedBigInteger', $types);
+    }
+
+    #[Test]
+    public function it_lists_the_publishable_stub_roots(): void
+    {
+        $roots = GeneratorUtils::publishableStubRoots();
+
+        $this->assertCount(2, $roots);
+        $this->assertContains('generate', $roots);
+        $this->assertContains('shared', $roots);
+    }
+
+    #[Test]
+    public function it_prefers_an_overlay_stub_over_the_packaged_one(): void
+    {
+        $overlay = resource_path('stubs/generator/model.stub');
+
+        if (! is_dir(dirname($overlay))) {
+            mkdir(dirname($overlay), 0o755, true);
+        }
+
+        file_put_contents($overlay, 'OVERLAY {{modelName}}');
+
+        try {
+            $this->assertSame('OVERLAY {{modelName}}', GeneratorUtils::getStub('model'));
+        } finally {
+            unlink($overlay);
+            rmdir(dirname($overlay));
+            rmdir(dirname(dirname($overlay)));
+        }
+
+        $this->assertStringContainsString('class {{modelName}} extends Model', GeneratorUtils::getStub('model'));
     }
 
     #[Test]
