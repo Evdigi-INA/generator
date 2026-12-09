@@ -5,6 +5,7 @@ namespace Tests;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Maatwebsite\Excel\ExcelServiceProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 class CommandTest extends TestCase
@@ -420,7 +421,7 @@ class CommandTest extends TestCase
     #[Test]
     public function it_warns_when_export_is_requested_without_maatwebsite_installed(): void
     {
-        if (class_exists(\Maatwebsite\Excel\ExcelServiceProvider::class)) {
+        if (class_exists(ExcelServiceProvider::class)) {
             $this->markTestSkipped('maatwebsite/excel is installed in this environment.');
         }
 

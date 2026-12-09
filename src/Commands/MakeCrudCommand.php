@@ -8,6 +8,7 @@ use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use Illuminate\Console\Command;
 use Illuminate\Validation\ValidationException;
+use Maatwebsite\Excel\ExcelServiceProvider;
 
 class MakeCrudCommand extends Command
 {
@@ -71,7 +72,7 @@ class MakeCrudCommand extends Command
         request()->merge(['generate_variant' => $request['generate_variant'] ?? 'default']);
 
         if (($request['generate_export'] ?? null) === 'on'
-            && ! class_exists(\Maatwebsite\Excel\ExcelServiceProvider::class)) {
+            && ! class_exists(ExcelServiceProvider::class)) {
             $this->warn('Export was requested, but maatwebsite/excel is not installed. The generated export code will only work after you run: composer require maatwebsite/excel');
         }
 
