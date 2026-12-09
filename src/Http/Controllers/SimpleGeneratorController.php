@@ -34,8 +34,14 @@ class SimpleGeneratorController extends Controller
     {
         $validated = $request->validated();
         $validated['is_simple_generator'] = true;
-        $validated['generate_variant'] = GeneratorVariant::DEFAULT->value;
         $validated['source'] = 'web';
+
+        // Normalize the variant so the generators that read it from the request
+        // (isGenerateApi / checkGeneratorVariant) agree with those reading
+        // $validated['generate_variant']. Before this, the forced DEFAULT below
+        // made the two diverge whenever the simple form's API variant was chosen.
+        $validated['generate_variant'] = $validated['generate_variant'] ?? GeneratorVariant::DEFAULT->value;
+        request()->merge(['generate_variant' => $validated['generate_variant']]);
 
         $checkFile = $this->generatorService->checkFilesAreSame($validated);
 

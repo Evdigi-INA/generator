@@ -64,6 +64,17 @@ class MakeCrudCommand extends Command
     {
         $model = (string) ($request['model'] ?? '');
 
+        // Normalize the variant on the request so generators that read it from
+        // the request (isGenerateApi / checkGeneratorVariant) agree with
+        // $request['generate_variant'] — previously --variant=api diverged here
+        // and produced web output instead of API.
+        request()->merge(['generate_variant' => $request['generate_variant'] ?? 'default']);
+
+        if (($request['generate_export'] ?? null) === 'on'
+            && ! class_exists(\Maatwebsite\Excel\ExcelServiceProvider::class)) {
+            $this->warn('Export was requested, but maatwebsite/excel is not installed. The generated export code will only work after you run: composer require maatwebsite/excel');
+        }
+
         $existing = $generatorService->checkFilesAreSame($request);
 
         if (count($existing) > 0) {

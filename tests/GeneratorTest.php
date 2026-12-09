@@ -812,6 +812,64 @@ PHP);
     }
 
     #[Test]
+    public function it_honors_the_api_variant_from_the_simple_generator_form(): void
+    {
+        // Regression: SimpleGeneratorController used to force generate_variant to
+        // DEFAULT while generators read the variant from request(), so choosing the
+        // API variant on the simple form produced a mix of default + API output.
+        $modelName = 'SimpleApi'.(string) random_int(100000, 999999);
+        $singular = GeneratorUtils::singularPascalCase($modelName);
+        $plural = GeneratorUtils::pluralPascalCase($modelName);
+        $routesPath = base_path('routes/api.php');
+        $routesExisted = file_exists($routesPath);
+        $routesBackup = $routesExisted ? $this->readFile($routesPath) : null;
+
+        $bootstrapPath = base_path('bootstrap/app.php');
+        $composerPath = base_path('composer.json');
+        $bootstrapBackup = $this->readFile($bootstrapPath);
+        $composerBackup = $this->readFile($composerPath);
+
+        file_put_contents($bootstrapPath, $bootstrapBackup."\n// api api.php api:\n");
+        file_put_contents($composerPath, '{"require":{"laravel/sanctum":"^4.0"}}');
+        file_put_contents($routesPath, '<?php'."\n");
+
+        $payload = $this->generatorPayload($modelName);
+        $payload['generate_variant'] = GeneratorVariant::API->value;
+
+        try {
+            $this->postJson('/simple-generators', $payload)->assertCreated();
+
+            $this->assertFileExists(app_path("/Http/Controllers/Api/{$singular}Controller.php"));
+            $this->assertFileExists(app_path("/Http/Resources/$plural/{$singular}Resource.php"));
+            $this->assertStringContainsString("Route::apiResource('".GeneratorUtils::pluralKebabCase($modelName), $this->readFile($routesPath));
+        } finally {
+            foreach ([app_path("/Http/Resources/$plural/{$singular}Resource.php"),
+                app_path("/Http/Resources/$plural/{$singular}Collection.php"),
+                app_path("/Http/Controllers/Api/{$singular}Controller.php"),
+                app_path("/Models/{$singular}.php"),
+                database_path("/factories/{$singular}Factory.php"),
+                database_path("/seeders/{$singular}Seeder.php"),
+            ] as $file) {
+                @unlink($file);
+            }
+
+            @rmdir(app_path("/Http/Resources/$plural"));
+            @rmdir(app_path('/Http/Controllers/Api'));
+
+            file_put_contents($bootstrapPath, $bootstrapBackup);
+            file_put_contents($composerPath, $composerBackup);
+
+            if ($routesExisted) {
+                file_put_contents($routesPath, $routesBackup);
+            } else {
+                @unlink($routesPath);
+            }
+
+            Schema::dropIfExists(GeneratorUtils::pluralSnakeCase($modelName));
+        }
+    }
+
+    #[Test]
     public function it_does_not_add_the_same_route_twice(): void
     {
         $modelName = 'RouteDup'.$this->generateRandomString();

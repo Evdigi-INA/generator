@@ -357,6 +357,86 @@ class CommandTest extends TestCase
         }
     }
 
+    #[Test]
+    public function it_generates_api_output_when_the_api_variant_is_passed(): void
+    {
+        // Regression: the CLI previously diverged when --variant=api was used —
+        // generators reading request()->get('generate_variant') saw nothing (so
+        // isGenerateApi() returned false) while those reading $request['generate_variant']
+        // saw 'api', producing web output instead of an API CRUD.
+        $model = 'ApiCli'.(string) random_int(100000, 999999);
+        $plural = GeneratorUtils::pluralPascalCase($model);
+        $singular = GeneratorUtils::singularPascalCase($model);
+
+        $apiRoute = base_path('routes/api.php');
+        $apiExisted = file_exists($apiRoute);
+        $apiBackup = $apiExisted ? $this->readFile($apiRoute) : null;
+
+        // The API variant refuses to run until the app looks like it installed the API.
+        $bootstrapPath = base_path('bootstrap/app.php');
+        $composerPath = base_path('composer.json');
+        $bootstrapBackup = $this->readFile($bootstrapPath);
+        $composerBackup = $this->readFile($composerPath);
+
+        file_put_contents($bootstrapPath, $bootstrapBackup."\n// api api.php api:\n");
+        file_put_contents($composerPath, '{"require":{"laravel/sanctum":"^4.0"}}');
+        file_put_contents($apiRoute, '<?php'."\n");
+
+        try {
+            $this->artisanCommand('generator:crud', [
+                'model' => $model,
+                '--fields' => 'name:string',
+                '--variant' => 'api',
+                '--no-interaction' => true,
+            ])->assertSuccessful()->assertExitCode(0);
+
+            $this->assertFileExists(app_path("/Http/Controllers/Api/{$singular}Controller.php"));
+            $this->assertFileExists(app_path("/Http/Resources/{$plural}/{$singular}Resource.php"));
+            $this->assertStringContainsString("Route::apiResource('".GeneratorUtils::pluralKebabCase($model), $this->readFile($apiRoute));
+        } finally {
+            foreach ([app_path("/Http/Controllers/Api/{$singular}Controller.php"),
+                app_path("/Http/Resources/{$plural}/{$singular}Resource.php"),
+                app_path("/Http/Resources/{$plural}/{$singular}Collection.php"),
+                app_path("/Models/{$singular}.php"),
+                database_path("/factories/{$singular}Factory.php"),
+            ] as $file) {
+                @unlink($file);
+            }
+
+            @rmdir(app_path('/Http/Controllers/Api'));
+            @rmdir(app_path("/Http/Resources/{$plural}"));
+
+            file_put_contents($bootstrapPath, $bootstrapBackup);
+            file_put_contents($composerPath, $composerBackup);
+
+            if ($apiExisted) {
+                file_put_contents($apiRoute, $apiBackup);
+            } else {
+                @unlink($apiRoute);
+            }
+        }
+    }
+
+    #[Test]
+    public function it_warns_when_export_is_requested_without_maatwebsite_installed(): void
+    {
+        if (class_exists(\Maatwebsite\Excel\ExcelServiceProvider::class)) {
+            $this->markTestSkipped('maatwebsite/excel is installed in this environment.');
+        }
+
+        $model = 'WarnExport'.(string) random_int(100000, 999999);
+
+        $this->artisanCommand('generator:crud', [
+            'model' => $model,
+            '--fields' => 'name:string',
+            '--export' => true,
+            '--variant' => 'default',
+            '--no-interaction' => true,
+        ])->expectsOutputToContain('maatwebsite/excel is not installed')
+            ->assertSuccessful()
+            ->assertExitCode(0);
+    }
+
     protected function generatedFile(string $pattern): string
     {
         $files = glob(base_path($pattern)) ?: [];

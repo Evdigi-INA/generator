@@ -3,6 +3,7 @@
 namespace EvdigiIna\Generator\Http\Controllers;
 
 use EvdigiIna\Generator\Enums\GeneratorType;
+use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Exceptions\GeneratorRollbackException;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
@@ -39,6 +40,12 @@ class GeneratorController extends BaseController
     {
         $validated = $request->validated();
         $validated['source'] = 'web';
+
+        // Normalize the variant on the request too, so generators that resolve it
+        // via the request (isGenerateApi / checkGeneratorVariant) agree with those
+        // reading $validated['generate_variant'].
+        $validated['generate_variant'] = $validated['generate_variant'] ?? GeneratorVariant::DEFAULT->value;
+        request()->merge(['generate_variant' => $validated['generate_variant']]);
 
         $checkFile = $this->generatorService->checkFilesAreSame($validated);
 
