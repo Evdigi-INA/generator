@@ -31,6 +31,160 @@ class TestCase extends \Orchestra\Testbench\TestCase
     private array $modelFilesBeforeTest = [];
 
     /**
+     * Files present BEFORE the whole suite ran (snapshot taken in
+     * setUpBeforeClass). tearDownAfterClass deletes everything not in this
+     * set, which removes both this run's leftovers and the historical 32k
+     * files accumulated by earlier runs that had no cleanup.
+     *
+     * @var array<int, string>
+     */
+    private static array $filesBeforeSuite = [];
+
+    private static bool $suiteSnapshotTaken = false;
+
+    const SIDEBAR_BACKUP_KEY = 'generator-test-sidebar-backup';
+
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        if (self::$suiteSnapshotTaken) {
+            $after = self::snapshotAllFiles();
+            foreach (array_diff($after, self::$filesBeforeSuite) as $file) {
+                @unlink($file);
+            }
+            self::$filesBeforeSuite = [];
+            self::$suiteSnapshotTaken = false;
+        }
+
+        parent::tearDownAfterClass();
+    }
+
+    /**
+     * Snapshot the skeleton once for the whole suite (lazy, because
+     * base_path() is not available in setUpBeforeClass).
+     */
+    protected function ensureSuiteSnapshot(): void
+    {
+        if (! self::$suiteSnapshotTaken) {
+            self::$filesBeforeSuite = self::snapshotAllFiles();
+            self::$suiteSnapshotTaken = true;
+        }
+    }
+
+    /**
+     * Directories (relative to the app skeleton) that the generator writes
+     * into. File copies recorded before a test minus the same set after the
+     * test equals newly-created files to remove.
+     */
+    private static function generatedFileRoots(): array
+    {
+        return [
+            'app/Models',
+            'app/Http/Controllers',
+            'app/Http/Requests',
+            'app/Http/Resources',
+            'app/Exports',
+            'app/Imports',
+            'app/Enums',
+            'app/Providers',
+            'database/migrations',
+            'database/seeders',
+            'database/factories',
+            'resources/views',
+            'tests/Feature',
+            'storage/app/generator-manifests',
+        ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function snapshotAllFiles(): array
+    {
+        $files = [];
+
+        foreach (self::generatedFileRoots() as $root) {
+            $base = base_path($root);
+            if (! is_dir($base)) {
+                continue;
+            }
+
+            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS));
+            foreach ($iterator as $file) {
+                if ($file instanceof \SplFileInfo && $file->isFile()) {
+                    $files[] = $file->getPathname();
+                }
+            }
+        }
+
+        return $files;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function filesUnder(string $base): array
+    {
+        $files = [];
+        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS));
+
+        foreach ($iterator as $file) {
+            if ($file instanceof \SplFileInfo && $file->isFile()) {
+                $files[] = $file->getPathname();
+            }
+        }
+
+        return $files;
+    }
+
+    private function pruneEmptyDirs(string $base): void
+    {
+        if (! is_dir($base)) {
+            return;
+        }
+
+        foreach (glob($base.'/*', GLOB_ONLYDIR) ?: [] as $dir) {
+            $this->pruneEmptyDirs($dir);
+            if ((glob($dir.'/*') ?: []) === []) {
+                @rmdir($dir);
+            }
+        }
+    }
+
+    private function backupSidebarAndRoutes(): void
+    {
+        $sidebarPath = resource_path('views/layouts/sidebar.blade.php');
+        if (file_exists($sidebarPath)) {
+            $GLOBALS[self::SIDEBAR_BACKUP_KEY] = [
+                'sidebar' => (string) file_get_contents($sidebarPath),
+            ];
+        } else {
+            $GLOBALS[self::SIDEBAR_BACKUP_KEY] = ['sidebar' => null];
+        }
+    }
+
+    private function restoreSidebarAndRoutes(): void
+    {
+        $backup = $GLOBALS[self::SIDEBAR_BACKUP_KEY] ?? null;
+        if ($backup === null) {
+            return;
+        }
+
+        $sidebarPath = resource_path('views/layouts/sidebar.blade.php');
+        if ($backup['sidebar'] === null) {
+            @unlink($sidebarPath);
+        } else {
+            file_put_contents($sidebarPath, $backup['sidebar']);
+        }
+
+        unset($GLOBALS[self::SIDEBAR_BACKUP_KEY]);
+    }
+
+    /**
      * Read a file, failing the test when it cannot be read.
      */
     protected function readFile(string $path): string
@@ -92,6 +246,8 @@ use Illuminate\Support\Facades\Route;
         });
 
         $this->modelFilesBeforeTest = $this->generatedModelFiles();
+        $this->ensureSuiteSnapshot();
+        $this->backupSidebarAndRoutes();
     }
 
     /**
@@ -99,6 +255,8 @@ use Illuminate\Support\Facades\Route;
      */
     protected function tearDown(): void
     {
+        $this->restoreSidebarAndRoutes();
+
         foreach (array_diff($this->generatedModelFiles(), $this->modelFilesBeforeTest) as $file) {
             @unlink($file);
         }
