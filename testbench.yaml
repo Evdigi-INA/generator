@@ -9,6 +9,15 @@ migrations:
 seeders:
   - Workbench\Database\Seeders\DatabaseSeeder
 
+# NOTE: generator output dirs (app/Models, database/migrations, ...) are NOT
+# listed here on purpose. The generator writes via file_put_contents()
+# without ensureDirectoryExists(), so deleting the directory itself breaks
+# the next generate run. Per-test cleanup lives in Tests\TestCase
+# (deleteOwnManifests + generatedModelFiles + generatedViewDirs +
+# restoreOwnedSharedFiles); `composer clear` only resets caches/routes.
+# To wipe historical leftovers at will, run:
+#   php vendor/bin/phpunit --filter purge-stamped-leftovers
+
 workbench:
   start: '/'
   install: true
