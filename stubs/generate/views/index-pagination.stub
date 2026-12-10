@@ -58,7 +58,7 @@
                                 </tbody>
                             </table>
                         </div>
-                        {{ $modelNamePluralCamelCase->links() }}
+                        {{ ${{modelNamePluralCamelCase}}->links() }}
                     </div>
                 </div>
             </div>

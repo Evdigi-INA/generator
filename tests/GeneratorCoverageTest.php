@@ -660,6 +660,10 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
         ];
 
         try {
+            // Skeleton CI tidak selalu menyediakan provider ini; siapkan dari
+            // stub agar test tidak bergantung pada file historis skeleton.
+            GeneratorUtils::checkFolder(app_path('Providers'));
+            copy(__DIR__.'/../stubs/publish/providers/full-version/ViewComposerServiceProvider.stub', app_path('Providers/ViewComposerServiceProvider.php'));
             (new FactoryGenerator)->generate($request);
             (new ViewComposerGenerator)->generate($request);
 

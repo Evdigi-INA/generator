@@ -6,7 +6,7 @@ use {{requestPath}};
 use Illuminate\Routing\Controllers\{HasMiddleware, Middleware};
 use App\Generators\Services\ImageServiceV2;
 use Illuminate\Contracts\View\View;
-use Illuminate\Http\RedirectResponse;{{useExportNamespace}}{{useImportNamespace}}
+use Illuminate\Http\RedirectResponse;{{useExportNamespace}}{{useImportNamespace}}{{useBuilderImport}}
 
 class {{modelNameSingularPascalCase}}Controller extends Controller implements HasMiddleware
 {

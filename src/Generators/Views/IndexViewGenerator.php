@@ -219,7 +219,7 @@ class IndexViewGenerator
         }
 
         $thColumns .= "\n                                    <th>{{ __(key: 'Created At') }}</th>\n                                    <th>{{ __(key: 'Action') }}</th>";
-        $tdRows .= '    <td>{{ $item->created_at }}</td>'.'\n    <td><a href="{{ route(name: \''.$modelNamePluralKebabCase.'.edit\', $item) }}" class="btn btn-sm btn-warning">{{ __(key: \'Edit\') }}</a></td>';
+        $tdRows .= '    <td>{{ $item->created_at }}</td>'.'\n    <td><a href="{{ route(name: \''.$modelNamePluralKebabCase.'.edit\', parameters: $item) }}" class="btn btn-sm btn-warning">{{ __(key: \'Edit\') }}</a></td>';
 
         $template = GeneratorUtils::replaceStub(
             replaces: [

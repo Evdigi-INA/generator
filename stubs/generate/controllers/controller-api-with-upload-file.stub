@@ -8,7 +8,7 @@ use {{resourceApiPath}}\{{{modelNameSingularPascalCase}}Collection, {{modelNameS
 use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Http\JsonResponse;
 use App\Generators\Services\ImageServiceV2;
-use Illuminate\Routing\Controllers\{HasMiddleware, Middleware};{{useExportNamespace}}{{useImportNamespace}}
+use Illuminate\Routing\Controllers\{HasMiddleware, Middleware};{{useExportNamespace}}{{useImportNamespace}}{{useBuilderImport}}
 
 class {{modelNameSingularPascalCase}}Controller extends Controller implements HasMiddleware
 {

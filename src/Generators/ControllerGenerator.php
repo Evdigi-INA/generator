@@ -40,19 +40,25 @@ class ControllerGenerator
         $searchQuery = '';
 
         if ($searchConditions !== []) {
-            $searchQuery = "->when(request('search'), fn (\Illuminate\Database\Eloquent\Builder \$q) => \$q->where(function (\Illuminate\Database\Eloquent\Builder \$q) { ";
+            $searchQuery = "->when(request('search'), fn (Builder \$q) => \$q->where(fn (Builder \$q) => ";
 
             foreach ($searchConditions as $position => $column) {
                 $searchQuery .= ($position === 0 ? '$q->where(' : '$q->orWhere(')."'$column', 'like', '%' . request('search') . '%')".($position === count($searchConditions) - 1 ? '' : '; ');
             }
 
-            $searchQuery .= ' }));';
+            $searchQuery .= '))';
         }
 
         $usePagination = isset($request['index_type']) && $request['index_type'] === 'pagination' && ! GeneratorUtils::isGenerateApi() && GeneratorUtils::checkGeneratorVariant() != GeneratorVariant::SINGLE_FORM->value;
 
+        $useBuilderImport = $searchQuery !== '' ? "\nuse Illuminate\\Database\\Eloquent\\Builder;" : '';
+
+        // searchQuery is a chain fragment (`->when(...))`); the standalone API
+        // stub appends its own `;` while the pagination chain continues.
+        $indexSearchQuery = $searchQuery;
+
         $indexReturn = $usePagination
-            ? "        \$$modelNamePluralCamelCase = $query$searchQuery".'->latest()->paginate(15)->appends(request()->query());'."\n\n        return view(view: '{{viewPath}}{{modelNamePluralKebabCase}}.index', data: compact(var_name: '$modelNamePluralCamelCase'));"
+            ? "        \$$modelNamePluralCamelCase = $query$indexSearchQuery".'->latest()->paginate(15)->appends(request()->query());'."\n\n        return view(view: '".($path != '' ? str_replace(search: '\\', replace: '.', subject: strtolower(string: $path)).'.' : '')."{$modelNamePluralKebabCase}.index', data: compact(var_name: '$modelNamePluralCamelCase'));"
             : "        return view(view: '{{viewPath}}{{modelNamePluralKebabCase}}.index');";
 
         switch ($path) {
@@ -366,6 +372,7 @@ class ControllerGenerator
                         'exportFunction' => $this->generateExportFunction(request: $request),
                         'importFunction' => $this->generateImportFunction(request: $request),
                         'useImportNamespace' => $this->generateImportNamespace(request: $request),
+                        'useBuilderImport' => $useBuilderImport,
                     ],
                     stubName: GeneratorUtils::getControllerStubByGeneratorVariant(withUploadFile: true)
                 );
@@ -419,6 +426,7 @@ class ControllerGenerator
                     'importFunction' => $this->generateImportFunction(request: $request),
                     'useExportNamespace' => $this->generateExportNamespace(request: $request),
                     'useImportNamespace' => $this->generateImportNamespace(request: $request),
+                    'useBuilderImport' => $useBuilderImport,
                 ], stubName: GeneratorUtils::getControllerStubByGeneratorVariant());
                 break;
         }
