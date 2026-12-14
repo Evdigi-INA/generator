@@ -159,10 +159,18 @@
 
         // Check every available add-on so the full output is exercised.
         $('#generate-seeder:not(:disabled)').prop('checked', true)
+        $('#generate-enum:not(:disabled)').prop('checked', true)
         $('#generate-factory').prop('checked', true)
         $('#generate-export:not(:disabled)').prop('checked', true)
+        $('#generate-import:not(:disabled)').prop('checked', true)
         $('#soft_delete').prop('checked', true)
         $('#generate_tests').prop('checked', true)
+
+        // .prop('checked') does not fire a change event, so sync the export
+        // format radios manually after enabling Generate Export.
+        if (typeof toggleExportFormatRadios === 'function') {
+            toggleExportFormatRadios()
+        }
 
         // Fill the existing template row first, then add the rest.
         for (const [index, entry] of matrix.entries()) {

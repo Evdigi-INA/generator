@@ -57,9 +57,11 @@ class ControllerGenerator
         // stub appends its own `;` while the pagination chain continues.
         $indexSearchQuery = $searchQuery;
 
+        $viewPrefix = $path != '' ? str_replace(search: '\\', replace: '.', subject: strtolower(string: $path)).'.' : '';
+
         $indexReturn = $usePagination
-            ? "        \$$modelNamePluralCamelCase = $query$indexSearchQuery".'->latest()->paginate(15)->appends(request()->query());'."\n\n        return view(view: '".($path != '' ? str_replace(search: '\\', replace: '.', subject: strtolower(string: $path)).'.' : '')."{$modelNamePluralKebabCase}.index', data: compact(var_name: '$modelNamePluralCamelCase'));"
-            : "        return view(view: '{{viewPath}}{{modelNamePluralKebabCase}}.index');";
+            ? "        \$$modelNamePluralCamelCase = $query$indexSearchQuery".'->latest()->paginate(15)->appends(request()->query());'."\n\n        return view(view: '{$viewPrefix}{$modelNamePluralKebabCase}.index', data: compact(var_name: '$modelNamePluralCamelCase'));"
+            : "        return view(view: '{$viewPrefix}{$modelNamePluralKebabCase}.index');";
 
         switch ($path) {
             case '':

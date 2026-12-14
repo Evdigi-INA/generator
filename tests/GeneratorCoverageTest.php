@@ -266,6 +266,49 @@ return [
     }
 
     #[Test]
+    public function it_flattens_enum_and_json_columns_in_the_export_map(): void
+    {
+        $path = app_path('Exports/EnumJsonsExport.php');
+        @unlink($path);
+
+        try {
+            (new ExportExcelGenerator)->generate([
+                'model' => 'enum-json',
+                'fields' => ['name', 'status', 'settings'],
+                'column_types' => ['string', 'enum', 'json'],
+                'input_types' => ['text', 'select', 'json'],
+                'constrains' => [null, null, null],
+                'generate_export' => 'on',
+                'generate_enum' => 'on',
+            ]);
+
+            $contents = $this->readFile($path);
+
+            // An enum-cast column must emit its backing value, not the object.
+            $this->assertStringContainsString('$row->status?->value,', $contents);
+            // A json-cast column must be encoded, not written as an array.
+            $this->assertStringContainsString('json_encode(value: $row->settings)', $contents);
+            // Without the enum flag the value stays a plain string.
+            @unlink($path);
+
+            (new ExportExcelGenerator)->generate([
+                'model' => 'enum-json',
+                'fields' => ['name', 'status'],
+                'column_types' => ['string', 'enum'],
+                'input_types' => ['text', 'select'],
+                'constrains' => [null, null],
+                'generate_export' => 'on',
+            ]);
+
+            $contents = $this->readFile($path);
+            $this->assertStringContainsString('$row->status,', $contents);
+            $this->assertStringNotContainsString('$row->status?->value,', $contents);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[Test]
     public function it_uses_the_configured_export_extension_for_the_download(): void
     {
         $generator = new ControllerGenerator;

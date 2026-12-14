@@ -207,6 +207,29 @@
 
     let rowDrag
 
+    // Export format only matters when Generate Export is checked, so keep the
+    // radios disabled (and visibly greyed out) while the checkbox is off.
+    function toggleExportFormatRadios() {
+        const exportCheckbox = $('#generate-export')
+
+        if (!exportCheckbox.length) {
+            return
+        }
+
+        const isAvailable = !exportCheckbox.is(':disabled')
+        const isChecked = exportCheckbox.is(':checked')
+
+        $('input[name="export_extension"]').prop('disabled', !isAvailable || !isChecked)
+    }
+
+    $(document).ready(function() {
+        toggleExportFormatRadios()
+    })
+
+    $(document).on('change', '#generate-export', function() {
+        toggleExportFormatRadios()
+    })
+
     function dragStart() {
         rowDrag = event.target
     }

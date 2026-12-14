@@ -22,9 +22,9 @@
         <section class="section">
             <x-alert></x-alert>
 
-            <div class="d-flex justify-content-end">
+            <div class="d-flex justify-content-end align-items-start gap-2 mb-3">
                 {{-- @can('{{modelNameSingularLowerCase}} create') --}}
-                    <a href="{{ route(name: '{{modelNamePluralKebabCase}}.create') }}" class="btn btn-primary mb-3 me-3">
+                    <a href="{{ route(name: '{{modelNamePluralKebabCase}}.create') }}" class="btn btn-primary">
                         <i class="bi bi-plus-lg"></i>
                         {{ __(key: 'Create a new {{modelNameSingularLowerCase}}') }}
                     </a>

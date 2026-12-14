@@ -83,6 +83,24 @@ class ExportExcelGenerator
                         $map .= '$row->'.str(string: $f)->snake().',';
                         $headings .= "'".GeneratorUtils::cleanSingularUcWords(string: $f)."',";
                         break;
+                    case 'enum':
+                        // An enum column cast to a PHP enum returns an object, which
+                        // PhpSpreadsheet cannot bind; write its backing value instead.
+                        if (isset($request['generate_enum']) && $request['generate_enum'] == 'on') {
+                            $map .= '$row->'.str(string: $f)->snake().'?->value,';
+                        } else {
+                            $map .= '$row->'.str(string: $f)->snake().',';
+                        }
+
+                        $headings .= "'".GeneratorUtils::cleanSingularUcWords(string: $f)."',";
+                        break;
+                    case 'json':
+                        // A json column is cast to an array, so it needs encoding
+                        // before it can be written to a cell.
+                        $jsonField = str(string: $f)->snake();
+                        $map .= '$row->'.$jsonField.' ? json_encode(value: $row->'.$jsonField.') : null,';
+                        $headings .= "'".GeneratorUtils::cleanSingularUcWords(string: $f)."',";
+                        break;
                     default:
                         $map .= '$row->'.str(string: $f)->snake().',';
                         $headings .= "'".GeneratorUtils::cleanSingularUcWords(string: $f)."',";

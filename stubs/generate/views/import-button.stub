@@ -1,6 +1,5 @@
-
 <div class="dropdown">
-    <button class="btn btn-primary mb-3 me-3 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+    <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
         <i class="bi bi-upload"></i>
         {{ __(key: 'Import {{modelNameSingularClean}}') }}
     </button>

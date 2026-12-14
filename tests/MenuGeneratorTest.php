@@ -2,11 +2,83 @@
 
 namespace Tests;
 
+use EvdigiIna\Generator\Enums\GeneratorType;
+use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Generators\MenuGenerator;
+use EvdigiIna\Generator\Http\Requests\StoreGeneratorRequest;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\Test;
 
 class MenuGeneratorTest extends TestCase
 {
+    /**
+     * Run the store request rules against a single-column payload so the menu
+     * rule can be checked without hitting the generator routes.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function validateMenu(array $menu): array
+    {
+        $request = StoreGeneratorRequest::create('/generators', 'POST', [
+            'model' => 'MenuRule',
+            'generate_type' => GeneratorType::ALL->value,
+            'generate_variant' => GeneratorVariant::DEFAULT->value,
+            'header' => '0',
+            'new_menu' => 'Menus',
+            'new_icon' => '<i class="bi bi-people"></i>',
+            'new_submenu' => '',
+            'fields' => ['title'],
+            'column_types' => ['string'],
+            'input_types' => ['text'],
+            'requireds' => ['yes'],
+            'uniques' => ['0'],
+            'select_options' => [''],
+            'constrains' => [''],
+            'foreign_ids' => [''],
+            'on_update_foreign' => [''],
+            'on_delete_foreign' => [''],
+            'indexes' => [''],
+            'min_lengths' => [''],
+            'max_lengths' => [''],
+            'steps' => [''],
+            'default_values' => [''],
+            'mimes' => [''],
+            'files_sizes' => [''],
+            'file_types' => [''],
+            ...$menu,
+        ]);
+
+        $request->setContainer($this->app);
+        $request->setRedirector($this->app['redirect']);
+
+        try {
+            $request->validateResolved();
+        } catch (ValidationException $exception) {
+            return $exception->errors();
+        }
+
+        return [];
+    }
+
+    #[Test]
+    public function it_accepts_the_new_menu_flag_inside_an_existing_header(): void
+    {
+        $errors = $this->validateMenu(['menu' => 'new']);
+
+        $this->assertArrayNotHasKey('menu', $errors);
+    }
+
+    #[Test]
+    public function it_rejects_a_menu_payload_that_is_not_json_and_not_the_new_flag(): void
+    {
+        $errors = $this->validateMenu(['menu' => '{broken']);
+
+        $this->assertSame(
+            ['The menu field must be a valid JSON string.'],
+            $errors['menu'] ?? []
+        );
+    }
+
     #[Test]
     public function it_rejects_a_menu_payload_that_is_not_json(): void
     {

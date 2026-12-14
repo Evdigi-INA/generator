@@ -199,6 +199,10 @@
                 </div>
             `)
 
+            $(`#tbl-field tbody tr:eq(${index}) td:eq(2)`).append(`
+                <input type="hidden" name="indexes[]" class="form-index">
+            `)
+
             $(`.form-input-types:eq(${index})`).html(`
                 <option value="" disabled selected>-- Select input type --</option>
                 <option value="select">Select</option>

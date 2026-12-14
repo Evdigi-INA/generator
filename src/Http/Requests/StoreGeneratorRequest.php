@@ -2,6 +2,7 @@
 
 namespace EvdigiIna\Generator\Http\Requests;
 
+use Closure;
 use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
@@ -79,8 +80,18 @@ class StoreGeneratorRequest extends FormRequest
      */
     public function rules(): array
     {
+        // `menu` is either the JSON payload of an existing menu or the literal
+        // "new" when the menu is created inside an existing header, so the
+        // JSON check only applies to the payload form.
         $menuValidations = [
-            'menu' => ['required_unless:header,new', 'json'],
+            'menu' => [
+                'required_unless:header,new',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if ($value !== 'new' && json_decode((string) $value, associative: true) === null) {
+                        $fail('The menu field must be a valid JSON string.');
+                    }
+                },
+            ],
             'header' => ['required'],
         ];
 
