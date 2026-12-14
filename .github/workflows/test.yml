@@ -91,21 +91,14 @@ jobs:
           php-version: 8.4
           coverage: none
 
-      - name: Cache composer packages
-        uses: actions/cache@v5
-        with:
-          path: ~/.cache/composer
-          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
-          restore-keys: composer-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: composer update --prefer-stable --prefer-dist --no-interaction
-
       - name: Validate composer.json
         run: composer validate --strict
 
+      - name: Install Pint
+        run: composer global require laravel/pint --no-interaction --prefer-dist
+
       - name: Check code style
-        run: vendor/bin/pint --test
+        run: pint --test
 
   static-analysis:
     runs-on: ubuntu-latest

@@ -32,7 +32,6 @@
     },
     "require-dev": {
         "larastan/larastan": "^3.1",
-        "laravel/pint": "^1.18 <1.31",
         "orchestra/testbench": "^10.0|^11.0"
     },
     "suggest": {
