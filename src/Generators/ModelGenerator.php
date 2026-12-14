@@ -93,7 +93,7 @@ class ModelGenerator
                 case 'enum':
                     if (isset($request['generate_enum']) && $request['generate_enum'] == 'on') {
                         $enumName = $modelNameSingularPascalCase.GeneratorUtils::singularPascalCase(str($field)->snake());
-                        $casts .= "'".str()->snake($field)."' => \\App\\Enums\\$enumName::class, ";
+                        $casts .= "'".str()->snake($field)."' => $enumName::class, ";
                         $enumCasts[$enumName] = true;
                     }
                     break;

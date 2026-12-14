@@ -39,6 +39,8 @@ class PintFormatterTest extends OrchestraTestCase
     #[Test]
     public function it_formats_a_messy_php_file(): void
     {
+        $this->requirePint();
+
         $file = tempnam(sys_get_temp_dir(), 'pint').'.php';
         file_put_contents($file, "<?php\n\$a=1;\n");
 
@@ -51,6 +53,8 @@ class PintFormatterTest extends OrchestraTestCase
     #[Test]
     public function it_reports_only_the_file_pint_could_not_format(): void
     {
+        $this->requirePint();
+
         $broken = tempnam(sys_get_temp_dir(), 'pint').'.php';
         $messy = tempnam(sys_get_temp_dir(), 'pint').'.php';
 
@@ -99,11 +103,20 @@ class PintFormatterTest extends OrchestraTestCase
     #[Test]
     public function it_resolves_a_pint_binary(): void
     {
+        $this->requirePint();
+
         $binary = (new PintFormatter)->pintBinary();
 
         // The package repo itself ships Pint in vendor/bin.
         $this->assertIsString($binary);
         $this->assertFileExists($binary);
+    }
+
+    private function requirePint(): void
+    {
+        if ((new PintFormatter)->pintBinary() === null) {
+            $this->markTestSkipped('Pint binary not available; install laravel/pint to run this test.');
+        }
     }
 
     /**
