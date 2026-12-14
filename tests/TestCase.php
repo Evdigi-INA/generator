@@ -165,6 +165,8 @@ class TestCase extends \Orchestra\Testbench\TestCase
      * those files on teardown; the stamp purge below is the safety net
      * for anything that slipped past the manifest (interrupted runs,
      * generators that do not report their files).
+     *
+     * @return array<int, string>
      */
     private static function generatedFileRoots(): array
     {
@@ -205,7 +207,7 @@ class TestCase extends \Orchestra\Testbench\TestCase
         $files = glob($dir.'/*.json') ?: [];
         sort($files);
 
-        return array_values($files);
+        return $files;
     }
 
     /**
@@ -407,6 +409,8 @@ class TestCase extends \Orchestra\Testbench\TestCase
      * the unmodified files each manifest lists. Runs after the diff-based
      * cleanup, so manifests from an interrupted run (no diff baseline) are
      * still honored.
+     *
+     * @param  array<int, string>  $before
      */
     private static function deleteOwnManifests(array $before): void
     {

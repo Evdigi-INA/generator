@@ -238,7 +238,7 @@ PHP);
         $this->generatePaginationModule();
 
         // Route name resolution for the import button in the generated Blade.
-        $routeNames = collect(Route::getRoutes())->map(fn ($r) => $r->getName())->filter()->values()->all();
+        $routeNames = collect(Route::getRoutes()->getRoutes())->map(fn ($r) => $r->getName())->filter()->values()->all();
         $this->assertContains($this->lastKebab.'.import', $routeNames);
         $this->assertContains($this->lastKebab.'.index', $routeNames);
 

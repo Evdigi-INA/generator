@@ -231,6 +231,8 @@ class RequestGenerator
 
     /**
      * Build validation for enum fields.
+     *
+     * @param  array<string, mixed>  $request
      */
     protected function buildEnumValidation(array $request, int $index): string
     {

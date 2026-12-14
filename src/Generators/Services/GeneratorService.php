@@ -585,6 +585,7 @@ class GeneratorService implements GeneratorServiceInterface
     /**
      * Absolute paths of enum files this request would generate.
      *
+     * @param  array<string, mixed>  $request
      * @return array<int, string>
      */
     private function enumFiles(array $request): array

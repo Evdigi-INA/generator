@@ -553,6 +553,9 @@ class ControllerGenerator
         return '';
     }
 
+    /**
+     * @param  array<string, mixed>  $request
+     */
     public function generateImportFunction(array $request): string
     {
         if (isset($request['generate_import']) && $request['generate_import'] == 'on') {

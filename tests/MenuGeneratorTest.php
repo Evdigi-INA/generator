@@ -6,8 +6,10 @@ use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Generators\MenuGenerator;
 use EvdigiIna\Generator\Http\Requests\StoreGeneratorRequest;
+use Illuminate\Foundation\Application;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 
 class MenuGeneratorTest extends TestCase
 {
@@ -15,6 +17,7 @@ class MenuGeneratorTest extends TestCase
      * Run the store request rules against a single-column payload so the menu
      * rule can be checked without hitting the generator routes.
      *
+     * @param  array<string, mixed>  $menu
      * @return array<string, array<int, string>>
      */
     private function validateMenu(array $menu): array
@@ -48,8 +51,14 @@ class MenuGeneratorTest extends TestCase
             ...$menu,
         ]);
 
-        $request->setContainer($this->app);
-        $request->setRedirector($this->app['redirect']);
+        $app = $this->app;
+
+        if (! $app instanceof Application) {
+            throw new RuntimeException('The application container is not available.');
+        }
+
+        $request->setContainer($app);
+        $request->setRedirector($app['redirect']);
 
         try {
             $request->validateResolved();
@@ -82,7 +91,7 @@ class MenuGeneratorTest extends TestCase
     #[Test]
     public function it_rejects_a_menu_payload_that_is_not_json(): void
     {
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(RuntimeException::class);
 
         (new MenuGenerator)->generate([
             'model' => 'BrokenMenu',
@@ -98,7 +107,7 @@ class MenuGeneratorTest extends TestCase
         $reflection = new \ReflectionMethod(MenuGenerator::class, 'generateNewSubMenu');
         $reflection->setAccessible(true);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(RuntimeException::class);
 
         $reflection->invoke(
             new MenuGenerator,
