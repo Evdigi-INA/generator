@@ -1231,6 +1231,35 @@ use Illuminate\Support\Facades\Route;
     }
 
     #[Test]
+    public function it_assigns_enum_fields_as_raw_values_in_the_generated_test_payload(): void
+    {
+        $name = 'EnumField'.$this->generateRandomString();
+        $path = base_path('tests/Feature/'.$name.'Test.php');
+
+        try {
+            (new TestGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'generate_tests' => true,
+                'generate_factory' => 'on',
+                'fields' => ['title', 'status'],
+                'column_types' => ['string', 'enum'],
+                'input_types' => ['text', 'select'],
+                'requireds' => ['yes', 'yes'],
+                'uniques' => [null, null],
+                'select_options' => [null, 'draft|published'],
+                'constrains' => [null, null],
+            ]);
+
+            $contents = $this->readFile($path);
+
+            $this->assertStringContainsString("->only(['title'])", $contents);
+            $this->assertStringContainsString("\$payload['status'] = fake()->randomElement(['draft', 'published']);", $contents);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[Test]
     public function it_uses_an_array_literal_when_no_factory_is_generated(): void
     {
         $name = 'NoFactory'.$this->generateRandomString();
@@ -1630,8 +1659,13 @@ uses(Tests\TestCase::class)->in('Feature');
         $this->assertStringContainsString('(new '.$plural.'Import)', $controller);
         $this->assertStringContainsString('paginate(15)', $controller);
         $this->assertStringContainsString("request('search')", $controller);
+        $this->assertStringNotContainsString('; $q->orWhere', $controller);
 
         $index = (string) file_get_contents($indexPath);
+        $this->assertStringContainsString("@extends('layouts.app')", $index);
+        $this->assertStringContainsString("@section('content')", $index);
+        $this->assertStringNotContainsString('x-layouts.master', $index);
+        $this->assertStringNotContainsString("route(name: 'dashboard')", $index);
         $this->assertStringContainsString('name="search"', $index);
         $this->assertStringContainsString('->links()', $index);
         $this->assertStringContainsString(".import')", $index);
@@ -1648,6 +1682,42 @@ uses(Tests\TestCase::class)->in('Feature');
         $this->assertStringContainsString('$table->json(', $migration);
         $this->assertStringContainsString('$table->unsignedBigInteger(', $migration);
         $this->assertStringContainsString('->index()', $migration);
+    }
+
+    #[Test]
+    public function it_chains_multiple_search_conditions_without_semicolons(): void
+    {
+        $payload = [
+            'model' => 'SearchChain',
+            'generate_variant' => GeneratorVariant::DEFAULT->value,
+            'index_type' => 'pagination',
+            'fields' => ['title', 'body'],
+            'column_types' => ['string', 'text'],
+            'input_types' => ['text', 'textarea'],
+            'requireds' => ['yes', 'no'],
+            'select_options' => [null, null],
+            'constrains' => [null, null],
+            'foreign_ids' => [null, null],
+            'on_update_foreign' => [null, null],
+            'on_delete_foreign' => [null, null],
+            'min_lengths' => [null, null],
+            'max_lengths' => [null, null],
+            'mimes' => [null, null],
+            'files_sizes' => [null, null],
+            'file_types' => [null, null],
+            'steps' => [null, null],
+            'default_values' => [null, null],
+        ];
+
+        request()->merge(['generate_variant' => GeneratorVariant::DEFAULT->value]);
+
+        (new ControllerGenerator)->generate($payload);
+
+        $controller = (string) file_get_contents(app_path('/Http/Controllers/SearchChainController.php'));
+
+        $this->assertStringContainsString('$q->where(', $controller);
+        $this->assertStringContainsString("->where('title', 'like', '%' . request('search') . '%')->orWhere('body', 'like', '%' . request('search') . '%')", $controller);
+        $this->assertStringNotContainsString('; $q->orWhere', $controller);
     }
 
     #[Test]

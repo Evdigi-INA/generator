@@ -166,7 +166,7 @@ class TestGenerator
      * The stub posts required fields through factory->make()->only([...]), but
      * a file/image field cannot be a plain string from the factory: it must be
      * an UploadedFile. File fields are therefore excluded from that list and
-     * instead assigned via UploadedFile::fake() right after. Password and
+     * instead assigned via UploadedFile::fake() right after. Password, enum and
      * cast-sensitive date/time fields are also excluded: they are assigned raw
      * literals by castSensitivePayload() (see payloadStmt()).
      *
@@ -186,6 +186,10 @@ class TestGenerator
             }
 
             if (($request['input_types'][$index] ?? '') === 'password') {
+                continue;
+            }
+
+            if (($request['column_types'][$index] ?? '') === 'enum') {
                 continue;
             }
 
@@ -295,10 +299,11 @@ class TestGenerator
      * Raw payload lines for fields the model cast would corrupt before
      * validation. make()->only() returns getAttribute() values, so date/time
      * casts rewrite partial inputs (month 'Y-m' becomes a full date, time
-     * 'H:i' gains today's date, datetime-local loses its 'T'), and the
-     * validator then rejects them. These fields bypass the factory and use
-     * faker literals instead. Password fields also need a literal plus
-     * confirmation, because the confirmed rule cannot match a random hash.
+     * 'H:i' gains today's date, datetime-local loses its 'T'), enum casts
+     * return enum objects that request bags cannot hold, and the validator
+     * then rejects them. These fields bypass the factory and use raw literals
+     * instead. Password fields also need a literal plus confirmation, because
+     * the confirmed rule cannot match a random hash.
      *
      * @param  array<string, mixed>  $request
      */
@@ -318,6 +323,12 @@ class TestGenerator
             if ($inputType === 'password') {
                 $lines[] = "\$payload['{$field}'] = 'password123';";
                 $lines[] = "\$payload['{$field}_confirmation'] = 'password123';";
+
+                continue;
+            }
+
+            if (($request['column_types'][$index] ?? '') === 'enum') {
+                $lines[] = "\$payload['{$field}'] = ".$this->fieldValue($request, (int) $index, true).';';
 
                 continue;
             }

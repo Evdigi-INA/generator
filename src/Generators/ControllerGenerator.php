@@ -43,7 +43,7 @@ class ControllerGenerator
             $searchQuery = "->when(request('search'), fn (Builder \$q) => \$q->where(fn (Builder \$q) => ";
 
             foreach ($searchConditions as $position => $column) {
-                $searchQuery .= ($position === 0 ? '$q->where(' : '$q->orWhere(')."'$column', 'like', '%' . request('search') . '%')".($position === count($searchConditions) - 1 ? '' : '; ');
+                $searchQuery .= ($position === 0 ? '$q->where(' : '->orWhere(')."'$column', 'like', '%' . request('search') . '%')";
             }
 
             $searchQuery .= '))';

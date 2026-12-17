@@ -1,4 +1,8 @@
-<x-layouts.master>
+@extends('layouts.app')
+
+@section('title', __(key: '{{modelNamePluralUcWords}}'))
+
+@section('content')
     <div class="page-heading">
         <div class="page-title">
             <div class="row">
@@ -9,7 +13,7 @@
                 <div class="col-12 col-md-6 order-md-2 order-first">
                     <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                         <ol class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="{{ route(name: 'dashboard') }}">{{ __(key: 'Dashboard') }}</a></li>
+                            <li class="breadcrumb-item"><a href="/">{{ __(key: 'Dashboard') }}</a></li>
                             <li class="breadcrumb-item active" aria-current="page">{{ __(key: '{{modelNamePluralUcWords}}') }}</li>
                         </ol>
                     </nav>
@@ -64,4 +68,4 @@
             </div>
         </section>
     </div>
-</x-layouts.master>
+@endsection
