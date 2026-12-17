@@ -194,6 +194,7 @@ class IndexViewGenerator
         $modelNamePluralKebabCase = GeneratorUtils::pluralKebabCase($model);
         $modelNamePluralCamelCase = GeneratorUtils::pluralCamelCase($model);
 
+        $viewPrefix = $path != '' ? str_replace(search: '\\', replace: '.', subject: strtolower(string: $pathOnDisk)).'.' : '';
         $thColumns = '';
         $tdRows = '';
 
@@ -219,7 +220,7 @@ class IndexViewGenerator
         }
 
         $thColumns .= "\n                                    <th>{{ __(key: 'Created At') }}</th>\n                                    <th>{{ __(key: 'Action') }}</th>";
-        $tdRows .= '    <td>{{ $item->created_at }}</td>'."\n    <td><a href=\"{{ route(name: '{$modelNamePluralKebabCase}.edit', parameters: \$item) }}\" class=\"btn btn-sm btn-warning\">{{ __(key: 'Edit') }}</a></td>";
+        $tdRows .= '    <td>{{ $item->created_at }}</td>'."\n    @include('{$viewPrefix}{$modelNamePluralKebabCase}.include.action', ['model' => \$item])";
 
         $template = GeneratorUtils::replaceStub(
             replaces: [
@@ -254,6 +255,10 @@ class IndexViewGenerator
 
         if ($request['input_types'][$index] == 'file' && ($request['file_types'][$index] ?? 'image') === 'image') {
             return "{!! \$item->$snake ? '<img src=\"'.\$item->$snake.'\" width=\"50\" height=\"40\" style=\"object-fit: cover\">' : '' !!}";
+        }
+
+        if ($request['input_types'][$index] == 'file') {
+            return "{!! \$item->$snake ? '<a href=\"'.\$item->$snake.'\" target=\"_blank\" class=\"btn btn-outline-primary btn-sm\"><i class=\"bi bi-file-earmark-arrow-down\"></i></a>' : '' !!}";
         }
 
         if ($request['column_types'][$index] == 'boolean') {

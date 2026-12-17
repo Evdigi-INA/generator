@@ -22,26 +22,30 @@
         </div>
 
         <section class="section">
+            <x-alert></x-alert>
+
             <div class="card">
                 <div class="card-header">
                     <h5 class="card-title">{{ __(key: 'List {{modelNamePluralUcWords}}') }}</h5>
                 </div>
                 <div class="card-content">
                     <div class="card-body">
-                        <div class="d-flex flex-wrap gap-2 mb-3">
-                            <a class="btn btn-primary" href="{{ route(name: '{{modelNamePluralKebabCase}}.create') }}">
-                                <i class="bi bi-plus-circle"></i>
-                                {{ __(key: 'Create {{modelNameSingularClean}}') }}
-                            </a>
-                            {{exportButton}}
-                            {{importButton}}
-                        </div>
-                        <form action="{{ route(name: '{{modelNamePluralKebabCase}}.index') }}" method="GET" class="mb-3">
-                            <div class="input-group">
-                                <input type="text" name="search" class="form-control" placeholder="{{ __(key: 'Search') }}..." value="{{ request('search') }}">
-                                <button class="btn btn-outline-primary" type="submit">{{ __(key: 'Search') }}</button>
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                            <form action="{{ route(name: '{{modelNamePluralKebabCase}}.index') }}" method="GET" class="mb-0" style="width: 100%; max-width: 320px;">
+                                <div class="input-group">
+                                    <input type="text" name="search" class="form-control" placeholder="{{ __(key: 'Search') }}..." value="{{ request('search') }}">
+                                    <button class="btn btn-outline-primary" type="submit">{{ __(key: 'Search') }}</button>
+                                </div>
+                            </form>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <a class="btn btn-primary" href="{{ route(name: '{{modelNamePluralKebabCase}}.create') }}">
+                                    <i class="bi bi-plus-lg"></i>
+                                    {{ __(key: 'Create a new {{modelNameSingularClean}}') }}
+                                </a>
+                                {{exportButton}}
+                                {{importButton}}
                             </div>
-                        </form>
+                        </div>
                         <div class="table-responsive">
                             <table class="table table-striped">
                                 <thead>

@@ -29,7 +29,7 @@ trait GeneratesInputs
     /**
      * Generate a datalist input with options.
      */
-    protected function generateDatalistInput(string $field, string $options, string $required, string $modelNameSingularCamelCase): string
+    protected function generateDatalistInput(string $field, string $options, string $required, string $modelNameSingularCamelCase, string $accessor = ''): string
     {
         $fieldUcWords = GeneratorUtils::foreignKeyLabel(field: $field);
 
@@ -43,7 +43,7 @@ trait GeneratesInputs
                 'fieldKebabCase' => $this->getFieldKebabCase(field: $field),
                 'fieldCamelCase' => str(string: $field)->camel(),
                 'nullable' => $this->isRequired(required: $required),
-                'value' => '{{ '.$this->buildValueExpression(model: $modelNameSingularCamelCase, field: $fieldSnakeCase, defaultValue: null).' }}',
+                'value' => '{{ '.$this->buildValueExpression(model: $modelNameSingularCamelCase, field: $fieldSnakeCase, defaultValue: null, accessor: $accessor).' }}',
             ],
             stubName: 'views/forms/datalist'
         );
@@ -54,7 +54,7 @@ trait GeneratesInputs
      *
      * @param  array<int, string>  $options
      */
-    protected function generateRadioInput(string $field, array $options, string $required, string $modelNameSingularCamelCase): string
+    protected function generateRadioInput(string $field, array $options, string $required, string $modelNameSingularCamelCase, string $accessor = ''): string
     {
         $result = "\t<div class=\"col-md-6\">\n\t<p class=\"mb-1\">".GeneratorUtils::cleanUcWords(string: $field)."</p>\n";
 
@@ -65,7 +65,7 @@ trait GeneratesInputs
                     'optionKebabCase' => str(string: strtolower(string: $value))->kebab(),
                     'fieldSnakeCase' => $this->getFieldSnakeCase(field: $field),
                     'optionLowerCase' => GeneratorUtils::cleanSingularLowerCase(string: $value),
-                    'checked' => $this->buildCheckedExpression(model: $modelNameSingularCamelCase, field: $field, optionValue: "'$value'"),
+                    'checked' => $this->buildCheckedExpression(model: $modelNameSingularCamelCase, field: $field, optionValue: "'$value'", accessor: $accessor),
                     'nullable' => $this->isRequired(required: $required),
                 ],
                 stubName: 'views/forms/radio'

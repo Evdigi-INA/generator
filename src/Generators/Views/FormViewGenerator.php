@@ -87,8 +87,8 @@ class FormViewGenerator
 
         return match ($inputType) {
             'select' => $this->generateSelectInput(field: $field, options: $options, required: $request['requireds'][$index]),
-            'datalist' => $this->generateDatalistInput(field: $field, options: $options, required: $request['requireds'][$index], modelNameSingularCamelCase: $modelNameSingularCamelCase),
-            default => $this->generateRadioInput(field: $field, options: $arrOption, required: $request['requireds'][$index], modelNameSingularCamelCase: $modelNameSingularCamelCase)
+            'datalist' => $this->generateDatalistInput(field: $field, options: $options, required: $request['requireds'][$index], modelNameSingularCamelCase: $modelNameSingularCamelCase, accessor: '?->value'),
+            default => $this->generateRadioInput(field: $field, options: $arrOption, required: $request['requireds'][$index], modelNameSingularCamelCase: $modelNameSingularCamelCase, accessor: '?->value')
         };
     }
 
@@ -312,17 +312,17 @@ class FormViewGenerator
     /**
      * Marks a select option as selected; old input wins over the stored value.
      */
-    protected function buildSelectedExpression(string $model, string $field, string $optionValue): string
+    protected function buildSelectedExpression(string $model, string $field, string $optionValue, string $accessor = ''): string
     {
-        return "@selected(old(key: '$field', default: \$$model?->$field ?? '') == $optionValue)";
+        return "@selected(old(key: '$field', default: \$$model?->$field$accessor ?? '') == $optionValue)";
     }
 
     /**
      * Marks a radio button as checked; old input wins over the stored value.
      */
-    protected function buildCheckedExpression(string $model, string $field, string $optionValue): string
+    protected function buildCheckedExpression(string $model, string $field, string $optionValue, string $accessor = ''): string
     {
-        return "@checked(old(key: '$field', default: \$$model?->$field ?? '') == $optionValue)";
+        return "@checked(old(key: '$field', default: \$$model?->$field$accessor ?? '') == $optionValue)";
     }
 
     /**

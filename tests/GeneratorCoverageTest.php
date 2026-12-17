@@ -1491,24 +1491,26 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
         try {
             (new FormViewGenerator)->generate([
                 'model' => str($name)->snake()->toString(),
-                'fields' => ['status_enum', 'year_end', 'flag_select', 'user_id', 'grade_radio'],
-                'column_types' => ['enum', 'year', 'boolean', 'foreignId', 'enum'],
-                'input_types' => ['select', 'select', 'select', 'select', 'radio'],
-                'requireds' => ['no', 'no', 'no', 'no', 'no'],
-                'select_options' => ['draft|published', null, null, null, 'a|b'],
-                'constrains' => [null, null, null, 'User', null],
-                'min_lengths' => [null, null, null, null, null],
-                'max_lengths' => [null, null, null, null, null],
-                'default_values' => [null, null, null, null, null],
+                'fields' => ['status_enum', 'year_end', 'flag_select', 'user_id', 'grade_radio', 'level_datalist'],
+                'column_types' => ['enum', 'year', 'boolean', 'foreignId', 'enum', 'enum'],
+                'input_types' => ['select', 'select', 'select', 'select', 'radio', 'datalist'],
+                'requireds' => ['no', 'no', 'no', 'no', 'no', 'no'],
+                'select_options' => ['draft|published', null, null, null, 'a|b', 'x|y'],
+                'constrains' => [null, null, null, 'User', null, null],
+                'min_lengths' => [null, null, null, null, null, null],
+                'max_lengths' => [null, null, null, null, null, null],
+                'default_values' => [null, null, null, null, null, null],
             ]);
 
             $contents = $this->readFile($viewFile);
 
-            $this->assertStringContainsString("@selected(old(key: 'status_enum', default: \$".$key."?->status_enum ?? '') == 'draft')", $contents);
+            $this->assertStringContainsString("@selected(old(key: 'status_enum', default: \$".$key."?->status_enum?->value ?? '') == 'draft')", $contents);
             $this->assertStringContainsString("@selected(old(key: 'year_end', default: \$".$key."?->year_end ?? '') == \$year)", $contents);
             $this->assertStringContainsString("@selected(old(key: 'flag_select', default: \$".$key."?->flag_select ?? '') == 1)", $contents);
             $this->assertStringContainsString("@selected(old(key: 'user_id', default: \$".$key."?->user_id ?? '') == \$user?->id)", $contents);
-            $this->assertStringContainsString("@checked(old(key: 'grade_radio', default: \$".$key."?->grade_radio ?? '') == 'a')", $contents);
+            $this->assertStringContainsString("@checked(old(key: 'grade_radio', default: \$".$key."?->grade_radio?->value ?? '') == 'a')", $contents);
+            $this->assertStringContainsString('$'.$key.'?->level_datalist?->value', $contents);
+            $this->assertStringContainsString("@selected(old(key: 'level_datalist', default: \$".$key."?->level_datalist?->value ?? '') == 'x')", $contents);
 
             // The ternary form must be gone.
             $this->assertStringNotContainsString("? 'selected'", $contents);

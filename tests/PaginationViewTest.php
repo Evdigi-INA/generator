@@ -210,8 +210,20 @@ PHP);
         $response->assertSee('name="search"', false);
         $response->assertSee('import/'.$kebab, false);
         $response->assertSee('export/'.$kebab, false);
-        // Edit action links for rows (route URL, bukan string `.edit`).
+        $response->assertSee('Create a new '.GeneratorUtils::cleanSingularLowerCase($model), false);
+        $response->assertSee('justify-content-between', false);
+        $response->assertSee('max-width: 320px', false);
+        // Full datatable-style action partial: view, edit, delete buttons.
         $response->assertSee('/'.$kebab.'/', false);
+        $response->assertSee('btn-outline-success', false);
+        $response->assertSee('btn-outline-primary', false);
+        $response->assertSee('btn-outline-danger', false);
+        $response->assertSee('name="_method"', false);
+
+        // Session flash message is rendered through the alert component.
+        $this->withSession(['success' => 'Saved successfully'])
+            ->get('/'.$kebab)
+            ->assertSee('Saved successfully', false);
     }
 
     #[Test]

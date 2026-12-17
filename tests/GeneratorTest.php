@@ -13,6 +13,7 @@ use EvdigiIna\Generator\Generators\RouteGenerator;
 use EvdigiIna\Generator\Generators\SeederGenerator;
 use EvdigiIna\Generator\Generators\Services\GeneratorService;
 use EvdigiIna\Generator\Generators\TestGenerator;
+use EvdigiIna\Generator\Generators\Views\IndexViewGenerator;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithViews;
@@ -1666,6 +1667,11 @@ uses(Tests\TestCase::class)->in('Feature');
         $this->assertStringContainsString("@section('content')", $index);
         $this->assertStringNotContainsString('x-layouts.master', $index);
         $this->assertStringNotContainsString("route(name: 'dashboard')", $index);
+        $this->assertStringContainsString('<x-alert></x-alert>', $index);
+        $this->assertStringContainsString('justify-content-between', $index);
+        $this->assertStringContainsString('max-width: 320px', $index);
+        $this->assertStringContainsString("@include('{$kebab}.include.action'", $index);
+        $this->assertStringNotContainsString("<td>@include('{$kebab}.include.action'", $index);
         $this->assertStringContainsString('name="search"', $index);
         $this->assertStringContainsString('->links()', $index);
         $this->assertStringContainsString(".import')", $index);
@@ -1682,6 +1688,21 @@ uses(Tests\TestCase::class)->in('Feature');
         $this->assertStringContainsString('$table->json(', $migration);
         $this->assertStringContainsString('$table->unsignedBigInteger(', $migration);
         $this->assertStringContainsString('->index()', $migration);
+    }
+
+    #[Test]
+    public function it_renders_file_fields_as_download_buttons_in_the_pagination_view(): void
+    {
+        $generator = new IndexViewGenerator;
+        $cell = (new \ReflectionMethod($generator, 'paginationCell'))->invoke($generator, [
+            'column_types' => ['string', 'string'],
+            'input_types' => ['text', 'file'],
+            'file_types' => [null, 'mimes'],
+        ], 1, 'document_file');
+
+        $this->assertStringContainsString('bi-file-earmark-arrow-down', $cell);
+        $this->assertStringContainsString('btn btn-outline-primary btn-sm', $cell);
+        $this->assertStringContainsString('target="_blank"', $cell);
     }
 
     #[Test]
