@@ -159,7 +159,7 @@ class ControllerGenerator
 
             if (GeneratorUtils::isGenerateApi()) {
                 $relations = "with(relations: [$relationList])->";
-                $apiQuery = "with(relations: [$relationList])->";
+                $apiQuery = "with(relations: [$relationList])";
                 $query = "$modelNameSingularPascalCase::query()";
                 // Replace query with with() if there are relations
                 if (! empty($constrainRelations)) {
@@ -513,6 +513,11 @@ class ControllerGenerator
                 'modelPluralPascalCase' => GeneratorUtils::pluralPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
                 'modelPluralKebabCase' => GeneratorUtils::pluralKebabCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default')),
                 'exportExtension' => $this->exportExtension(request: $request),
+                'exportWriterType' => match ($this->exportExtension(request: $request)) {
+                    'csv' => 'CSV',
+                    'xls' => 'XLS',
+                    default => 'XLSX',
+                },
             ], stubName: 'controllers/export-function');
 
             return $template;

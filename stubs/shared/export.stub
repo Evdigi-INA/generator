@@ -29,7 +29,7 @@ class {{modelNamePlural}}Export implements FromQuery, WithMapping, WithHeadings
         ];
     }
 
-    public function map($row): array
+    public function map(mixed $row): array
     {
         return [
             {{map}}

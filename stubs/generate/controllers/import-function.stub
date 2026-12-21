@@ -4,9 +4,36 @@
      */
     public function import(Request $request): RedirectResponse
     {
-        $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv']]);
+        try {
+            \Illuminate\Support\Facades\Validator::make($request->all(), [
+                'file' => ['required', 'file', 'mimes:xlsx,xls,csv'],
+            ])->validate();
 
-        (new {{modelPluralPascalCase}}Import)->import($request->file('file'));
+            (new {{modelPluralPascalCase}}Import)->import($request->file('file'));
+        } catch (\Maatwebsite\Excel\Validators\ValidationException $e) {
+            $messages = collect($e->failures())
+                ->flatMap(fn ($failure) => collect($failure->errors())->map(fn ($message) => __(key: 'Row :row, column :column: :message', replace: ['row' => $failure->row(), 'column' => $failure->attribute(), 'message' => $message])))
+                ->all();
+
+            \Illuminate\Support\Facades\Log::error(__('The {{modelNameCleanPlural}} import failed validation.'), ['message' => $e->getMessage(), 'failures' => $messages, 'count' => count($messages)]);
+
+            $value = implode('; ', array_slice($messages, 0, 10));
+            if (count($messages) > 10) {
+                $value .= ' '.__('and :count more error(s)', replace: ['count' => count($messages) - 10]);
+            }
+
+            return back()->with(key: 'error', value: $value !== '' ? $value : $e->getMessage());
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $messages = collect($e->errors())->flatten()->all();
+
+            \Illuminate\Support\Facades\Log::error(__('The {{modelNameCleanPlural}} import failed validation.'), ['message' => $e->getMessage(), 'failures' => $messages, 'count' => count($messages)]);
+
+            return back()->with(key: 'error', value: implode('; ', $messages) !== '' ? implode('; ', $messages) : $e->getMessage());
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error(__('The {{modelNameCleanPlural}} import failed.'), ['message' => $e->getMessage(), 'exception' => $e]);
+
+            return back()->with(key: 'error', value: $e->getMessage());
+        }
 
         return back()->with(key: 'success', value: __(key: 'The {{modelNameCleanPlural}} was imported successfully.'));
     }

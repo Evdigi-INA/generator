@@ -8,6 +8,7 @@ use EvdigiIna\Generator\Generators\ControllerGenerator;
 use EvdigiIna\Generator\Generators\ExportExcelGenerator;
 use EvdigiIna\Generator\Generators\FactoryGenerator;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
+use EvdigiIna\Generator\Generators\ImportExcelGenerator;
 use EvdigiIna\Generator\Generators\ModelGenerator;
 use EvdigiIna\Generator\Generators\PermissionGenerator;
 use EvdigiIna\Generator\Generators\RequestGenerator;
@@ -206,6 +207,53 @@ return [
     }
 
     #[Test]
+    public function it_generates_a_parseable_api_index_with_relations_and_search(): void
+    {
+        // Regression: apiQuery for relations ended in `->` and the API stubs
+        // placed `latest()` without `->`, producing `->->when(...)...))latest()`
+        // (ParseError) whenever foreign keys + searchable columns were present.
+        request()->merge(['generate_variant' => 'api']);
+
+        $path = app_path('Http/Controllers/Api/ApiParseCheckController.php');
+
+        try {
+            (new ControllerGenerator)->generate([
+                'model' => 'ApiParseCheck',
+                'generate_variant' => 'api',
+                'fields' => ['title', 'user_id'],
+                'column_types' => ['string', 'foreignId'],
+                'input_types' => ['text', 'select'],
+                'requireds' => ['yes', 'no'],
+                'select_options' => [null, null],
+                'constrains' => [null, 'User'],
+                'foreign_ids' => [null, null],
+                'on_update_foreign' => [null, null],
+                'on_delete_foreign' => [null, null],
+                'indexes' => [null, null],
+                'min_lengths' => [null, null],
+                'max_lengths' => [null, null],
+                'mimes' => [null, null],
+                'files_sizes' => [null, null],
+                'file_types' => [null, null],
+                'steps' => [null, null],
+                'default_values' => [null, null],
+            ]);
+
+            $controller = $this->readFile($path);
+
+            $this->assertStringContainsString("->when(request('search')", $controller);
+            $this->assertStringContainsString('->latest()->paginate', $controller);
+            $this->assertStringNotContainsString('->->', $controller);
+
+            /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
+            token_get_all(code: $controller, flags: TOKEN_PARSE);
+        } finally {
+            @unlink($path);
+            request()->merge(['generate_variant' => 'default']);
+        }
+    }
+
+    #[Test]
     public function it_writes_the_export_class_inside_the_model_folder(): void
     {
         $exportPath = app_path('Exports/Admin/SubExportUnitsExport.php');
@@ -315,31 +363,31 @@ return [
 
         // Default from config.
         $this->assertStringContainsString(
-            "download(fileName: 'widgets.xlsx')",
+            "download(fileName: 'widgets.xlsx', writerType: \\Maatwebsite\\Excel\\Excel::XLSX)",
             $generator->generateExportFunction(['model' => 'widget', 'generate_export' => 'on'])
         );
 
         // Per-generation override wins.
         $this->assertStringContainsString(
-            "download(fileName: 'widgets.csv')",
+            "download(fileName: 'widgets.csv', writerType: \\Maatwebsite\\Excel\\Excel::CSV)",
             $generator->generateExportFunction(['model' => 'widget', 'generate_export' => 'on', 'export_extension' => 'csv'])
         );
         $this->assertStringContainsString(
-            "download(fileName: 'widgets.xls')",
+            "download(fileName: 'widgets.xls', writerType: \\Maatwebsite\\Excel\\Excel::XLS)",
             $generator->generateExportFunction(['model' => 'widget', 'generate_export' => 'on', 'export_extension' => 'xls'])
         );
 
         // Config default is consulted when no override is given.
         config(['generator.export.extension' => 'xls']);
         $this->assertStringContainsString(
-            "download(fileName: 'widgets.xls')",
+            "download(fileName: 'widgets.xls', writerType: \\Maatwebsite\\Excel\\Excel::XLS)",
             $generator->generateExportFunction(['model' => 'widget', 'generate_export' => 'on'])
         );
         config(['generator.export.extension' => 'xlsx']);
 
         // An unsupported value falls back to the safe default.
         $this->assertStringContainsString(
-            "download(fileName: 'widgets.xlsx')",
+            "download(fileName: 'widgets.xlsx', writerType: \\Maatwebsite\\Excel\\Excel::XLSX)",
             $generator->generateExportFunction(['model' => 'widget', 'generate_export' => 'on', 'export_extension' => 'ods'])
         );
     }
@@ -652,6 +700,113 @@ return [
         }
 
         file_put_contents($path, $original);
+    }
+
+    #[Test]
+    public function it_generates_a_round_trippable_import_class(): void
+    {
+        Schema::create('round_trip_users', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+        });
+
+        $model = 'RoundTripItem'.random_int(10000, 99999);
+        $plural = GeneratorUtils::pluralPascalCase($model);
+        $importPath = app_path("/Imports/{$plural}Import.php");
+        $original = file_exists($importPath) ? $this->readFile($importPath) : null;
+
+        try {
+            (new ImportExcelGenerator)->generate([
+                'model' => $model,
+                'generate_import' => 'on',
+                'fields' => ['name', 'email', 'photo', 'owner_id', 'active', 'born_month', 'settings', 'born_date', 'alarm_time', 'event_at'],
+                'column_types' => ['string', 'string', 'string', 'foreignId', 'boolean', 'date', 'json', 'date', 'time', 'dateTime'],
+                'input_types' => ['text', 'email', 'file', 'select', 'select', 'month', 'textarea', 'date', 'time', 'datetime-local'],
+                'requireds' => ['yes', 'yes', 'yes', 'yes', 'yes', 'no', 'yes', 'yes', 'yes', 'yes', 'yes'],
+                'constrains' => [null, null, null, 'round_trip_user', null, null, null, null, null, null],
+            ]);
+
+            $import = $this->readFile($importPath);
+
+            $this->assertStringContainsString('public function model(array $row): Model|array|null', $import);
+            $this->assertStringContainsString('use Illuminate\\Database\\Eloquent\\Model;', $import);
+            $this->assertStringContainsString('public function prepareForValidation(array $row, $index): array', $import);
+            $this->assertStringContainsString("RoundTripUser::where('name'", $import);
+            $this->assertStringContainsString('use App\\Models\\RoundTripUser;', $import);
+            $this->assertStringContainsString('generator.format.month', $import);
+            $this->assertStringContainsString('generator.format.date', $import);
+            $this->assertStringContainsString('generator.format.time', $import);
+            $this->assertStringContainsString('generator.format.datetime', $import);
+            $this->assertStringContainsString('json_decode', $import);
+            $this->assertStringContainsString('array_key_exists', $import);
+            $this->assertStringContainsString('placeholder.png', $import);
+            $this->assertStringContainsString("'email' => 'required'", $import);
+            $this->assertStringContainsString("'email' => 'unique:", $import);
+            $this->assertStringNotContainsString("'photo' => 'required'", $import);
+            $this->assertStringNotContainsString("'photo' => 'nullable'", $import);
+
+            token_get_all(code: $import, flags: TOKEN_PARSE);
+        } finally {
+            if ($original === null) {
+                @unlink($importPath);
+            } else {
+                file_put_contents($importPath, $original);
+            }
+            Schema::dropIfExists('round_trip_users');
+        }
+    }
+
+    #[Test]
+    public function it_generates_an_import_function_that_flashes_errors(): void
+    {
+        $model = 'RoundTripCtrl'.random_int(10000, 99999);
+        $plural = GeneratorUtils::pluralPascalCase($model);
+        $controllerPath = app_path("/Http/Controllers/{$model}Controller.php");
+        $original = file_exists($controllerPath) ? $this->readFile($controllerPath) : null;
+
+        try {
+            request()->merge(['generate_variant' => GeneratorVariant::DEFAULT->value]);
+            (new ControllerGenerator)->generate([
+                'model' => $model,
+                'generate_import' => 'on',
+                'index_type' => 'pagination',
+                'fields' => ['title'],
+                'column_types' => ['string'],
+                'input_types' => ['text'],
+                'requireds' => ['yes'],
+                'select_options' => [null],
+                'constrains' => [null],
+                'foreign_ids' => [null],
+                'on_update_foreign' => [null],
+                'on_delete_foreign' => [null],
+                'min_lengths' => [null],
+                'max_lengths' => [null],
+                'mimes' => [null],
+                'files_sizes' => [null],
+                'file_types' => [null],
+                'steps' => [null],
+                'default_values' => [null],
+            ]);
+
+            $controller = $this->readFile($controllerPath);
+
+            $this->assertStringContainsString('try {', $controller);
+            $this->assertStringContainsString('catch (\\Throwable $e)', $controller);
+            $this->assertStringContainsString("with(key: 'error'", $controller);
+            $this->assertStringContainsString('ValidationException', $controller);
+            $this->assertStringContainsString('QueryException', $controller);
+            $this->assertStringContainsString('already exists or conflicts', $controller);
+            $this->assertStringContainsString('Row :row, column :column: :message', $controller);
+            $this->assertStringContainsString('and :count more error(s)', $controller);
+            $this->assertStringContainsString('array_slice($messages, 0, 10)', $controller);
+            $this->assertStringContainsString('(new '.$plural.'Import)', $controller);
+        } finally {
+            if ($original === null) {
+                @unlink($controllerPath);
+            } else {
+                file_put_contents($controllerPath, $original);
+            }
+        }
     }
 
     #[Test]

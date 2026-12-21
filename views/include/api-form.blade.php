@@ -41,7 +41,7 @@
             </div>
             {{-- end of generate type --}}
 
-                    @include('generator::include.add-ons')
+                    @include('generator::include.add-ons', ['hideIndexType' => true])
             <div class="col-md-6 mt-3">
                 <h6>{{ __(key: 'Table Fields') }}</h6>
             </div>

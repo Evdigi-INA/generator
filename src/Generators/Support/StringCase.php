@@ -226,7 +226,7 @@ class StringCase
      */
     public static function checkStringEndWith(string $string): bool
     {
-        return str_ends_with(haystack: $string, needle: 'ia') || str_ends_with(haystack: $string, needle: 'ium');
+        return str_ends_with(haystack: $string, needle: 'ia') || str_ends_with(haystack: $string, needle: 'ium') || str_ends_with(haystack: strtolower($string), needle: 'art');
     }
 
     /**

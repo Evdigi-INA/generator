@@ -5,6 +5,7 @@ namespace Tests;
 use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
+use EvdigiIna\Generator\Generators\Views\IndexViewGenerator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
@@ -260,6 +261,42 @@ PHP);
         $importFile = glob(app_path('/Imports/*Import.php')) ?: [];
         $this->assertNotEmpty($importFile);
         $this->assertStringContainsString('ToModel', (string) file_get_contents($importFile[0]));
+    }
+
+    #[Test]
+    public function it_hides_the_search_submit_button_in_the_pagination_view(): void
+    {
+        $model = $this->generatePaginationModule();
+        $index = (string) file_get_contents(resource_path('/views/'.$this->lastKebab.'/index.blade.php'));
+
+        $this->assertStringContainsString('btn-outline-primary d-none', $index);
+        $this->assertStringContainsString('type="submit"', $index);
+    }
+
+    #[Test]
+    public function it_shows_datatable_style_heading_and_search_input_in_the_pagination_view(): void
+    {
+        $model = $this->generatePaginationModule();
+        $index = (string) file_get_contents(resource_path('/views/'.$this->lastKebab.'/index.blade.php'));
+
+        $this->assertStringContainsString('Below is a list of all '.GeneratorUtils::cleanPluralLowerCase($model).'.', $index);
+        $this->assertStringNotContainsString('card-title', $index);
+        $this->assertStringNotContainsString('Manage ', $index);
+        $this->assertStringContainsString('<input type="search" name="search"', $index);
+    }
+
+    #[Test]
+    public function it_renders_a_color_swatch_in_the_generated_pagination_view(): void
+    {
+        $generator = new IndexViewGenerator;
+        $cell = (new \ReflectionMethod($generator, 'paginationCell'))->invoke($generator, [
+            'column_types' => ['string'],
+            'input_types' => ['color'],
+            'file_types' => [null],
+        ], 0, 'color_char');
+
+        $this->assertStringContainsString('background-color:', $cell);
+        $this->assertStringContainsString('color_char', $cell);
     }
 
     private function generateRandomString(int $length = 5): string

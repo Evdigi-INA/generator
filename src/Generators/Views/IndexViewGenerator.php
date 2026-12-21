@@ -192,6 +192,7 @@ class IndexViewGenerator
     {
         $modelNamePluralUcWords = GeneratorUtils::cleanPluralUcWords($model);
         $modelNamePluralKebabCase = GeneratorUtils::pluralKebabCase($model);
+        $modelNamePluralLowerCase = GeneratorUtils::cleanPluralLowerCase($model);
         $modelNamePluralCamelCase = GeneratorUtils::pluralCamelCase($model);
 
         $viewPrefix = $path != '' ? str_replace(search: '\\', replace: '.', subject: strtolower(string: $pathOnDisk)).'.' : '';
@@ -226,6 +227,7 @@ class IndexViewGenerator
             replaces: [
                 'modelNamePluralUcWords' => $modelNamePluralUcWords,
                 'modelNamePluralKebabCase' => $modelNamePluralKebabCase,
+                'modelNamePluralLowerCase' => $modelNamePluralLowerCase,
                 'modelNamePluralCamelCase' => $modelNamePluralCamelCase,
                 'modelNameSingularClean' => GeneratorUtils::cleanSingularLowerCase($model),
                 'thColumns' => $thColumns,
@@ -259,6 +261,10 @@ class IndexViewGenerator
 
         if ($request['input_types'][$index] == 'file') {
             return "{!! \$item->$snake ? '<a href=\"'.\$item->$snake.'\" target=\"_blank\" class=\"btn btn-outline-primary btn-sm\"><i class=\"bi bi-file-earmark-arrow-down\"></i></a>' : '' !!}";
+        }
+
+        if (($request['input_types'][$index] ?? '') == 'color') {
+            return "{!! \$item->$snake ? '<span class=\"d-inline-block rounded border align-middle me-1\" style=\"width:24px;height:24px;background-color:'.e(\$item->$snake).'\"></span> '.e(\$item->$snake) : '' !!}";
         }
 
         if ($request['column_types'][$index] == 'boolean') {

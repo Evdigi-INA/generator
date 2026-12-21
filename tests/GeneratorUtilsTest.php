@@ -66,6 +66,18 @@ class GeneratorUtilsTest extends TestCase
     }
 
     #[Test]
+    public function it_pluralizes_words_that_end_with_art(): void
+    {
+        $this->assertSame('Arts', GeneratorUtils::pluralPascalCase('Art'));
+        $this->assertSame('arts', GeneratorUtils::pluralCamelCase('Art'));
+        $this->assertSame('arts', GeneratorUtils::pluralSnakeCase('Art'));
+        $this->assertSame('arts', GeneratorUtils::pluralKebabCase('Art'));
+        $this->assertSame('Arts', GeneratorUtils::cleanPluralUcWords('Art'));
+        $this->assertSame('arts', GeneratorUtils::cleanPluralLowerCase('Art'));
+        $this->assertSame('user-profiles', GeneratorUtils::pluralKebabCase('UserProfile'));
+    }
+
+    #[Test]
     public function it_converts_a_name_to_snake_kebab_and_camel_case(): void
     {
         $this->assertSame('user_profiles', GeneratorUtils::pluralSnakeCase('UserProfile'));

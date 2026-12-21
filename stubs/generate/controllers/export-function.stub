@@ -3,5 +3,5 @@
      */
     public function export(): BinaryFileResponse
     {
-        return (new {{modelPluralPascalCase}}Export)->download(fileName: '{{modelPluralKebabCase}}.{{exportExtension}}');
+        return (new {{modelPluralPascalCase}}Export)->download(fileName: '{{modelPluralKebabCase}}.{{exportExtension}}', writerType: \Maatwebsite\Excel\Excel::{{exportWriterType}});
     }

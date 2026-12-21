@@ -35,6 +35,20 @@ class StoreGeneratorRequest extends FormRequest
         'files_sizes', 'file_types', 'indexes',
     ];
 
+    protected function prepareForValidation(): void
+    {
+        $fieldCount = count((array) $this->input('fields'));
+
+        // Older/cached API form JS omitted indexes[] for foreignId rows, leaving
+        // the indexes array short and failing the parallel-array check below.
+        // Pad it with nulls so cached pages keep working like the CLI does.
+        if ($fieldCount > 0 && $this->has('indexes') && count((array) $this->input('indexes')) < $fieldCount) {
+            $this->merge([
+                'indexes' => array_pad((array) $this->input('indexes'), $fieldCount, null),
+            ]);
+        }
+    }
+
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
