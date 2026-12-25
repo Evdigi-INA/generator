@@ -29,6 +29,10 @@
             \Illuminate\Support\Facades\Log::error(__('The {{modelNameCleanPlural}} import failed validation.'), ['message' => $e->getMessage(), 'failures' => $messages, 'count' => count($messages)]);
 
             return back()->with(key: 'error', value: implode('; ', $messages) !== '' ? implode('; ', $messages) : $e->getMessage());
+        } catch (\Illuminate\Database\QueryException $e) {
+            \Illuminate\Support\Facades\Log::error(__('The {{modelNameCleanPlural}} import failed.'), ['message' => $e->getMessage(), 'exception' => $e]);
+
+            return back()->with(key: 'error', value: __('The import failed because a record already exists or conflicts with existing data. Please check for duplicate values and try again.'));
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error(__('The {{modelNameCleanPlural}} import failed.'), ['message' => $e->getMessage(), 'exception' => $e]);
 
