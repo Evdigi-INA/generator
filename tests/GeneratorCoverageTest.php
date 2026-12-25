@@ -745,6 +745,7 @@ return [
             $this->assertStringNotContainsString("'photo' => 'required'", $import);
             $this->assertStringNotContainsString("'photo' => 'nullable'", $import);
 
+            /** @phpstan-ignore function.resultUnused (the call only validates the syntax) */
             token_get_all(code: $import, flags: TOKEN_PARSE);
         } finally {
             if ($original === null) {
