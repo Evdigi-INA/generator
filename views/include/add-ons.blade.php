@@ -1,7 +1,6 @@
 <!-- Shared Add-ons block for the generator forms (full, API, simple). -->
 <div class="col-md-12">
-    <p class="mb-2">{{ __(key: 'Add-ons') }}
-    </p>
+    <p class="mb-2">{{ __(key: 'Add-ons') }}</p>
 
     <div class="row g-3">
         {{-- Row 1: Seeder | Enum | Tests | Export --}}
@@ -37,13 +36,6 @@
                 </label>
             </div>
         </div>
-
-        @unless($hideIndexType ?? false)
-            {{-- Row (web/simple only): Index Type label --}}
-            <div class="col-12 col-sm-6 col-lg-3">
-                <span class="form-check-label">{{ __(key: 'Index Type') }}</span>
-            </div>
-        @endunless
 
         {{-- Row 2: Factory | Soft Deletes | Import | export extension radios --}}
         <div class="col-12 col-sm-6 col-lg-3">
@@ -88,23 +80,6 @@
                 @endforeach
             </div>
         </div>
-
-        @unless($hideIndexType ?? false)
-            <div class="col-12 col-sm-6 col-lg-3">
-                <div class="d-flex align-items-center gap-3 flex-nowrap">
-                    <div class="form-check form-check-inline mb-0">
-                        <input class="form-check-input" type="radio" name="index_type" id="index-type-datatables"
-                            value="datatables" @checked(old(key: 'index_type', default: 'datatables') == 'datatables')>
-                        <label class="form-check-label text-nowrap" for="index-type-datatables">DataTables</label>
-                    </div>
-                    <div class="form-check form-check-inline mb-0">
-                        <input class="form-check-input" type="radio" name="index_type" id="index-type-pagination"
-                            value="pagination" @checked(old(key: 'index_type', default: 'datatables') == 'pagination')>
-                        <label class="form-check-label text-nowrap" for="index-type-pagination">Pagination</label>
-                    </div>
-                </div>
-            </div>
-        @endunless
     </div>
 
     {{-- Preset upload is temporarily hidden. --}}

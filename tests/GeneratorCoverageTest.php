@@ -5,6 +5,7 @@ namespace Tests;
 use EvdigiIna\Generator\Enums\GeneratorType;
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Generators\ControllerGenerator;
+use EvdigiIna\Generator\Generators\EnumGenerator;
 use EvdigiIna\Generator\Generators\ExportExcelGenerator;
 use EvdigiIna\Generator\Generators\FactoryGenerator;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
@@ -325,6 +326,7 @@ return [
                 'fields' => ['name', 'status', 'settings'],
                 'column_types' => ['string', 'enum', 'json'],
                 'input_types' => ['text', 'select', 'json'],
+                'select_options' => [null, 'draft|published', null],
                 'constrains' => [null, null, null],
                 'generate_export' => 'on',
                 'generate_enum' => 'on',
@@ -880,6 +882,51 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             @rmdir(base_path('database/factories/Admin'));
             copy(__DIR__.'/../stubs/publish/providers/full-version/ViewComposerServiceProvider.stub', app_path('Providers/ViewComposerServiceProvider.php'));
             Schema::dropIfExists('sub_composer_categories');
+        }
+    }
+
+    #[Test]
+    public function it_skips_generated_enum_casts_and_rules_when_enum_options_are_empty(): void
+    {
+        $model = 'EmptyEnum'.random_int(100000, 999999);
+        $modelPath = app_path("Models/{$model}.php");
+        $storePath = app_path("Http/Requests/{$model}s/Store{$model}Request.php");
+        $updatePath = app_path("Http/Requests/{$model}s/Update{$model}Request.php");
+        $enumPath = app_path("Enums/{$model}Status.php");
+        $requestDir = app_path("Http/Requests/{$model}s");
+        @unlink($modelPath);
+        @unlink($enumPath);
+
+        try {
+            $request = [
+                'model' => $model,
+                'fields' => ['status'],
+                'column_types' => ['enum'],
+                'input_types' => ['select'],
+                'requireds' => ['yes'],
+                'uniques' => [null],
+                'select_options' => [''],
+                'constrains' => [null],
+                'generate_enum' => 'on',
+            ];
+
+            (new ModelGenerator)->generate($request);
+            (new RequestGenerator)->generate($request);
+            (new EnumGenerator)->generate($request);
+
+            $this->assertStringNotContainsString($model.'Status', $this->readFile($modelPath));
+            $this->assertStringNotContainsString('Rule::enum', $this->readFile($storePath));
+            $this->assertStringNotContainsString('Rule::enum', $this->readFile($updatePath));
+            $this->assertFileDoesNotExist($enumPath);
+        } finally {
+            @unlink($modelPath);
+            @unlink($storePath);
+            @unlink($updatePath);
+            @unlink($enumPath);
+
+            if (is_dir($requestDir)) {
+                @rmdir($requestDir);
+            }
         }
     }
 

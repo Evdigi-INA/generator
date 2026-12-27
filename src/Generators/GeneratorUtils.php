@@ -464,6 +464,18 @@ class GeneratorUtils implements GeneratorUtilsInterface
     }
 
     /**
+     * Whether the given field should be cast/validated against a generated PHP enum.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    public static function usesGeneratedEnum(array $request, int $index): bool
+    {
+        return ($request['generate_enum'] ?? null) == 'on'
+            && ($request['column_types'][$index] ?? null) === 'enum'
+            && trim((string) ($request['select_options'][$index] ?? '')) !== '';
+    }
+
+    /**
      * Publishable stub roots (excluding the separate stubs/publish system).
      *
      * @return array<int, string>

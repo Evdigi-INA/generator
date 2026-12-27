@@ -235,7 +235,7 @@ class IndexViewGenerator
                 'exportButton' => $this->generateExportButton(request: $request),
                 'importButton' => $this->generateImportButton(request: $request),
             ],
-            stubName: 'views/index-pagination'
+            stubName: empty($request['is_simple_generator']) ? 'views/index-pagination' : 'views/simple/index-pagination'
         );
 
         if ($path === '') {
@@ -283,7 +283,7 @@ class IndexViewGenerator
             return '{{ $item->'.$snake.'?->format(config(key: \'generator.format.date\', default: \'d/m/Y\')) ?? \'\' }}';
         }
 
-        if ($request['column_types'][$index] == 'enum' && isset($request['generate_enum']) && $request['generate_enum'] == 'on') {
+        if (GeneratorUtils::usesGeneratedEnum(request: $request, index: $index)) {
             return '{{ $item->'.$snake.'?->label() ?? $item->'.$snake.' }}';
         }
 

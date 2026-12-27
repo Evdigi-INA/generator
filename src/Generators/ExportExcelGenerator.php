@@ -86,7 +86,7 @@ class ExportExcelGenerator
                     case 'enum':
                         // An enum column cast to a PHP enum returns an object, which
                         // PhpSpreadsheet cannot bind; write its backing value instead.
-                        if (isset($request['generate_enum']) && $request['generate_enum'] == 'on') {
+                        if (GeneratorUtils::usesGeneratedEnum(request: $request, index: $i)) {
                             $map .= '$row->'.str(string: $f)->snake().'?->value,';
                         } else {
                             $map .= '$row->'.str(string: $f)->snake().',';

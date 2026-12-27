@@ -33,7 +33,7 @@ class FormViewGenerator
      */
     protected function buildFormTemplate(array $request, string $modelNameSingularCamelCase): string
     {
-        $template = "<div class=\"row mb-2\">\n";
+        $template = "<div class=\"row g-3 mb-2\">\n";
 
         foreach ($request['fields'] as $i => $field) {
             if ($request['input_types'][$i] !== 'no-input') {

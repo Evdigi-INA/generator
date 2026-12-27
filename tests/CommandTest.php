@@ -587,7 +587,7 @@ class CommandTest extends TestCase
         $this->assertStringContainsString('nullOnDelete()', $migration);
 
         $indexView = (string) file_get_contents(resource_path('/views/'.GeneratorUtils::pluralKebabCase($model).'/index.blade.php'));
-        $this->assertStringContainsString('->links()', $indexView);
+        $this->assertStringContainsString("->links('pagination::bootstrap-5')", $indexView);
         $this->assertStringContainsString('name="search"', $indexView);
 
         $controller = (string) file_get_contents(app_path("/Http/Controllers/{$model}Controller.php"));

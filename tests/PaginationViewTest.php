@@ -279,10 +279,26 @@ PHP);
         $model = $this->generatePaginationModule();
         $index = (string) file_get_contents(resource_path('/views/'.$this->lastKebab.'/index.blade.php'));
 
-        $this->assertStringContainsString('Below is a list of all '.GeneratorUtils::cleanPluralLowerCase($model).'.', $index);
+        $this->assertStringContainsString('<!doctype html>', $index);
+        $this->assertStringNotContainsString("@extends('layouts.app')", $index);
+        $this->assertStringNotContainsString('<x-alert></x-alert>', $index);
+        $this->assertStringNotContainsString('Below is a list of all', $index);
         $this->assertStringNotContainsString('card-title', $index);
         $this->assertStringNotContainsString('Manage ', $index);
         $this->assertStringContainsString('<input type="search" name="search"', $index);
+    }
+
+    #[Test]
+    public function it_keeps_the_simple_index_free_of_the_full_layout_when_using_pagination(): void
+    {
+        $this->generatePaginationModule();
+        $index = (string) file_get_contents(resource_path('/views/'.$this->lastKebab.'/index.blade.php'));
+
+        $this->assertStringContainsString('bootstrap@5.3.3/dist/css/bootstrap.min.css', $index);
+        $this->assertStringContainsString('data-bs-theme="dark"', $index);
+        $this->assertStringNotContainsString('x-layouts.master', $index);
+        $this->assertStringNotContainsString("route(name: 'dashboard')", $index);
+        $this->assertStringContainsString("->links('pagination::bootstrap-5')", $index);
     }
 
     #[Test]

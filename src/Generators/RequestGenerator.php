@@ -236,7 +236,7 @@ class RequestGenerator
      */
     protected function buildEnumValidation(array $request, int $index): string
     {
-        if (isset($request['generate_enum']) && $request['generate_enum'] == 'on') {
+        if (GeneratorUtils::usesGeneratedEnum(request: $request, index: $index)) {
             $model = GeneratorUtils::setModelName($request['model'], 'default');
             $enumName = GeneratorUtils::singularPascalCase($model).GeneratorUtils::singularPascalCase(str($request['fields'][$index])->snake());
 

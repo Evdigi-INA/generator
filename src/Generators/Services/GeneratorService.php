@@ -598,7 +598,7 @@ class GeneratorService implements GeneratorServiceInterface
         $model = GeneratorUtils::setModelName($request['model'], 'default');
 
         foreach (($request['fields'] ?? []) as $i => $field) {
-            if ((($request['column_types'][$i] ?? null) !== 'enum') || trim((string) ($request['select_options'][$i] ?? '')) === '') {
+            if (! GeneratorUtils::usesGeneratedEnum($request, $i)) {
                 continue;
             }
 

@@ -1663,17 +1663,16 @@ uses(Tests\TestCase::class)->in('Feature');
         $this->assertStringNotContainsString('; $q->orWhere', $controller);
 
         $index = (string) file_get_contents($indexPath);
-        $this->assertStringContainsString("@extends('layouts.app')", $index);
-        $this->assertStringContainsString("@section('content')", $index);
-        $this->assertStringNotContainsString('x-layouts.master', $index);
-        $this->assertStringNotContainsString("route(name: 'dashboard')", $index);
-        $this->assertStringContainsString('<x-alert></x-alert>', $index);
+        $this->assertStringContainsString('<!doctype html>', $index);
+        $this->assertStringNotContainsString("@extends('layouts.app')", $index);
+        $this->assertStringNotContainsString('<x-alert></x-alert>', $index);
+        $this->assertStringContainsString("@if (session('success'))", $index);
         $this->assertStringContainsString('justify-content-between', $index);
         $this->assertStringContainsString('max-width: 320px', $index);
         $this->assertStringContainsString("@include('{$kebab}.include.action'", $index);
         $this->assertStringNotContainsString("<td>@include('{$kebab}.include.action'", $index);
         $this->assertStringContainsString('name="search"', $index);
-        $this->assertStringContainsString('->links()', $index);
+        $this->assertStringContainsString('->links(', $index);
         $this->assertStringContainsString(".import')", $index);
 
         $this->assertFileExists($importPath);
