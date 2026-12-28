@@ -590,10 +590,6 @@ class GeneratorService implements GeneratorServiceInterface
      */
     private function enumFiles(array $request): array
     {
-        if (! isset($request['generate_enum']) || $request['generate_enum'] != 'on') {
-            return [];
-        }
-
         $files = [];
         $model = GeneratorUtils::setModelName($request['model'], 'default');
 

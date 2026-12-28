@@ -490,7 +490,6 @@ class CommandTest extends TestCase
             'model' => $model,
             '--fields' => 'title:string,status:enum:draft|published',
             '--variant' => 'default',
-            '--enum' => true,
             '--save-preset' => $preset,
             '--no-interaction' => true,
         ])->assertSuccessful()
@@ -609,7 +608,6 @@ class CommandTest extends TestCase
             '--export' => true,
             '--export-format' => 'csv',
             '--import' => true,
-            '--enum' => true,
             '--no-interaction' => true,
         ])->assertSuccessful()
             ->assertExitCode(0);

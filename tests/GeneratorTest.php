@@ -1629,7 +1629,6 @@ uses(Tests\TestCase::class)->in('Feature');
             'default_values' => [null, null, null, null, null],
             'indexes' => ['index', null, null, 'fulltext', null],
             'generate_import' => 'on',
-            'generate_enum' => 'on',
             'index_type' => 'pagination',
         ]);
 

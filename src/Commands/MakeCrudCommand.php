@@ -23,7 +23,8 @@ class MakeCrudCommand extends Command
         {--export-format= : Export download extension: xlsx, xls, or csv (defaults to generator.export.extension)}
         {--import : Generate an Excel import action and route}
         {--index-type= : Index page type: datatables or pagination (web default variant)}
-        {--enum : Generate PHP backed enums for enum fields}
+        {--enum : Deprecated alias; PHP backed enums are generated for enum fields by default}
+        {--no-enum : Skip generating PHP backed enums for enum fields}
         {--on-delete= : Foreign key on-delete action: 1=cascade, 2=restrict, 3=null, 0=none (foreignId fields without their own modifier)}
         {--on-update= : Foreign key on-update action: 1=cascade, 2=restrict, 3=null, 0=none}
         {--dry-run : Print the files that would be generated without writing or migrating anything}
@@ -198,7 +199,7 @@ class MakeCrudCommand extends Command
             'generate_seeder' => $this->option('seeders') || $this->option('test-matrix') ? 'on' : null,
             'generate_export' => $this->option('export') || $this->option('test-matrix') ? 'on' : null,
             'generate_import' => $this->option('import') || $this->option('test-matrix') ? 'on' : null,
-            'generate_enum' => $this->option('enum') ? 'on' : null,
+            'generate_enum' => $this->option('no-enum') ? 'off' : 'on',
             'index_type' => $this->option('index-type') ?: null,
             'export_extension' => $this->option('export-format') ?: null,
         ], $this->withFieldDefaults($fields));

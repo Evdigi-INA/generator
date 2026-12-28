@@ -159,7 +159,6 @@
 
         // Check every available add-on so the full output is exercised.
         $('#generate-seeder:not(:disabled)').prop('checked', true)
-        $('#generate-enum:not(:disabled)').prop('checked', true)
         $('#generate-factory').prop('checked', true)
         $('#generate-export:not(:disabled)').prop('checked', true)
         $('#generate-import:not(:disabled)').prop('checked', true)

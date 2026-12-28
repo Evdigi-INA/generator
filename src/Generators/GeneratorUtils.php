@@ -470,7 +470,7 @@ class GeneratorUtils implements GeneratorUtilsInterface
      */
     public static function usesGeneratedEnum(array $request, int $index): bool
     {
-        return ($request['generate_enum'] ?? null) == 'on'
+        return ($request['generate_enum'] ?? 'on') !== 'off'
             && ($request['column_types'][$index] ?? null) === 'enum'
             && trim((string) ($request['select_options'][$index] ?? '')) !== '';
     }

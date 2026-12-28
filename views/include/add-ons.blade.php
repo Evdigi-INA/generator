@@ -3,17 +3,11 @@
     <p class="mb-2">{{ __(key: 'Add-ons') }}</p>
 
     <div class="row g-3">
-        {{-- Row 1: Seeder | Enum | Tests | Export --}}
+        {{-- Row 1: Seeder | Tests | Export | Factory --}}
         <div class="col-12 col-sm-6 col-lg-3">
             <div class="form-check mb-0">
                 <input type="checkbox" class="form-check-input" id="generate-seeder" name="generate_seeder">
                 <label class="form-check-label" for="generate-seeder">{{ __(key: 'Generate Seeder') }}</label>
-            </div>
-        </div>
-        <div class="col-12 col-sm-6 col-lg-3">
-            <div class="form-check mb-0">
-                <input type="checkbox" class="form-check-input" id="generate-enum" name="generate_enum" value="on">
-                <label class="form-check-label" for="generate-enum">{{ __(key: 'Generate Enum') }}</label>
             </div>
         </div>
         <div class="col-12 col-sm-6 col-lg-3">

@@ -329,7 +329,6 @@ return [
                 'select_options' => [null, 'draft|published', null],
                 'constrains' => [null, null, null],
                 'generate_export' => 'on',
-                'generate_enum' => 'on',
             ]);
 
             $contents = $this->readFile($path);
@@ -338,7 +337,7 @@ return [
             $this->assertStringContainsString('$row->status?->value,', $contents);
             // A json-cast column must be encoded, not written as an array.
             $this->assertStringContainsString('json_encode(value: $row->settings)', $contents);
-            // Without the enum flag the value stays a plain string.
+            // With enums explicitly disabled the value stays a plain string.
             @unlink($path);
 
             (new ExportExcelGenerator)->generate([
@@ -346,8 +345,10 @@ return [
                 'fields' => ['name', 'status'],
                 'column_types' => ['string', 'enum'],
                 'input_types' => ['text', 'select'],
+                'select_options' => [null, 'draft|published'],
                 'constrains' => [null, null],
                 'generate_export' => 'on',
+                'generate_enum' => 'off',
             ]);
 
             $contents = $this->readFile($path);
@@ -907,7 +908,6 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
                 'uniques' => [null],
                 'select_options' => [''],
                 'constrains' => [null],
-                'generate_enum' => 'on',
             ];
 
             (new ModelGenerator)->generate($request);
@@ -917,6 +917,64 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             $this->assertStringNotContainsString($model.'Status', $this->readFile($modelPath));
             $this->assertStringNotContainsString('Rule::enum', $this->readFile($storePath));
             $this->assertStringNotContainsString('Rule::enum', $this->readFile($updatePath));
+            $this->assertFileDoesNotExist($enumPath);
+        } finally {
+            @unlink($modelPath);
+            @unlink($storePath);
+            @unlink($updatePath);
+            @unlink($enumPath);
+
+            if (is_dir($requestDir)) {
+                @rmdir($requestDir);
+            }
+        }
+    }
+
+    #[Test]
+    public function it_generates_enums_by_default_and_skips_them_when_disabled(): void
+    {
+        $model = 'DefaultEnum'.random_int(100000, 999999);
+        $modelPath = app_path("Models/{$model}.php");
+        $storePath = app_path("Http/Requests/{$model}s/Store{$model}Request.php");
+        $updatePath = app_path("Http/Requests/{$model}s/Update{$model}Request.php");
+        $enumPath = app_path("Enums/{$model}Status.php");
+        $requestDir = app_path("Http/Requests/{$model}s");
+        @unlink($modelPath);
+        @unlink($enumPath);
+
+        try {
+            $request = [
+                'model' => $model,
+                'fields' => ['status'],
+                'column_types' => ['enum'],
+                'input_types' => ['select'],
+                'requireds' => ['yes'],
+                'uniques' => [null],
+                'select_options' => ['draft|published'],
+                'constrains' => [null],
+            ];
+
+            (new ModelGenerator)->generate($request);
+            (new RequestGenerator)->generate($request);
+            (new EnumGenerator)->generate($request);
+
+            $this->assertStringContainsString($model.'Status::class', $this->readFile($modelPath));
+            $this->assertStringContainsString('Rule::enum', $this->readFile($storePath));
+            $this->assertFileExists($enumPath);
+
+            @unlink($modelPath);
+            @unlink($storePath);
+            @unlink($updatePath);
+            @unlink($enumPath);
+
+            $disabled = array_merge($request, ['generate_enum' => 'off']);
+
+            (new ModelGenerator)->generate($disabled);
+            (new RequestGenerator)->generate($disabled);
+            (new EnumGenerator)->generate($disabled);
+
+            $this->assertStringNotContainsString($model.'Status', $this->readFile($modelPath));
+            $this->assertStringNotContainsString('Rule::enum', $this->readFile($storePath));
             $this->assertFileDoesNotExist($enumPath);
         } finally {
             @unlink($modelPath);

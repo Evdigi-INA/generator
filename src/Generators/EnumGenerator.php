@@ -9,10 +9,6 @@ class EnumGenerator
      */
     public function generate(array $request): void
     {
-        if (! isset($request['generate_enum']) || $request['generate_enum'] != 'on') {
-            return;
-        }
-
         $model = GeneratorUtils::setModelName($request['model'], 'default');
 
         foreach (($request['fields'] ?? []) as $i => $field) {
