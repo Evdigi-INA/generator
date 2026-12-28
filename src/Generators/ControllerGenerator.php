@@ -226,7 +226,7 @@ class ControllerGenerator
                      *
                      * $validated['password'] = bcrypt($request->password);
                      */
-                    $passwordFieldStore .= "\t\t\$validated['".str(string: $request['fields'][$i])->snake()."'] = bcrypt(\$request->".str(string: $request['fields'][$i])->snake().");\n";
+                    $passwordFieldStore .= "\t\t\$validated['".str(string: $request['fields'][$i])->snake()."'] = \$request->filled('".str(string: $request['fields'][$i])->snake()."') ? bcrypt(\$request->".str(string: $request['fields'][$i])->snake().") : null;\n";
 
                     $passwordFieldUpdate .= '
         if (!$request->'.str()->snake($request['fields'][$i]).") {

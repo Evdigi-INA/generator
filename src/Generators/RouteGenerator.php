@@ -21,7 +21,9 @@ class RouteGenerator
         $modelNameSingularPascalCase = GeneratorUtils::singularPascalCase($model);
         $modelNamePluralKebabCase = GeneratorUtils::pluralKebabCase($model);
 
-        $middleware = GeneratorUtils::isGenerateApi() || isset($request['is_simple_generator']) || GeneratorUtils::checkGeneratorVariant() == GeneratorVariant::SINGLE_FORM->value
+        $withAuth = (bool) ($request['with_auth'] ?? false);
+        $protectedByDefault = ! isset($request['is_simple_generator']) && GeneratorUtils::checkGeneratorVariant() != GeneratorVariant::SINGLE_FORM->value;
+        $middleware = GeneratorUtils::isGenerateApi() || (! $withAuth && ! $protectedByDefault)
             ? ''
             : "->middleware('auth')";
 
@@ -67,7 +69,7 @@ class RouteGenerator
             }
         }
 
-        if (isset($request['generate_import']) && $request['generate_import'] == 'on') {
+        if (isset($request['generate_import']) && $request['generate_import'] == 'on' && GeneratorUtils::checkGeneratorVariant() != GeneratorVariant::SINGLE_FORM->value) {
             $importRoute = "\nRoute::post('/import/$modelNamePluralKebabCase', [$controllerPath, 'import'])->name('$modelNamePluralKebabCase.import')$middleware;";
 
             if (! $this->routeExists(routeFile: $routeFile, route: $importRoute)) {

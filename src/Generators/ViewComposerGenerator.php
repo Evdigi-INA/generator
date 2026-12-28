@@ -31,10 +31,13 @@ class ViewComposerGenerator
                 throw new RuntimeException(message: "Unable to read {$path}.");
             }
 
+            $composedKeys = [];
+
             foreach ($request['column_types'] as $i => $dataType) {
                 if ($dataType == 'foreignId') {
                     // remove '/' or sub folders
                     $constrainModel = GeneratorUtils::setModelName(model: $request['constrains'][$i]);
+                    $relationKey = GeneratorUtils::pluralCamelCase(string: $constrainModel);
 
                     $relatedModelPath = GeneratorUtils::getModelLocation(model: $request['constrains'][$i]);
                     $table = GeneratorUtils::pluralSnakeCase(string: $constrainModel);
@@ -51,10 +54,15 @@ class ViewComposerGenerator
 
                     $viewPathKey = $viewPath != '' ? str_replace(search: '\\', replace: '.', subject: strtolower(string: $viewPath)).'.' : '';
 
-                    // Skip a relation that is already composed, so a second run does not duplicate it.
-                    if (str_contains($content, "'{$viewPathKey}".GeneratorUtils::pluralKebabCase(string: $model).".create'")) {
+                    // Skip a relation that is already composed, so a second run does not duplicate it
+                    // and two foreign keys to the same model do not emit the same key twice.
+                    if (in_array(needle: $relationKey, haystack: $composedKeys, strict: true)
+                        || (str_contains(haystack: $content, needle: "'{$viewPathKey}".GeneratorUtils::pluralKebabCase(string: $model).".create'")
+                            && str_contains(haystack: $content, needle: "key: '{$relationKey}'"))) {
                         continue;
                     }
+
+                    $composedKeys[] = $relationKey;
 
                     if ($i > 1) {
                         $template .= "\t\t";

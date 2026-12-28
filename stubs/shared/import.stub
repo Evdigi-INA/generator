@@ -5,6 +5,7 @@ namespace App\Imports{{namespaceLocation}};
 use {{modelPath}};
 {{additionalImports}}use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\Importable;
 use Maatwebsite\Excel\Concerns\ToModel;

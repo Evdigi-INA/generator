@@ -59,7 +59,7 @@ class SeederGenerator
      */
     private function factoryBody(string $modelNameSingularPascalCase): string
     {
-        return '        '.$modelNameSingularPascalCase.'::factory()->count(10)->create();';
+        return '        '.$modelNameSingularPascalCase.'::factory()->create();';
     }
 
     /**

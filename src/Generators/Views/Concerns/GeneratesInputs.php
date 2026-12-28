@@ -239,12 +239,12 @@ trait GeneratesInputs
      *
      * The input will be a hidden type and will have a default value.
      */
-    protected function generateHiddenInput(string $fieldSnakeCase, ?string $defaultValue): string
+    protected function generateHiddenInput(string $fieldSnakeCase, string $modelNameSingularCamelCase, ?string $defaultValue): string
     {
         return GeneratorUtils::replaceStub(
             replaces: [
                 'fieldSnakeCase' => $fieldSnakeCase,
-                'defaultValue' => $defaultValue,
+                'value' => '{{ '.$this->buildValueExpression(model: $modelNameSingularCamelCase, field: $fieldSnakeCase, defaultValue: $defaultValue).' }}',
             ],
             stubName: 'views/forms/hidden'
         );

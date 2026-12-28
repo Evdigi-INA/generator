@@ -59,7 +59,7 @@ class FactoryGenerator
             'url' => '$this->faker->url()',
             'tel' => '$this->faker->phoneNumber()',
             'datetime-local' => '$this->faker->dateTime()->format(\'Y-m-d\\TH:i\')',
-            'password' => '$this->faker->password(minLength: 8)',
+            'password' => 'bcrypt($this->faker->password(minLength: 8))',
             default => null,
         };
 

@@ -172,9 +172,10 @@ class ModelLocation
     }
 
     /**
-     * Code that fills a foreignId column in a factory or seeder: the related model's
-     * factory while it exists, otherwise an existing row of the related table, so the
-     * generated code never references a factory class that is not there.
+     * Code that fills a foreignId column in a factory or seeder: reuse an existing
+     * row of the related table first and fall back to its factory only when the
+     * table is empty, so seeding never duplicates parent records and generated code
+     * still never references a factory class that is not there.
      *
      * Null means the relation is unknown and the column must be filled by hand.
      */
@@ -200,7 +201,7 @@ class ModelLocation
         $factory = database_path(path: 'factories/'.($namespace !== '' ? self::toDirectorySeparators(path: $namespace).'/' : '').$class.'Factory.php');
 
         if (file_exists(filename: $factory)) {
-            return $model.'::factory()';
+            return $model.'::query()->inRandomOrder()->value(\'id\') ?? '.$model.'::factory()';
         }
 
         return $model.'::query()->inRandomOrder()->value(\'id\')';

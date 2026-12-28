@@ -8,6 +8,7 @@ use App\Models\{{ modelLocation }}{{ modelName }};
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 {{ uploadFileImport }}
+{{ extraImports }}
 
 {{ pestImports }}
 
@@ -33,3 +34,4 @@ it('can create a {{ modelSingularKebab }}', function () {
 });
 
 {{ validationTest }}
+{{ extraTests }}

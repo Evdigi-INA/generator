@@ -8,6 +8,7 @@ use App\Models\{{ modelLocation }}{{ modelName }};
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 {{ uploadFileImport }}
+{{ extraImports }}
 
 {{ pestImports }}
 
@@ -58,3 +59,5 @@ it('can delete a {{ modelSingularKebab }}', function () {
     $response->{{ destroyResponseAssertion }};
     {{ deleteAssertion }}(${{ modelSingularCamel }});
 });
+
+{{ extraTests }}

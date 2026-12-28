@@ -8,6 +8,7 @@ use App\Models\{{ modelLocation }}{{ modelName }};
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 {{ uploadFileImport }}
+{{ extraImports }}
 use Tests\TestCase;
 
 class {{ modelName }}Test extends TestCase
@@ -39,4 +40,5 @@ class {{ modelName }}Test extends TestCase
     }
 
 {{ validationTest }}
+{{ extraTests }}
 }

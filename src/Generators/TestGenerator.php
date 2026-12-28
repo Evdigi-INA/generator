@@ -35,6 +35,8 @@ class TestGenerator
         $usesFactory = $this->usesFactory($request);
         $singleForm = $this->isSingleForm();
         $isApi = GeneratorUtils::isGenerateApi();
+        $generateImport = ($request['generate_import'] ?? '') === 'on';
+        $hasImportTest = $generateImport && ! $singleForm;
 
         $content = GeneratorUtils::replaceStub(
             replaces: [
@@ -53,8 +55,10 @@ class TestGenerator
                 '{{ destroyResponseAssertion }}' => $isApi ? 'assertOk()' : "assertRedirect(route('{$pluralKebab}.index'))",
                 '{{ createModelStmt }}' => $this->createModelStmt($request, $singularCamel, $name, $usesFactory, $indent),
                 '{{ payloadStmt }}' => $this->payloadStmt($request, $name, $usesFactory, $indent),
-                '{{ uploadFileImport }}' => $hasFileFields ? 'use Illuminate\\Http\\UploadedFile;' : '',
+                '{{ uploadFileImport }}' => $hasFileFields || $hasImportTest ? 'use Illuminate\\Http\\UploadedFile;' : '',
+                '{{ extraImports }}' => $this->hasPasswordField($request) ? 'use Illuminate\\Support\\Facades\\Hash;' : '',
                 '{{ validationTest }}' => $this->validationTest($request, $allRequiredFields, $pluralKebab, $pest, $isApi),
+                '{{ extraTests }}' => $this->extraTests($request, $name, $pluralKebab, $pest, $singleForm, $isApi, $usesFactory),
                 '{{ deleteAssertion }}' => empty($request['soft_delete']) ? 'assertModelMissing' : 'assertSoftDeleted',
                 '{{ pestImports }}' => $pest ? $this->pestImports($singleForm, $request, $isApi) : '',
             ],
@@ -91,8 +95,9 @@ class TestGenerator
         ];
 
         if ($singleForm) {
-            $lines[] = 'use function Pest\Laravel\get;';
-            $lines[] = 'use function Pest\Laravel\post;';
+            $lines[] = 'use function Pest\Laravel\assertDatabaseHas;';
+            $lines[] = 'use function Pest\Laravel\get;'
+                ."\n".'use function Pest\Laravel\post;';
 
             if ($isApi) {
                 $lines[] = 'use function Pest\Laravel\postJson;';
@@ -399,7 +404,7 @@ class TestGenerator
             $extension = $firstMime !== '' ? $firstMime : 'pdf';
 
             return $forPayload
-                ? "UploadedFile::fake()->create('{$field}.{$extension}', 100, '".RequestGenerator::mimeTypeForExtension('{$extension}')."')"
+                ? "UploadedFile::fake()->create('{$field}.{$extension}', 100, '".RequestGenerator::mimeTypeForExtension($extension)."')"
                 : "'{$field}.{$extension}'";
         }
 
@@ -482,6 +487,158 @@ class TestGenerator
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * @param  array<string, mixed>  $request
+     */
+    private function hasPasswordField(array $request): bool
+    {
+        return $this->firstFieldIndexByInputType($request, 'password') !== null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $request
+     */
+    private function firstFieldIndexByInputType(array $request, string $inputType): ?int
+    {
+        foreach (array_keys($request['fields'] ?? []) as $index) {
+            if (($request['input_types'][$index] ?? '') === $inputType) {
+                return (int) $index;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Extra generated tests for the module's non-CRUD behavior: DataTables ajax,
+     * export/import endpoints, password hashing/hiding, and hidden field persistence.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function extraTests(array $request, string $name, string $pluralKebab, bool $pest, bool $singleForm, bool $isApi, bool $usesFactory): string
+    {
+        $indent = $pest ? 4 : 8;
+        $pad = str_repeat(' ', $indent);
+        $model = GeneratorUtils::setModelName($request['model'], 'default');
+        $singularCamel = GeneratorUtils::singularCamelCase($model);
+        $pluralSnake = GeneratorUtils::pluralSnakeCase($model);
+        $urlPrefix = $isApi ? 'api/' : '';
+        $requestCall = $pest ? '' : '$this->';
+        $blocks = [];
+
+        if (! $singleForm && ! $isApi) {
+            $body = $this->createModelStmt($request, $singularCamel, $name, $usesFactory, $indent)."\n\n"
+                .$pad."\$response = {$requestCall}get('/{$pluralKebab}', ['X-Requested-With' => 'XMLHttpRequest']);\n\n"
+                .$pad.'$response->assertOk()->assertJsonStructure([\'data\']);'."\n";
+
+            $blocks[] = $this->wrapTest(
+                pestName: 'returns '.$pluralKebab.' as datatables json',
+                phpName: 'test_it_returns_datatables_json',
+                body: $body,
+                pest: $pest,
+            );
+        }
+
+        if (($request['generate_export'] ?? '') === 'on') {
+            $extension = $request['export_extension'] ?? config('generator.export.extension', 'xlsx');
+            $extension = in_array($extension, ['csv', 'xls', 'xlsx'], true) ? $extension : 'xlsx';
+            $body = $this->createModelStmt($request, $singularCamel, $name, $usesFactory, $indent)."\n\n"
+                .$pad."\$response = {$requestCall}get(route('{$pluralKebab}.export'));\n\n"
+                .$pad."\$response->assertOk()->assertDownload('{$pluralKebab}.{$extension}');\n";
+
+            $blocks[] = $this->wrapTest(
+                pestName: 'downloads '.$pluralKebab.' export',
+                phpName: 'test_it_downloads_export',
+                body: $body,
+                pest: $pest,
+            );
+        }
+
+        if (($request['generate_import'] ?? '') === 'on' && ! $singleForm) {
+            $body = $pad."\$file = UploadedFile::fake()->createWithContent('{$pluralKebab}.csv', \"Header\\n\");\n"
+                .$pad."\$response = {$requestCall}post(route('{$pluralKebab}.import'), ['file' => \$file]);\n\n"
+                .$pad."\$response->assertRedirect();\n";
+
+            $blocks[] = $this->wrapTest(
+                pestName: 'imports '.$pluralKebab.' from a csv file',
+                phpName: 'test_it_imports_from_csv',
+                body: $body,
+                pest: $pest,
+            );
+        }
+
+        $passwordIndex = $this->firstFieldIndexByInputType($request, 'password');
+
+        if ($passwordIndex !== null) {
+            $field = $request['fields'][$passwordIndex];
+            $storeAssertion = $isApi ? 'assertCreated()' : "assertRedirect(route('{$pluralKebab}.index'))";
+            $payload = $this->payloadStmt($request, $name, $usesFactory, $indent);
+            $body = $payload."\n"
+                .$pad."\$payload['{$field}'] = 'password123';\n"
+                .$pad."\$payload['{$field}_confirmation'] = 'password123';\n\n"
+                .$pad."\$response = {$requestCall}post('/{$urlPrefix}{$pluralKebab}', \$payload);\n"
+                .$pad.'$response->'.$storeAssertion.";\n\n"
+                .$pad."\$model = {$name}::query()->latest('id')->first();\n\n";
+
+            if ($pest) {
+                $body .= $pad."expect(Hash::check('password123', \$model->{$field}))->toBeTrue();\n"
+                    .$pad."expect(\$model->toArray())->not->toHaveKey('{$field}');\n";
+            } else {
+                $body .= $pad."\$this->assertTrue(Hash::check('password123', \$model->{$field}));\n"
+                    .$pad."\$this->assertArrayNotHasKey('{$field}', \$model->toArray());\n";
+            }
+
+            $blocks[] = $this->wrapTest(
+                pestName: 'hashes the password and hides it from serialization',
+                phpName: 'test_it_hashes_and_hides_password',
+                body: $body,
+                pest: $pest,
+            );
+        }
+
+        $hiddenIndex = $this->firstFieldIndexByInputType($request, 'hidden');
+
+        if ($hiddenIndex !== null) {
+            $field = $request['fields'][$hiddenIndex];
+            $storeAssertion = $isApi ? 'assertCreated()' : "assertRedirect(route('{$pluralKebab}.index'))";
+            $payload = $this->payloadStmt($request, $name, $usesFactory, $indent);
+            $body = $payload."\n"
+                .$pad.'$hiddenValue = '.$this->fieldValue($request, $hiddenIndex, true).";\n"
+                .$pad."\$payload['{$field}'] = \$hiddenValue;\n\n"
+                .$pad."\$response = {$requestCall}post('/{$urlPrefix}{$pluralKebab}', \$payload);\n"
+                .$pad.'$response->'.$storeAssertion.";\n\n"
+                .$pad."\$model = {$name}::query()->latest('id')->first();\n\n"
+                .$pad.($pest ? '' : '$this->')."assertDatabaseHas('{$pluralSnake}', [\n"
+                .$pad."    'id' => \$model->id,\n"
+                .$pad."    '{$field}' => \$hiddenValue,\n"
+                .$pad."]);\n";
+
+            if (! $singleForm && ! $isApi) {
+                $body .= "\n".$pad."{$requestCall}get('/{$pluralKebab}/'.\$model->id.'/edit')\n"
+                    .$pad."    ->assertOk()\n"
+                    .$pad."    ->assertSee('name=\"{$field}\"', escape: false);\n";
+            }
+
+            $blocks[] = $this->wrapTest(
+                pestName: 'persists hidden fields and renders them in the edit form',
+                phpName: 'test_it_persists_and_renders_hidden_fields',
+                body: $body,
+                pest: $pest,
+            );
+        }
+
+        return implode("\n", $blocks);
+    }
+
+    private function wrapTest(string $pestName, string $phpName, string $body, bool $pest): string
+    {
+        if ($pest) {
+            return "it('{$pestName}', function () {\n{$body}});\n";
+        }
+
+        return "    public function {$phpName}(): void\n    {\n{$body}    }\n";
     }
 
     /**

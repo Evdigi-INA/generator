@@ -13,48 +13,31 @@ class ImportExcelGenerator
             $path = GeneratorUtils::getModelLocation(model: $request['model']);
             $modelNameSingularPascalCase = GeneratorUtils::singularPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default'));
 
-            $fields = '';
-            $rules = '';
+            $fields = [];
+            $rules = [];
             $prepareForValidation = '';
-            $totalFields = count($request['fields']);
+            $model = GeneratorUtils::setModelName(model: $request['model'], style: 'default');
 
             foreach ($request['fields'] as $i => $field) {
-                $snake = str(string: $field)->snake();
+                $snake = (string) str(string: $field)->snake();
+
+                if (($request['input_types'][$i] ?? '') === 'password') {
+                    continue;
+                }
 
                 if (in_array(needle: $request['column_types'][$i] ?? '', haystack: ['file'], strict: true) || ($request['input_types'][$i] ?? '') == 'file') {
-                    $fields .= "'{$snake}' => isset(\$row['{$snake}']) && filled(\$row['{$snake}']) ? basename(parse_url((string) \$row['{$snake}'], PHP_URL_PATH) ?? (string) \$row['{$snake}']) : 'placeholder.png'";
-
-                    if ($i + 1 < $totalFields) {
-                        $fields .= ",\n            ";
-                    }
+                    $fields[] = "'{$snake}' => isset(\$row['{$snake}']) && filled(\$row['{$snake}']) ? basename(parse_url((string) \$row['{$snake}'], PHP_URL_PATH) ?? (string) \$row['{$snake}']) : null";
 
                     continue;
                 }
 
-                $fields .= "'{$snake}' => \$row['{$snake}'] ?? null";
-
-                if ($i + 1 < $totalFields) {
-                    $fields .= ",\n            ";
-                }
-
-                $requiredRule = ($request['requireds'][$i] ?? null) == 'yes' ? 'required' : 'nullable';
-                $rules .= "'{$snake}' => '{$requiredRule}'";
-
-                // Mirror the migration/Request unique constraint (email inputs are
-                // always unique) so duplicates fail per-row validation with a
-                // "Row X, column Y" message instead of a raw SQLSTATE error.
-                if (($request['input_types'][$i] ?? '') === 'email' || ! empty($request['uniques'][$i])) {
-                    $table = GeneratorUtils::pluralSnakeCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default'));
-                    $rules .= ",
-            '{$snake}' => 'unique:{$table},{$snake}'";
-                }
-
-                if ($i + 1 < $totalFields) {
-                    $rules .= ",\n            ";
-                }
-
-                $prepareForValidation .= $this->prepareForValidationLine(request: $request, index: $i, snake: (string) $snake);
+                $fields[] = "'{$snake}' => \$row['{$snake}'] ?? null";
+                $rules[] = "'{$snake}' => [".$this->buildRules(request: $request, index: $i, snake: $snake, model: $model).'],';
+                $prepareForValidation .= $this->prepareForValidationLine(request: $request, index: $i, snake: $snake);
             }
+
+            $fields = implode(",\n            ", $fields);
+            $rules = implode("\n            ", $rules);
 
             $template = GeneratorUtils::replaceStub(stubName: 'import', replaces: [
                 'modelPath' => 'App\\Models\\'.($path ? $path.'\\' : '').$modelNameSingularPascalCase,
@@ -72,6 +55,94 @@ class ImportExcelGenerator
 
             file_put_contents(filename: app_path(path: $importFolder.'/'.GeneratorUtils::pluralPascalCase(string: GeneratorUtils::setModelName(model: $request['model'], style: 'default')).'Import.php'), data: $template);
         }
+    }
+
+    /**
+     * Build a single validation rule array body for an imported row field.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    protected function buildRules(array $request, int $index, string $snake, string $model): string
+    {
+        $rules = [($request['requireds'][$index] ?? null) == 'yes' ? "'required'" : "'nullable'"];
+        $input = $request['input_types'][$index] ?? '';
+        $column = $request['column_types'][$index] ?? 'string';
+        $table = GeneratorUtils::pluralSnakeCase(string: $model);
+
+        $rules = array_merge($rules, match ($input) {
+            'url' => ["'url'"],
+            'email' => ["'email'"],
+            'date' => ["'date_format:Y-m-d'"],
+            'month' => ["'date_format:Y-m'"],
+            'time' => ["'date_format:H:i:s'"],
+            'datetime-local' => ["'date_format:Y-m-d H:i:s'"],
+            'week' => ["'string'"],
+            'text', 'textarea' => ["'string'"],
+            'number', 'range' => ["'numeric'"],
+            default => [],
+        });
+
+        $rules = array_merge($rules, match ($column) {
+            'enum' => [$this->enumRule(request: $request, index: $index, model: $model, snake: $snake)],
+            'uuid' => ["'uuid'"],
+            'json' => ["'array'"],
+            'unsignedInteger', 'unsignedBigInteger' => ["'numeric'"],
+            'boolean' => ["'boolean'"],
+            'year' => ["'numeric'", "'date_format:Y'"],
+            'foreignId' => [$this->foreignKeyRule(request: $request, index: $index)],
+            default => [],
+        });
+
+        $min = $request['min_lengths'][$index] ?? 0;
+        $max = $request['max_lengths'][$index] ?? 0;
+
+        if ($input === 'range' && $max) {
+            $rules[] = "'between:{$min},{$max}'";
+        } elseif (in_array($column, ['string', 'text', 'char', 'varchar', 'tinytext', 'mediumtext', 'longtext'], true) && $min && $max) {
+            $rules[] = "'min:{$min}'";
+            $rules[] = "'max:{$max}'";
+        }
+
+        if ($input === 'email' || ! empty($request['uniques'][$index])) {
+            $rules[] = "Rule::unique('{$table}', '{$snake}')";
+        }
+
+        return implode(', ', array_unique($rules));
+    }
+
+    /**
+     * Enum validation rule matching the generated enum when present.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function enumRule(array $request, int $index, string $model, string $snake): string
+    {
+        if (GeneratorUtils::usesGeneratedEnum(request: $request, index: $index)) {
+            $enumName = GeneratorUtils::singularPascalCase($model).GeneratorUtils::singularPascalCase($snake);
+
+            return "Rule::enum(\\App\\Enums\\{$enumName}::class)";
+        }
+
+        $options = array_map(
+            static fn (string $option): string => var_export($option, true),
+            explode('|', (string) ($request['select_options'][$index] ?? '')),
+        );
+
+        return 'Rule::in(['.implode(', ', $options).'])';
+    }
+
+    /**
+     * Existing related row rule for a foreign key import column.
+     *
+     * @param  array<string, mixed>  $request
+     */
+    private function foreignKeyRule(array $request, int $index): string
+    {
+        $constrain = (string) ($request['constrains'][$index] ?? '');
+        $table = GeneratorUtils::relatedTableName(constrain: $constrain)
+            ?? GeneratorUtils::pluralSnakeCase(string: GeneratorUtils::setModelName(model: $constrain));
+
+        return "Rule::exists('{$table}', 'id')";
     }
 
     /**

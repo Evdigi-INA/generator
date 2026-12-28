@@ -1,1 +1,1 @@
-<input type="hidden" name="{{fieldSnakeCase}}" value="{{defaultValue}}">
+<input type="hidden" name="{{fieldSnakeCase}}" value="{{value}}">

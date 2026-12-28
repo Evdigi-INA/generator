@@ -742,9 +742,10 @@ return [
             $this->assertStringContainsString('generator.format.datetime', $import);
             $this->assertStringContainsString('json_decode', $import);
             $this->assertStringContainsString('array_key_exists', $import);
-            $this->assertStringContainsString('placeholder.png', $import);
-            $this->assertStringContainsString("'email' => 'required'", $import);
-            $this->assertStringContainsString("'email' => 'unique:", $import);
+            $this->assertStringNotContainsString('placeholder.png', $import);
+            $this->assertStringContainsString("'email' => ['required', 'email', Rule::unique(", $import);
+            $this->assertStringContainsString('Rule::exists(', $import);
+            $this->assertStringContainsString("'photo' => isset(", $import);
             $this->assertStringNotContainsString("'photo' => 'required'", $import);
             $this->assertStringNotContainsString("'photo' => 'nullable'", $import);
 
@@ -870,7 +871,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             (new ViewComposerGenerator)->generate($request);
 
             $factory = $this->readFile(base_path('database/factories/SubComposerItemFactory.php'));
-            $this->assertStringContainsString("'sub_composer_category_id' => \App\Models\Admin\SubComposerCategory::factory()", $factory);
+            $this->assertStringContainsString("'sub_composer_category_id' => \App\Models\Admin\SubComposerCategory::query()->inRandomOrder()->value('id') ?? \App\Models\Admin\SubComposerCategory::factory()", $factory);
 
             $provider = $this->readFile(app_path('Providers/ViewComposerServiceProvider.php'));
             $this->assertStringContainsString('\App\Models\Admin\SubComposerCategory::select', $provider);
@@ -1098,8 +1099,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             (new FactoryGenerator)->generate($request);
 
             $factory = $this->readFile($factoryPath);
-            $this->assertStringContainsString("'department_id' => \\App\\Models\\Department::factory()", $factory);
-            $this->assertStringNotContainsString('inRandomOrder', $factory);
+            $this->assertStringContainsString("'department_id' => \\App\\Models\\Department::query()->inRandomOrder()->value('id') ?? \\App\\Models\\Department::factory()", $factory);
         } finally {
             @unlink($factoryPath);
             @unlink($relatedFactory);
@@ -1136,7 +1136,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             (new SeederGenerator)->generate($request);
 
             $seeder = $this->readFile($seederPath);
-            $this->assertStringContainsString("'department_id' => \\App\\Models\\Department::factory()", $seeder);
+            $this->assertStringContainsString("'department_id' => \\App\\Models\\Department::query()->inRandomOrder()->value('id') ?? \\App\\Models\\Department::factory()", $seeder);
         } finally {
             @unlink($relatedFactory);
             @unlink($seederPath);
@@ -1181,8 +1181,8 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             (new FactoryGenerator)->generate($request);
             (new SeederGenerator)->generate($seederRequest);
 
-            $this->assertStringContainsString("'product_id' => \\App\\Models\\Master\\Product::factory()", $this->readFile($factoryPath));
-            $this->assertStringContainsString("'product_id' => \\App\\Models\\Master\\Product::factory()", $this->readFile($seederPath));
+            $this->assertStringContainsString("'product_id' => \\App\\Models\\Master\\Product::query()->inRandomOrder()->value('id') ?? \\App\\Models\\Master\\Product::factory()", $this->readFile($factoryPath));
+            $this->assertStringContainsString("'product_id' => \\App\\Models\\Master\\Product::query()->inRandomOrder()->value('id') ?? \\App\\Models\\Master\\Product::factory()", $this->readFile($seederPath));
 
             // Laravel resolves App\Models\Master\Product to Database\Factories\Master\ProductFactory.
             // Proved here by the generated factory's namespace/class, which is exactly the target
@@ -1343,7 +1343,7 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             (new SeederGenerator)->generate($request);
 
             $contents = $this->readFile($path);
-            $this->assertStringContainsString('Widget::factory()->count(10)->create();', $contents);
+            $this->assertStringContainsString('Widget::factory()->create();', $contents);
             $this->assertStringNotContainsString('foreach ($', $contents);
             $this->assertStringNotContainsString('Widget::create(', $contents);
         } finally {
@@ -2172,6 +2172,112 @@ class SubComposerCategory extends \Illuminate\Database\Eloquent\Model
             $this->assertStringNotContainsString('->createdBy ? ', $show);
         } finally {
             @unlink($indexFile);
+            @unlink($showFile);
+            @rmdir(resource_path("views/$plural/include"));
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
+
+    #[Test]
+    public function it_never_exports_imports_or_stores_a_plain_password_and_exports_foreign_keys_as_ids(): void
+    {
+        $name = 'SecretItem'.random_int(10000, 99999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $controllerPath = app_path("Http/Controllers/{$name}Controller.php");
+        $factoryPath = base_path("database/factories/{$name}Factory.php");
+        $importPath = app_path('Imports/'.GeneratorUtils::pluralPascalCase(string: $name).'Import.php');
+        $exportPath = app_path('Exports/'.GeneratorUtils::pluralPascalCase(string: $name).'Export.php');
+
+        $request = [
+            'model' => str($name)->snake()->toString(),
+            'generate_variant' => 'default',
+            'fields' => ['secret', 'email', 'owner_id'],
+            'column_types' => ['string', 'string', 'foreignId'],
+            'input_types' => ['password', 'email', 'select'],
+            'constrains' => [null, null, 'User'],
+            'requireds' => ['yes', 'yes', 'yes'],
+            'uniques' => [null, 'on', null],
+            'select_options' => [null, null, null],
+            'min_lengths' => [8, null, null],
+            'max_lengths' => [null, null, null],
+            'default_values' => [null, null, null],
+            'generate_export' => 'on',
+            'generate_import' => 'on',
+            'generate_factory' => true,
+        ];
+
+        try {
+            (new ControllerGenerator)->generate($request);
+            (new FactoryGenerator)->generate($request);
+            (new ImportExcelGenerator)->generate($request);
+            (new ExportExcelGenerator)->generate($request);
+
+            $controller = $this->readFile($controllerPath);
+            $factory = $this->readFile($factoryPath);
+            $import = $this->readFile($importPath);
+            $export = $this->readFile($exportPath);
+
+            $this->assertStringContainsString("\$request->filled('secret') ? bcrypt(\$request->secret) : null", $controller);
+            $this->assertStringContainsString("'secret' => bcrypt(\$this->faker", $factory);
+            $this->assertStringContainsString('use Illuminate\\Validation\\Rule;', $import);
+            $this->assertStringNotContainsString("'secret' =>", $import);
+            $this->assertStringContainsString("'email' => ['required', 'email', Rule::unique(", $import);
+            $this->assertSame(1, substr_count($import, 'Rule::unique('));
+            $this->assertStringContainsString("Rule::exists('users', 'id')", $import);
+            $this->assertStringNotContainsString('placeholder.png', $import);
+            $this->assertStringNotContainsString('$row->secret', $export);
+            $this->assertStringContainsString('$row->owner_id,', $export);
+            $this->assertStringNotContainsString('$row->owner?->name', $export);
+        } finally {
+            @unlink($controllerPath);
+            @unlink($factoryPath);
+            @unlink($importPath);
+            @unlink($exportPath);
+            @unlink(app_path("Http/Requests/{$plural}/Store{$name}Request.php"));
+            @unlink(app_path("Http/Requests/{$plural}/Update{$name}Request.php"));
+            @rmdir(app_path("Http/Requests/{$plural}"));
+        }
+    }
+
+    #[Test]
+    public function it_generates_hidden_values_fixed_show_titles_and_a_single_select_class(): void
+    {
+        $name = 'HiddenSecret'.random_int(10000, 99999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $formFile = resource_path("views/$plural/include/form.blade.php");
+        $showFile = resource_path("views/$plural/show.blade.php");
+        $modelCamel = GeneratorUtils::singularCamelCase(string: str($name)->snake()->toString());
+
+        $request = [
+            'model' => str($name)->snake()->toString(),
+            'is_simple_generator' => true,
+            'fields' => ['token', 'status', 'document'],
+            'column_types' => ['string', 'enum', 'file'],
+            'input_types' => ['hidden', 'select', 'file'],
+            'requireds' => ['no', 'no', 'no'],
+            'select_options' => [null, 'a|b', null],
+            'constrains' => [null, null, null],
+            'min_lengths' => [null, null, null],
+            'max_lengths' => [null, null, null],
+            'default_values' => [null, null, null],
+        ];
+
+        try {
+            (new FormViewGenerator)->generate($request);
+            (new ShowViewGenerator)->generate($request);
+
+            $form = $this->readFile($formFile);
+            $show = $this->readFile($showFile);
+
+            $this->assertStringContainsString("value=\"{{ old(key: 'token', default: \${$modelCamel}?->token ?? '') }}\"", $form);
+            $this->assertStringNotContainsString('id="status" class="form-control"', $form);
+            $this->assertStringContainsString('class="form-select', $form);
+            $this->assertStringContainsString("default: 'Laravel') }}</title>", $show);
+            $this->assertStringNotContainsString('}}}</title>', $show);
+            $this->assertStringContainsString("getRawOriginal('document')", $show);
+            $this->assertStringNotContainsString('@isset(', $show);
+        } finally {
+            @unlink($formFile);
             @unlink($showFile);
             @rmdir(resource_path("views/$plural/include"));
             @rmdir(resource_path("views/$plural"));

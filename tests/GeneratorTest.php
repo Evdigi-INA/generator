@@ -1125,6 +1125,113 @@ use Illuminate\Support\Facades\Route;
     }
 
     #[Test]
+    public function it_writes_extra_tests_for_ajax_export_import_password_and_hidden_fields(): void
+    {
+        $name = 'ExtraTests'.$this->generateRandomString();
+        $path = base_path('tests/Feature/'.$name.'Test.php');
+        $kebab = GeneratorUtils::pluralKebabCase(str($name)->snake()->toString());
+        $pestMarker = base_path('tests/Pest.php');
+        $hadPest = file_exists($pestMarker);
+        $pestContents = $hadPest ? $this->readFile($pestMarker) : null;
+
+        try {
+            if ($hadPest) {
+                @unlink($pestMarker);
+            }
+
+            (new TestGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'generate_tests' => true,
+                'generate_factory' => 'on',
+                'generate_export' => 'on',
+                'generate_import' => 'on',
+                'export_extension' => 'csv',
+                'fields' => ['title', 'secret', 'token_hidden'],
+                'column_types' => ['string', 'string', 'string'],
+                'input_types' => ['text', 'password', 'hidden'],
+                'requireds' => ['yes', 'yes', 'yes'],
+                'uniques' => [null, null, null],
+                'select_options' => [null, null, null],
+                'constrains' => [null, null, null],
+            ]);
+
+            $contents = $this->readFile($path);
+
+            $this->assertStringContainsString('test_it_returns_datatables_json', $contents);
+            $this->assertStringContainsString("'X-Requested-With' => 'XMLHttpRequest'", $contents);
+            $this->assertStringContainsString('test_it_downloads_export', $contents);
+            $this->assertStringContainsString("assertDownload('{$kebab}.csv')", $contents);
+            $this->assertStringContainsString('test_it_imports_from_csv', $contents);
+            $this->assertStringContainsString('use Illuminate\\Http\\UploadedFile;', $contents);
+            $this->assertStringContainsString('use Illuminate\\Support\\Facades\\Hash;', $contents);
+            $this->assertStringContainsString('test_it_hashes_and_hides_password', $contents);
+            $this->assertStringContainsString("Hash::check('password123'", $contents);
+            $this->assertStringContainsString('test_it_persists_and_renders_hidden_fields', $contents);
+        } finally {
+            @unlink($path);
+
+            if ($hadPest) {
+                file_put_contents($pestMarker, $pestContents);
+            }
+        }
+    }
+
+    #[Test]
+    public function it_does_not_generate_ajax_or_import_tests_for_the_single_form_variant(): void
+    {
+        $name = 'SingleExtra'.$this->generateRandomString();
+        $path = base_path('tests/Feature/'.$name.'Test.php');
+        $pestMarker = base_path('tests/Pest.php');
+        $hadPest = file_exists($pestMarker);
+        $pestContents = $hadPest ? $this->readFile($pestMarker) : null;
+        $routeFile = base_path('routes/web.php');
+        $routes = $this->readFile($routeFile);
+        request()->merge(['generate_variant' => 'single-form']);
+
+        try {
+            if ($hadPest) {
+                @unlink($pestMarker);
+            }
+
+            (new TestGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'generate_tests' => true,
+                'generate_factory' => 'on',
+                'generate_export' => 'on',
+                'generate_import' => 'on',
+                'fields' => ['title'],
+                'column_types' => ['string'],
+                'input_types' => ['text'],
+                'requireds' => ['yes'],
+                'uniques' => [null],
+                'select_options' => [null],
+                'constrains' => [null],
+            ]);
+
+            $contents = $this->readFile($path);
+            $this->assertStringContainsString('test_it_downloads_export', $contents);
+            $this->assertStringNotContainsString('test_it_returns_datatables_json', $contents);
+            $this->assertStringNotContainsString('test_it_imports_from_csv', $contents);
+
+            (new RouteGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'generate_import' => 'on',
+                'is_simple_generator' => 1,
+            ]);
+
+            $this->assertStringNotContainsString('.import', $this->readFile($routeFile));
+        } finally {
+            @unlink($path);
+            file_put_contents($routeFile, $routes);
+            request()->merge(['generate_variant' => 'default']);
+
+            if ($hadPest) {
+                file_put_contents($pestMarker, $pestContents);
+            }
+        }
+    }
+
+    #[Test]
     public function it_writes_a_test_that_matches_the_generated_validation(): void
     {
         $name = 'Generated'.$this->generateRandomString();

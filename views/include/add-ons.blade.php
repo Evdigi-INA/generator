@@ -45,6 +45,12 @@
             </div>
         </div>
         <div class="col-12 col-sm-6 col-lg-3">
+            <div class="form-check mb-0">
+                <input type="checkbox" class="form-check-input" id="with_auth" name="with_auth" value="1">
+                <label class="form-check-label" for="with_auth">{{ __(key: 'Protect Routes with Auth') }}</label>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
             <div class="form-check mb-0"
                 @if (!class_exists(class: \Maatwebsite\Excel\ExcelServiceProvider::class)) data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Install 'composer require maatwebsite/excel' to enable this feature" @endif>
                 <input type="checkbox" class="form-check-input" id="generate-import" name="generate_import"

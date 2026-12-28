@@ -258,7 +258,7 @@ class FormViewGenerator
             'textarea' => $this->generateTextareaInput(field: $field, modelNameSingularCamelCase: $modelNameSingularCamelCase, required: $request['requireds'][$index], defaultValue: $request['default_values'][$index]),
             'file' => $this->generateFileInput(request: $request, index: $index, field: $field, modelNameSingularCamelCase: $modelNameSingularCamelCase, required: $request['requireds'][$index], defaultValue: $request['default_values'][$index]),
             'range' => $this->generateRangeInput(field: $field, required: $request['requireds'][$index], min: $request['min_lengths'][$index], max: $request['max_lengths'][$index], step: $request['steps'][$index], defaultValue: $request['default_values'][$index]),
-            'hidden' => $this->generateHiddenInput(fieldSnakeCase: $fieldSnakeCase, defaultValue: $request['default_values'][$index]),
+            'hidden' => $this->generateHiddenInput(fieldSnakeCase: $fieldSnakeCase, modelNameSingularCamelCase: $modelNameSingularCamelCase, defaultValue: $request['default_values'][$index]),
             'password' => $this->generatePasswordInput(field: $field, modelNameSingularCamelCase: $modelNameSingularCamelCase, required: $request['requireds'][$index]),
             default => $this->setInputTypeTemplate(
                 field: $field,
