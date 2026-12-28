@@ -19,6 +19,7 @@ class PublishStubsCommand extends Command
     {
         $copied = 0;
         $skipped = 0;
+        $stubFiles = [];
 
         foreach (GeneratorUtils::publishableStubRoots() as $root) {
             $sourceBase = __DIR__.'/../../stubs/'.$root;
@@ -35,18 +36,46 @@ class PublishStubsCommand extends Command
 
                 $relative = Str::after(str_replace('\\', '/', $file->getPathname()), str_replace('\\', '/', $sourceBase).'/');
                 $destination = $destinationBase.'/'.str_replace('\\', '/', $relative);
+                $stubFiles[] = [
+                    'source' => $file->getPathname(),
+                    'destination' => $destination,
+                    'relative' => $relative,
+                ];
+            }
+        }
 
-                if (File::exists($destination) && ! $this->option('force')) {
+        $messages = [];
+
+        if ($stubFiles !== []) {
+            $bar = $this->output->createProgressBar(max: count($stubFiles));
+            $bar->setFormat(format: ' %current%/%max% [%bar%] %percent:3s%% %message%');
+            $bar->setMessage(message: 'Publishing stubs...');
+            $bar->start();
+
+            foreach ($stubFiles as $stubFile) {
+                $bar->setMessage(message: 'Publishing '.$stubFile['relative']);
+
+                if (File::exists($stubFile['destination']) && ! $this->option('force')) {
                     $skipped++;
-                    $this->line("SKIPPED {$destination}");
+                    $messages[] = "SKIPPED {$stubFile['destination']}";
+                    $bar->advance();
 
                     continue;
                 }
 
-                File::ensureDirectoryExists(dirname($destination));
-                File::copy($file->getPathname(), $destination);
+                File::ensureDirectoryExists(dirname($stubFile['destination']));
+                File::copy($stubFile['source'], $stubFile['destination']);
                 $copied++;
-                $this->line("COPIED {$destination}");
+                $messages[] = "COPIED {$stubFile['destination']}";
+                $bar->advance();
+            }
+
+            $bar->setMessage(message: 'Complete!');
+            $bar->finish();
+            $this->newLine();
+
+            foreach ($messages as $message) {
+                $this->line($message);
             }
         }
 

@@ -49,7 +49,7 @@ class GeneratorService implements GeneratorServiceInterface
      *
      * @param  array<string, mixed>  $request
      */
-    public function generate(array $request): void
+    public function generate(array $request, ?callable $onProgress = null): void
     {
         $this->warnings = [];
 
@@ -75,41 +75,63 @@ class GeneratorService implements GeneratorServiceInterface
         $sharedFiles = $rollback->snapshotSharedFiles();
         $permissionsBefore = $rollback->snapshotPermissionNames();
 
+        $progressLabels = $this->generationStepLabels($request);
+        $emitProgress = static function () use (&$progressLabels, $onProgress): void {
+            $label = array_shift($progressLabels);
+
+            if ($onProgress !== null && $label !== null) {
+                $onProgress($label);
+            }
+        };
+
         try {
+            $emitProgress();
             $permissionIds = (new PermissionGenerator)->generate($request);
+            $emitProgress();
             (new ModelGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('model', $request));
 
+            $emitProgress();
             $migrationPath = (new MigrationGenerator)->generate($request);
             $createdFiles[] = $migrationPath;
 
+            $emitProgress();
             (new ControllerGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('controller', $request));
 
+            $emitProgress();
             (new RequestGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('request', $request));
 
             // blade template
             if (($request['generate_variant'] ?? '') !== 'api') {
                 // for single form
+                $emitProgress();
                 (new CreateViewGenerator)->generate($request);
                 $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('view-create', $request));
+                $emitProgress();
                 (new FormViewGenerator)->generate($request);
                 $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('view-form', $request));
 
                 // for full CRUD
                 if ($request['generate_variant'] === GeneratorVariant::DEFAULT->value) {
+                    $emitProgress();
                     (new IndexViewGenerator)->generate($request);
                     $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('view-index', $request));
+                    $emitProgress();
                     (new ShowViewGenerator)->generate($request);
                     $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('view-show', $request));
+                    $emitProgress();
                     (new EditViewGenerator)->generate($request);
                     $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('view-edit', $request));
+                    $emitProgress();
                     (new ActionViewGenerator)->generate($request);
                     $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('view-action', $request));
                 }
 
+                $emitProgress();
                 (new MenuGenerator)->generate($request);
+                $emitProgress();
                 (new ViewComposerGenerator)->generate($request);
             }
 
@@ -119,35 +141,47 @@ class GeneratorService implements GeneratorServiceInterface
                 $routeBackup = $routeContents === false ? null : $routeContents;
             }
 
+            $emitProgress();
             (new RouteGenerator)->generate($request);
+            $emitProgress();
             (new SeederGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('seeder', $request));
+            $emitProgress();
             (new FactoryGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('factory', $request));
+            $emitProgress();
             (new ResourceApiGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('resource', $request));
 
             if ((($request['generate_variant'] ?? '') !== 'api') && empty($request['is_simple_generator'])) {
+                $emitProgress();
                 $this->checkSidebarType();
             }
 
+            $emitProgress();
             (new ExportExcelGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('export', $request));
+            $emitProgress();
             (new ImportExcelGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('import', $request));
+            $emitProgress();
             (new EnumGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('enum', $request));
+            $emitProgress();
             (new TestGenerator)->generate($request);
             $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('test', $request));
 
+            $emitProgress();
             $this->runMigration($migrationPath);
 
+            $emitProgress();
             $unformatted = (new PintFormatter)->format($createdFiles);
 
             if ($unformatted !== []) {
                 Log::warning('Generator pint: could not format '.implode(', ', $unformatted));
             }
 
+            $emitProgress();
             $manifestPath = $rollback->writeGenerateManifest($request, $createdFiles, $migrationPath, $routeFile, $routeBackup, $sharedFiles, $permissionsBefore, $permissionIds);
 
             if ($manifestPath !== null) {
@@ -176,6 +210,59 @@ class GeneratorService implements GeneratorServiceInterface
                 previous: $e,
             );
         }
+    }
+
+    /**
+     * Labels for each major generation step, in execution order.
+     *
+     * @param  array<string, mixed>  $request
+     * @return array<int, string>
+     */
+    public function generationStepLabels(array $request): array
+    {
+        $variant = $request['generate_variant'] ?? 'default';
+
+        $labels = [
+            'Generating permissions',
+            'Generating model',
+            'Generating migration',
+            'Generating controller',
+            'Generating request',
+        ];
+
+        if ($variant !== 'api') {
+            $labels[] = 'Generating create view';
+            $labels[] = 'Generating form view';
+
+            if ($variant === GeneratorVariant::DEFAULT->value) {
+                $labels[] = 'Generating index view';
+                $labels[] = 'Generating show view';
+                $labels[] = 'Generating edit view';
+                $labels[] = 'Generating action view';
+            }
+
+            $labels[] = 'Updating menu';
+            $labels[] = 'Updating view composers';
+        }
+
+        $labels[] = 'Appending route';
+        $labels[] = 'Generating seeder';
+        $labels[] = 'Generating factory';
+        $labels[] = 'Generating API resource';
+
+        if ($variant !== 'api' && empty($request['is_simple_generator'])) {
+            $labels[] = 'Checking sidebar';
+        }
+
+        $labels[] = 'Generating export';
+        $labels[] = 'Generating import';
+        $labels[] = 'Generating enums';
+        $labels[] = 'Generating tests';
+        $labels[] = 'Running migration';
+        $labels[] = 'Formatting generated files';
+        $labels[] = 'Writing rollback manifest';
+
+        return $labels;
     }
 
     /**

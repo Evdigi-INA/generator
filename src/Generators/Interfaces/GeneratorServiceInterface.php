@@ -8,8 +8,9 @@ interface GeneratorServiceInterface
      * Generate all CRUD modules.
      *
      * @param  array<string, mixed>  $request
+     * @param  (callable(string): void)|null  $onProgress
      */
-    public function generate(array $request): void;
+    public function generate(array $request, ?callable $onProgress = null): void;
 
     /**
      * Generate only model and migration.

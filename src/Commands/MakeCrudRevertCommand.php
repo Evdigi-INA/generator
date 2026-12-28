@@ -71,6 +71,8 @@ class MakeCrudRevertCommand extends Command
             }
         }
 
+        $deletable = [];
+
         foreach ($files as $entry) {
             $path = (string) ($entry['path'] ?? '');
 
@@ -82,21 +84,56 @@ class MakeCrudRevertCommand extends Command
                 continue;
             }
 
-            try {
-                unlink($path);
-                $this->line("Deleted {$path}");
-            } catch (\Throwable) {
-                $this->warn("Could not delete {$path}");
-            }
+            $deletable[] = $path;
         }
 
+        $bar = $this->output->createProgressBar(max: count($deletable) + 5);
+        $bar->setFormat(format: ' %current%/%max% [%bar%] %percent:3s%% %message%');
+        $bar->setMessage(message: 'Removing generated files...');
+        $bar->start();
+
+        $failedDeletes = [];
+
+        foreach ($deletable as $path) {
+            $bar->setMessage(message: 'Deleting '.basename($path));
+
+            try {
+                unlink($path);
+            } catch (\Throwable) {
+                $failedDeletes[] = $path;
+            }
+
+            $bar->advance();
+        }
+
+        $bar->setMessage(message: 'Rolling back migration...');
         $this->revertMigration($manifest);
+        $bar->advance();
 
+        $bar->setMessage(message: 'Restoring route file...');
         $this->restoreRouteFile($manifest, $rollback);
-        $this->restoreSharedFiles($manifest, $rollback);
-        $this->deleteCreatedPermissions($manifest, $rollback);
+        $bar->advance();
 
+        $bar->setMessage(message: 'Restoring shared files...');
+        $this->restoreSharedFiles($manifest, $rollback);
+        $bar->advance();
+
+        $bar->setMessage(message: 'Removing generated permissions...');
+        $this->deleteCreatedPermissions($manifest, $rollback);
+        $bar->advance();
+
+        $bar->setMessage(message: 'Removing rollback manifest...');
         $rollback->forgetGenerateManifest($model);
+        $bar->advance();
+
+        $bar->setMessage(message: 'Complete!');
+        $bar->finish();
+        $this->newLine();
+
+        foreach ($failedDeletes as $path) {
+            $this->warn("Could not delete {$path}");
+        }
+
         $this->info("Reverted '{$model}'. Manifest removed.");
 
         return Command::SUCCESS;

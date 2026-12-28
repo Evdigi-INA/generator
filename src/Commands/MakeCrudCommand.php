@@ -116,19 +116,44 @@ class MakeCrudCommand extends Command
             $this->info("Preset saved to {$presetPath}");
         }
 
+        $bar = null;
+
         try {
-            $generatorService->generate($request);
+            $steps = $generatorService->generationStepLabels($request);
+            $bar = $this->output->createProgressBar(max: max(count($steps), 1));
+            $bar->setFormat(format: ' %current%/%max% [%bar%] %percent:3s%% %message%');
+            $bar->setMessage(message: 'Preparing generation...');
+            $bar->start();
+
+            $generatorService->generate($request, function (string $message) use ($bar): void {
+                $bar->setMessage(message: $message);
+                $bar->advance();
+            });
+
+            $bar->setMessage(message: 'Complete!');
+            $bar->finish();
+            $this->newLine();
             $this->info("Module '{$model}' generated successfully!");
 
             foreach ($generatorService->warnings as $warning) {
                 $this->warn($warning);
             }
         } catch (ValidationException $e) {
+            if ($bar !== null) {
+                $bar->finish();
+                $this->newLine();
+            }
+
             $errors = $e->errors();
             $this->error('Failed: '.(string) (reset($errors)[0] ?? $e->getMessage()));
 
             return Command::FAILURE;
         } catch (\Throwable $e) {
+            if ($bar !== null) {
+                $bar->finish();
+                $this->newLine();
+            }
+
             $this->error("Failed: {$e->getMessage()}");
 
             return Command::FAILURE;

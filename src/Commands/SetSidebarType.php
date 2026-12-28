@@ -80,7 +80,7 @@ class SetSidebarType extends Command
     protected function processStaticSidebar(): void
     {
         $bar = $this->output->createProgressBar(max: 3);
-        $bar->setFormat(format: ' %current%/%max% [%bar%] %message%');
+        $bar->setFormat(format: ' %current%/%max% [%bar%] %percent:3s%% %message%');
 
         $bar->setMessage(message: 'Generating sidebar code...');
         $bar->start();
@@ -100,13 +100,15 @@ class SetSidebarType extends Command
         file_put_contents(filename: resource_path(path: 'views/layouts/sidebar.blade.php'), data: $template);
         $bar->advance();
 
+        $bar->setMessage(message: 'Complete!');
         $bar->finish();
+        $this->newLine();
     }
 
     protected function processDynamicSidebar(): void
     {
         $bar = $this->output->createProgressBar(1);
-        $bar->setFormat(format: ' %current%/%max% [%bar%] %message%');
+        $bar->setFormat(format: ' %current%/%max% [%bar%] %percent:3s%% %message%');
         $bar->setMessage(message: 'Configuring dynamic sidebar...');
         $bar->start();
 
@@ -115,8 +117,11 @@ class SetSidebarType extends Command
             filename: resource_path(path: 'views/layouts/sidebar.blade.php'),
             data: GeneratorUtils::getStub(path: 'sidebar-dynamic')
         );
+        $bar->advance();
 
+        $bar->setMessage(message: 'Complete!');
         $bar->finish();
+        $this->newLine();
     }
 
     protected function generateStaticSidebarCode(): string
