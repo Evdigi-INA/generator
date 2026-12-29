@@ -725,7 +725,7 @@ use Illuminate\Support\Facades\Route;
     #[Test]
     public function it_has_generator_test_class(): void
     {
-        $this->assertTrue(class_exists(GeneratorTest::class));
+        $this->assertTrue(class_exists(GeneratorPageAndValidationTest::class));
     }
 
     #[Test]
