@@ -122,6 +122,57 @@ class SidebarCommandTest extends TestCase
     }
 
     #[Test]
+    public function it_separates_static_sidebar_permissions_with_commas(): void
+    {
+        config()->set('generator.sidebars', [
+            [
+                'header' => 'First',
+                'permissions' => ['first view'],
+                'menus' => [
+                    [
+                        'title' => 'Alpha',
+                        'icon' => '<i></i>',
+                        'route' => '/alphas',
+                        'permission' => 'alpha view',
+                        'permissions' => [],
+                        'submenus' => [],
+                    ],
+                    [
+                        'title' => 'Beta',
+                        'icon' => '<i></i>',
+                        'route' => '/betas',
+                        'permission' => 'beta view',
+                        'permissions' => [],
+                        'submenus' => [],
+                    ],
+                ],
+            ],
+            [
+                'header' => 'Second',
+                'permissions' => ['second view'],
+                'menus' => [
+                    [
+                        'title' => 'Gamma',
+                        'icon' => '<i></i>',
+                        'route' => '/gammas',
+                        'permission' => 'gamma view',
+                        'permissions' => [],
+                        'submenus' => [],
+                    ],
+                ],
+            ],
+        ]);
+
+        $this->artisanCommand('generator:sidebar', ['type' => 'static'])->assertSuccessful();
+
+        $contents = $this->readFile($this->sidebarPath);
+
+        $this->assertStringContainsString("@canany(['first view', 'second view'])", $contents);
+        $this->assertStringContainsString("@canany(['alpha view', 'beta view'])", $contents);
+        $this->assertStringContainsString("@canany(['gamma view'])", $contents);
+    }
+
+    #[Test]
     public function it_renders_submenu_items_in_the_static_sidebar(): void
     {
         $this->artisanCommand('generator:sidebar', ['type' => 'static'])->assertSuccessful();

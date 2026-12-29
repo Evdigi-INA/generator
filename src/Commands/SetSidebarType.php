@@ -126,15 +126,15 @@ class SetSidebarType extends Command
 
     protected function generateStaticSidebarCode(): string
     {
-        $code = '@canany([';
+        $permissions = [];
 
         foreach (config(key: 'generator.sidebars') as $sidebar) {
             if (isset($sidebar['permissions'])) {
-                $code .= GeneratorUtils::convertArraySidebarToString(sidebars: $sidebar['permissions']);
+                $permissions = array_merge($permissions, $sidebar['permissions']);
             }
         }
 
-        $code .= "])\n\t";
+        $code = '@canany(['.GeneratorUtils::convertArraySidebarToString(sidebars: array_values(array_unique($permissions)))."])\n\t";
 
         foreach (config(key: 'generator.sidebars') as $sidebar) {
             if (isset($sidebar['permissions'])) {
@@ -161,14 +161,14 @@ class SetSidebarType extends Command
      */
     protected function generateMenuItems(array $menus): string
     {
-        $code = '';
+        $permissions = [];
 
         foreach ($menus as $menu) {
-            $permissions = empty($menu['permission']) ? $menu['permissions'] : [$menu['permission']];
-            $code .= GeneratorUtils::convertArraySidebarToString(sidebars: $permissions);
+            $menuPermissions = empty($menu['permission']) ? $menu['permissions'] : [$menu['permission']];
+            $permissions = array_merge($permissions, $menuPermissions);
         }
 
-        $code .= "])\n\t";
+        $code = GeneratorUtils::convertArraySidebarToString(sidebars: array_values(array_unique($permissions)))."])\n\t";
 
         foreach ($menus as $menu) {
             $code .= empty($menu['submenus'])
