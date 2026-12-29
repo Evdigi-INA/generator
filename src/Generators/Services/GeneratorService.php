@@ -4,31 +4,12 @@ namespace EvdigiIna\Generator\Generators\Services;
 
 use EvdigiIna\Generator\Enums\GeneratorVariant;
 use EvdigiIna\Generator\Exceptions\GeneratorRollbackException;
-use EvdigiIna\Generator\Generators\ControllerGenerator;
-use EvdigiIna\Generator\Generators\EnumGenerator;
-use EvdigiIna\Generator\Generators\ExportExcelGenerator;
-use EvdigiIna\Generator\Generators\FactoryGenerator;
 use EvdigiIna\Generator\Generators\GeneratorUtils;
-use EvdigiIna\Generator\Generators\ImportExcelGenerator;
 use EvdigiIna\Generator\Generators\Interfaces\GeneratorServiceInterface;
-use EvdigiIna\Generator\Generators\MenuGenerator;
-use EvdigiIna\Generator\Generators\MigrationGenerator;
-use EvdigiIna\Generator\Generators\ModelGenerator;
-use EvdigiIna\Generator\Generators\PermissionGenerator;
-use EvdigiIna\Generator\Generators\RequestGenerator;
-use EvdigiIna\Generator\Generators\ResourceApiGenerator;
-use EvdigiIna\Generator\Generators\RouteGenerator;
-use EvdigiIna\Generator\Generators\SeederGenerator;
-use EvdigiIna\Generator\Generators\TestGenerator;
-use EvdigiIna\Generator\Generators\ViewComposerGenerator;
-use EvdigiIna\Generator\Generators\Views\ActionViewGenerator;
-use EvdigiIna\Generator\Generators\Views\CreateViewGenerator;
-use EvdigiIna\Generator\Generators\Views\EditViewGenerator;
-use EvdigiIna\Generator\Generators\Views\FormViewGenerator;
-use EvdigiIna\Generator\Generators\Views\IndexViewGenerator;
-use EvdigiIna\Generator\Generators\Views\ShowViewGenerator;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Log;
+use EvdigiIna\Generator\Generators\Pipeline\CrudStep;
+use EvdigiIna\Generator\Generators\Pipeline\CrudStepRegistry;
+use EvdigiIna\Generator\Generators\Pipeline\GeneratorRunContext;
+use EvdigiIna\Generator\Generators\Pipeline\Steps\SidebarStep;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -65,147 +46,42 @@ class GeneratorService implements GeneratorServiceInterface
 
         $this->ensureForeignKeysHaveRelatedModels($request);
 
-        $createdFiles = [];
-        $migrationPath = null;
-        $routeFile = null;
-        $routeBackup = null;
         $tableName = GeneratorUtils::pluralSnakeCase(GeneratorUtils::setModelName($request['model'], 'default'));
         $tableExistedBefore = Schema::hasTable($tableName);
         $rollback = new RollbackManager;
-        $sharedFiles = $rollback->snapshotSharedFiles();
-        $permissionsBefore = $rollback->snapshotPermissionNames();
+        $context = new GeneratorRunContext;
+        $context->sharedFiles = $rollback->snapshotSharedFiles();
+        $context->permissionsBefore = $rollback->snapshotPermissionNames();
 
-        $progressLabels = $this->generationStepLabels($request);
-        $emitProgress = static function () use (&$progressLabels, $onProgress): void {
-            $label = array_shift($progressLabels);
-
-            if ($onProgress !== null && $label !== null) {
-                $onProgress($label);
-            }
-        };
+        $steps = (new CrudStepRegistry)->generateSteps($request);
 
         try {
-            $emitProgress();
-            $permissionIds = (new PermissionGenerator)->generate($request);
-            $emitProgress();
-            (new ModelGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('model', $request));
-
-            $emitProgress();
-            $migrationPath = (new MigrationGenerator)->generate($request);
-            $createdFiles[] = $migrationPath;
-
-            $emitProgress();
-            (new ControllerGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('controller', $request));
-
-            $emitProgress();
-            (new RequestGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('request', $request));
-
-            // blade template
-            if (($request['generate_variant'] ?? '') !== 'api') {
-                // for single form
-                $emitProgress();
-                (new CreateViewGenerator)->generate($request);
-                $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('view-create', $request));
-                $emitProgress();
-                (new FormViewGenerator)->generate($request);
-                $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('view-form', $request));
-
-                // for full CRUD
-                if ($request['generate_variant'] === GeneratorVariant::DEFAULT->value) {
-                    $emitProgress();
-                    (new IndexViewGenerator)->generate($request);
-                    $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('view-index', $request));
-                    $emitProgress();
-                    (new ShowViewGenerator)->generate($request);
-                    $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('view-show', $request));
-                    $emitProgress();
-                    (new EditViewGenerator)->generate($request);
-                    $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('view-edit', $request));
-                    $emitProgress();
-                    (new ActionViewGenerator)->generate($request);
-                    $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('view-action', $request));
+            foreach ($steps as $step) {
+                if ($onProgress !== null) {
+                    $onProgress($step->label());
                 }
 
-                $emitProgress();
-                (new MenuGenerator)->generate($request);
-                $emitProgress();
-                (new ViewComposerGenerator)->generate($request);
-            }
-
-            $routeFile = base_path(GeneratorUtils::isGenerateApi() ? 'routes/api.php' : 'routes/web.php');
-            if (file_exists($routeFile)) {
-                $routeContents = file_get_contents($routeFile);
-                $routeBackup = $routeContents === false ? null : $routeContents;
-            }
-
-            $emitProgress();
-            (new RouteGenerator)->generate($request);
-            $emitProgress();
-            (new SeederGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('seeder', $request));
-            $emitProgress();
-            (new FactoryGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('factory', $request));
-            $emitProgress();
-            (new ResourceApiGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('resource', $request));
-
-            if ((($request['generate_variant'] ?? '') !== 'api') && empty($request['is_simple_generator'])) {
-                $emitProgress();
-                $this->checkSidebarType();
-            }
-
-            $emitProgress();
-            (new ExportExcelGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('export', $request));
-            $emitProgress();
-            (new ImportExcelGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('import', $request));
-            $emitProgress();
-            (new EnumGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('enum', $request));
-            $emitProgress();
-            (new TestGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('test', $request));
-
-            $emitProgress();
-            $this->runMigration($migrationPath);
-
-            $emitProgress();
-            $unformatted = (new PintFormatter)->format($createdFiles);
-
-            if ($unformatted !== []) {
-                Log::warning('Generator pint: could not format '.implode(', ', $unformatted));
-            }
-
-            $emitProgress();
-            $manifestPath = $rollback->writeGenerateManifest($request, $createdFiles, $migrationPath, $routeFile, $routeBackup, $sharedFiles, $permissionsBefore, $permissionIds);
-
-            if ($manifestPath !== null) {
-                Log::info("Generator manifest written: {$manifestPath}");
+                $step->run($request, $context);
             }
         } catch (Throwable $e) {
             if (! $tableExistedBefore) {
                 Schema::dropIfExists($tableName);
             }
 
-            $rollback->forgetMigrationRecord($migrationPath);
-            $rollback->restoreRouteFile($routeFile, $routeBackup);
-            $rollback->restoreSharedFiles($sharedFiles);
+            $rollback->forgetMigrationRecord($context->migrationPath);
+            $rollback->restoreRouteFile($context->routeFile, $context->routeBackup);
+            $rollback->restoreSharedFiles($context->sharedFiles);
 
             // By ID: only rows firstOrCreate freshly inserted belong to this
             // run (see insertRoleAndPermissions); a manual row reusing the
             // same name has a different ID and always survives.
-            $rollback->deletePermissionsByIds($permissionIds ?? []);
+            $rollback->deletePermissionsByIds($context->permissionIds);
 
-            $rollback->cleanupCreatedFiles($createdFiles);
+            $rollback->cleanupCreatedFiles($context->createdFiles);
 
             throw new GeneratorRollbackException(
                 message: 'Generator failed and rolled back: '.$e->getMessage(),
-                createdFiles: $createdFiles,
+                createdFiles: $context->createdFiles,
                 reason: $e instanceof GeneratorRollbackException ? $e->reason : null,
                 previous: $e,
             );
@@ -220,49 +96,10 @@ class GeneratorService implements GeneratorServiceInterface
      */
     public function generationStepLabels(array $request): array
     {
-        $variant = $request['generate_variant'] ?? 'default';
-
-        $labels = [
-            'Generating permissions',
-            'Generating model',
-            'Generating migration',
-            'Generating controller',
-            'Generating request',
-        ];
-
-        if ($variant !== 'api') {
-            $labels[] = 'Generating create view';
-            $labels[] = 'Generating form view';
-
-            if ($variant === GeneratorVariant::DEFAULT->value) {
-                $labels[] = 'Generating index view';
-                $labels[] = 'Generating show view';
-                $labels[] = 'Generating edit view';
-                $labels[] = 'Generating action view';
-            }
-
-            $labels[] = 'Updating menu';
-            $labels[] = 'Updating view composers';
-        }
-
-        $labels[] = 'Appending route';
-        $labels[] = 'Generating seeder';
-        $labels[] = 'Generating factory';
-        $labels[] = 'Generating API resource';
-
-        if ($variant !== 'api' && empty($request['is_simple_generator'])) {
-            $labels[] = 'Checking sidebar';
-        }
-
-        $labels[] = 'Generating export';
-        $labels[] = 'Generating import';
-        $labels[] = 'Generating enums';
-        $labels[] = 'Generating tests';
-        $labels[] = 'Running migration';
-        $labels[] = 'Formatting generated files';
-        $labels[] = 'Writing rollback manifest';
-
-        return $labels;
+        return array_map(
+            static fn (CrudStep $step): string => $step->label(),
+            (new CrudStepRegistry)->generateSteps($request),
+        );
     }
 
     /**
@@ -276,31 +113,18 @@ class GeneratorService implements GeneratorServiceInterface
 
         $this->ensureForeignKeysHaveRelatedModels($request);
 
-        $createdFiles = [];
+        $context = new GeneratorRunContext;
 
         try {
-            (new ModelGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('model', $request));
-
-            $createdFiles[] = (new MigrationGenerator)->generate($request);
-
-            (new SeederGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('seeder', $request));
-
-            (new FactoryGenerator)->generate($request);
-            $createdFiles = array_merge($createdFiles, $this->captureCreatedFiles('factory', $request));
-
-            $unformatted = (new PintFormatter)->format($createdFiles);
-
-            if ($unformatted !== []) {
-                Log::warning('Generator pint: could not format '.implode(', ', $unformatted));
+            foreach ((new CrudStepRegistry)->modelOnlySteps($request) as $step) {
+                $step->run($request, $context);
             }
         } catch (Throwable $e) {
-            (new RollbackManager)->cleanupCreatedFiles($createdFiles);
+            (new RollbackManager)->cleanupCreatedFiles($context->createdFiles);
 
             throw new GeneratorRollbackException(
                 message: 'Generator failed and rolled back: '.$e->getMessage(),
-                createdFiles: $createdFiles,
+                createdFiles: $context->createdFiles,
                 previous: $e,
             );
         }
@@ -327,18 +151,7 @@ class GeneratorService implements GeneratorServiceInterface
      */
     public function checkSidebarType(): void
     {
-        $sidebarPath = resource_path('views/layouts/sidebar.blade.php');
-
-        if (! file_exists($sidebarPath)) {
-            return;
-        }
-
-        $sidebar = (string) file_get_contents($sidebarPath);
-
-        /** if the sidebar is static, then must be regenerated to update new menus */
-        if (! str($sidebar)->contains("\$permissions = empty(\$menu['permission'])")) {
-            Artisan::call('generator:sidebar dynamic');
-        }
+        (new SidebarStep)->run([], new GeneratorRunContext);
     }
 
     /**
@@ -580,131 +393,7 @@ class GeneratorService implements GeneratorServiceInterface
      */
     private function captureCreatedFiles(string $type, array $request): array
     {
-        $model = GeneratorUtils::setModelName($request['model'], 'default');
-        $path = GeneratorUtils::getModelLocation($request['model']);
-        $modelName = GeneratorUtils::singularPascalCase($model);
-        $viewDir = $path ? resource_path('/views/'.strtolower($path).'/'.GeneratorUtils::pluralKebabCase($model)) : resource_path('/views/'.GeneratorUtils::pluralKebabCase($model));
-        $files = [];
-
-        switch ($type) {
-            case 'model':
-                if ($path) {
-                    $files[] = app_path("/Models/$path/$modelName.php");
-                } else {
-                    $files[] = app_path("/Models/$modelName.php");
-                }
-                break;
-            case 'controller':
-                if ($path) {
-                    $dir = GeneratorUtils::isGenerateApi() ? app_path("/Http/Controllers/Api/$path/") : app_path("/Http/Controllers/$path/");
-                    $files[] = "$dir{$modelName}Controller.php";
-                } else {
-                    $dir = GeneratorUtils::isGenerateApi() ? app_path('/Http/Controllers/Api/') : app_path('/Http/Controllers/');
-                    $files[] = "{$dir}{$modelName}Controller.php";
-                }
-                break;
-            case 'request':
-                $modelPluralPascal = GeneratorUtils::pluralPascalCase($model);
-                if ($path) {
-                    $dir = app_path("/Http/Requests/$path/$modelPluralPascal");
-                    $files[] = "$dir/Store{$modelName}Request.php";
-                    $files[] = "$dir/Update{$modelName}Request.php";
-                } else {
-                    $dir = app_path("/Http/Requests/$modelPluralPascal");
-                    $files[] = "$dir/Store{$modelName}Request.php";
-                    $files[] = "$dir/Update{$modelName}Request.php";
-                }
-                break;
-            case 'view-create':
-                $files[] = "$viewDir/create.blade.php";
-                break;
-            case 'view-form':
-                $files[] = "$viewDir/include/form.blade.php";
-                break;
-            case 'view-index':
-                $files[] = "$viewDir/index.blade.php";
-                break;
-            case 'view-show':
-                $files[] = "$viewDir/show.blade.php";
-                break;
-            case 'view-edit':
-                $files[] = "$viewDir/edit.blade.php";
-                break;
-            case 'view-action':
-                $files[] = "$viewDir/include/action.blade.php";
-                break;
-            case 'seeder':
-                $files[] = database_path("seeders/{$modelName}Seeder.php");
-                break;
-            case 'factory':
-                $files[] = database_path("factories/{$modelName}Factory.php");
-                break;
-            case 'resource':
-                $modelPluralPascal = GeneratorUtils::pluralPascalCase($model);
-                if ($path) {
-                    $dir = app_path("/Http/Resources/$path/$modelPluralPascal");
-                } else {
-                    $dir = app_path("/Http/Resources/$modelPluralPascal");
-                }
-                $files[] = "$dir/{$modelName}Resource.php";
-                $files[] = "$dir/{$modelName}Collection.php";
-                break;
-            case 'export':
-                $exportPath = GeneratorUtils::getModelLocation(model: $request['model']);
-                $files[] = app_path('Exports/'.($exportPath ? $exportPath.'/' : '').GeneratorUtils::pluralPascalCase($model).'Export.php');
-                break;
-            case 'import':
-                $importPath = GeneratorUtils::getModelLocation(model: $request['model']);
-                $files[] = app_path('Imports/'.($importPath ? $importPath.'/' : '').GeneratorUtils::pluralPascalCase($model).'Import.php');
-                break;
-            case 'enum':
-                foreach ($this->enumFiles($request) as $files[]) {
-                }
-                break;
-            case 'test':
-                $files[] = base_path('tests/Feature/'.($path ? $path.'/' : '')."{$modelName}Test.php");
-                break;
-        }
-
-        return $files;
-    }
-
-    /**
-     * Absolute paths of enum files this request would generate.
-     *
-     * @param  array<string, mixed>  $request
-     * @return array<int, string>
-     */
-    private function enumFiles(array $request): array
-    {
-        $files = [];
-        $model = GeneratorUtils::setModelName($request['model'], 'default');
-
-        foreach (($request['fields'] ?? []) as $i => $field) {
-            if (! GeneratorUtils::usesGeneratedEnum($request, $i)) {
-                continue;
-            }
-
-            $enumName = GeneratorUtils::singularPascalCase($model).GeneratorUtils::singularPascalCase(str($field)->snake());
-            $files[] = app_path("Enums/{$enumName}.php");
-        }
-
-        return $files;
-    }
-
-    /**
-     * Run only the generated migration, leaving unrelated pending migrations untouched.
-     */
-    private function runMigration(?string $migrationPath): void
-    {
-        if (! $migrationPath) {
-            return;
-        }
-
-        Artisan::call('migrate', [
-            '--path' => 'database/migrations/'.basename($migrationPath),
-            '--force' => true,
-        ]);
+        return (new GeneratedFileLocator)->filesFor($type, $request);
     }
 
     /**
