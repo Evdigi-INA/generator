@@ -22,7 +22,7 @@ class PublishApiCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Publish all required API files including routes, controllers, and request validations';
+    protected $description = 'Publish API routes, controllers, and request validations';
 
     /**
      * Execute the console command.
@@ -33,7 +33,7 @@ class PublishApiCommand extends Command
             return Command::FAILURE;
         }
 
-        $this->info(string: 'Preparing to publish API files...');
+        $this->info(string: 'Publishing API files...');
 
         $commands = [
             'vendor:publish --tag=generator-controller-api',
@@ -67,7 +67,7 @@ class PublishApiCommand extends Command
             File::append(path: $routeFile, data: $template);
         }
 
-        $this->info(string: 'API files published successfully!');
+        $this->info(string: 'API files published.');
 
         $this->newLine();
 
@@ -92,8 +92,6 @@ class PublishApiCommand extends Command
             $this->info(string: '[DELETE]: /api/roles/{id}');
         }
 
-        $this->line(string: 'API endpoints are now ready for use.');
-
         return Command::SUCCESS;
     }
 
@@ -104,7 +102,7 @@ class PublishApiCommand extends Command
     {
         if (! (new GeneratorService)->apiRouteAlreadyExists()) {
             $this->error(string: 'API installation not detected.');
-            $this->line(string: 'To use this feature, please first install the API by running:');
+            $this->line(string: 'Install the API first:');
             $this->line(string: 'php artisan install:api');
 
             return false;
@@ -149,7 +147,7 @@ class PublishApiCommand extends Command
             usleep(microseconds: 200000);
         }
 
-        $bar->setMessage(message: 'Finalizing...');
+        $bar->setMessage(message: 'Done');
         $bar->finish();
         $this->newLine();
 

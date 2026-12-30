@@ -41,7 +41,7 @@ class GeneratorCommandsTest extends TestCase
 
         $this->withFileBackups($paths, function () use ($paths): void {
             $this->artisanCommand('generator:publish-utils')
-                ->expectsOutputToContain('Utility classes published successfully!')
+                ->expectsOutputToContain('Utility classes published.')
                 ->assertSuccessful();
 
             foreach ($paths as $path) {
@@ -62,7 +62,7 @@ class GeneratorCommandsTest extends TestCase
 
         $this->withFileBackups($paths, function () use ($paths): void {
             $this->artisanCommand('generator:publish-image-service-v2')
-                ->expectsOutputToContain('Image Service v2 published successfully!')
+                ->expectsOutputToContain('Image Service v2 published.')
                 ->assertSuccessful();
 
             foreach ($paths as $path) {
@@ -99,7 +99,7 @@ class GeneratorCommandsTest extends TestCase
 
                 $this->artisanCommand('generator:publish-api')
                     ->expectsConfirmation('Include user and role resources? (requires spatie/laravel-permission)', 'no')
-                    ->expectsOutputToContain('API files published successfully!')
+                    ->expectsOutputToContain('API files published.')
                     ->assertSuccessful();
 
                 $first = $this->readFile($apiRoutePath);
@@ -151,7 +151,7 @@ class GeneratorCommandsTest extends TestCase
                     ->expectsConfirmation('Include user and role resources? (requires spatie/laravel-permission)', 'yes')
                     ->expectsOutputToContain('[GET]: /api/users')
                     ->expectsOutputToContain('[GET]: /api/roles')
-                    ->expectsOutputToContain('API files published successfully!')
+                    ->expectsOutputToContain('API files published.')
                     ->assertSuccessful();
 
                 $routes = $this->readFile($apiRoutePath);

@@ -43,7 +43,7 @@ class SetSidebarType extends Command
     protected function validateSidebarType(string $type): bool
     {
         if (! in_array(needle: $type, haystack: ['static', 'dynamic'])) {
-            $this->error(string: "Invalid type. Please specify either 'static' or 'dynamic'.");
+            $this->error(string: "Invalid type. Use 'static' or 'dynamic'.");
 
             return false;
         }
@@ -55,7 +55,7 @@ class SetSidebarType extends Command
     {
         if (empty(config(key: 'generator.sidebars'))) {
             $this->error(string: 'This command requires the full version of the generator package.');
-            $this->line(string: 'Please upgrade or refer to the documentation at:');
+            $this->line(string: 'See the feature documentation:');
             $this->line(string: 'https://evdigi-ina.github.io/generator-docs/features/');
 
             return false;
@@ -72,7 +72,7 @@ class SetSidebarType extends Command
         $this->{$method}();
 
         $this->newLine();
-        $this->info(string: "Sidebar successfully configured to {$type} mode!");
+        $this->info(string: "Sidebar set to {$type}.");
         $this->line(string: 'The menu will now be '.
             ($type === 'static' ? 'rendered as static blade code.' : 'dynamically loaded from config.'));
     }
@@ -100,7 +100,7 @@ class SetSidebarType extends Command
         file_put_contents(filename: resource_path(path: 'views/layouts/sidebar.blade.php'), data: $template);
         $bar->advance();
 
-        $bar->setMessage(message: 'Complete!');
+        $bar->setMessage(message: 'Done');
         $bar->finish();
         $this->newLine();
     }
@@ -119,7 +119,7 @@ class SetSidebarType extends Command
         );
         $bar->advance();
 
-        $bar->setMessage(message: 'Complete!');
+        $bar->setMessage(message: 'Done');
         $bar->finish();
         $this->newLine();
     }

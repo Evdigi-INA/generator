@@ -31,7 +31,7 @@ class PublishAllFiles extends Command
         $type = $this->argument(key: 'type');
 
         if (! in_array(needle: $type, haystack: ['full', 'simple'])) {
-            $this->error(string: "Invalid type. Please specify either 'full' for the complete version or 'simple' for basic functionality.");
+            $this->error(string: "Invalid type. Use 'full' for the complete version or 'simple' for basic functionality.");
 
             return Command::FAILURE;
         }
@@ -61,7 +61,7 @@ class PublishAllFiles extends Command
 
             if (
                 ! $this->confirm(question: sprintf(
-                    'You\'ve run this command %d time(s) before. Proceed with installation?',
+                    'You have run this command %d time(s). Reinstall anyway?',
                     $runCount
                 ))
             ) {
@@ -91,7 +91,7 @@ class PublishAllFiles extends Command
         $fullRunCount = $this->getRunCount(type: 'full_version_publish_count');
 
         if ($fullRunCount >= 1) {
-            $this->info(string: 'Note: The full version includes all simple version features. No additional installation needed.');
+            $this->info(string: 'The full version includes every simple version feature. No additional installation needed.');
 
             return Command::SUCCESS;
         }
@@ -105,8 +105,7 @@ class PublishAllFiles extends Command
             return Command::SUCCESS;
         }
 
-        $this->info(string: 'Starting simple version installation...');
-        $this->info(string: 'This may take a few moments. Please wait...');
+        $this->info(string: 'Installing simple version files...');
 
         $failed = $this->executeWithProgress(commands: [
             'vendor:publish --tag=generator-simple-config',
@@ -123,7 +122,7 @@ class PublishAllFiles extends Command
 
         $this->incrementRunCount(type: 'simple_version_publish_count');
 
-        $this->info(string: 'Simple version installed successfully!');
+        $this->info(string: 'Simple version installed.');
 
         return Command::SUCCESS;
     }
@@ -147,7 +146,7 @@ class PublishAllFiles extends Command
         if (! empty($missing)) {
             $this->error(string: 'Required packages missing:');
             $this->error(string: implode(', ', $missing));
-            $this->line(string: 'Please install them first using:');
+            $this->line(string: 'Install them with:');
             $this->line(string: 'composer require '.implode(' ', $missing));
 
             return false;
@@ -182,7 +181,7 @@ class PublishAllFiles extends Command
             usleep(microseconds: 200000); // 0.2s delay for smoother progress
         }
 
-        $bar->setMessage(message: 'Complete!');
+        $bar->setMessage(message: 'Done');
         $bar->finish();
         $this->newLine();
 
@@ -252,8 +251,7 @@ class PublishAllFiles extends Command
      */
     protected function executeFullInstallation(): int
     {
-        $this->info(string: 'Beginning full version installation...');
-        $this->info(string: 'This process may take a few minutes. Thank you for your patience.');
+        $this->info(string: 'Installing full version files...');
 
         $commands = [
             'vendor:publish --tag=generator-views --force',
@@ -286,8 +284,7 @@ class PublishAllFiles extends Command
             File::append(path: $routeFile, data: $template);
         }
 
-        $this->info(string: 'Full version installed successfully!');
-        $this->line(string: 'Thank you for using our generator package!');
+        $this->info(string: 'Full version installed.');
 
         return Command::SUCCESS;
     }

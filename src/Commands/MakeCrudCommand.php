@@ -43,7 +43,7 @@ class MakeCrudCommand extends Command
      */
     protected $aliases = ['make:crud'];
 
-    protected $description = 'Generate a complete CRUD module';
+    protected $description = 'Generate CRUD files, routes, migration, and permissions for a model';
 
     public function handle(GeneratorService $generatorService): int
     {
@@ -101,7 +101,7 @@ class MakeCrudCommand extends Command
 
         if ($this->option('dry-run')) {
             $files = $generatorService->previewFiles($request);
-            $this->info('Dry run — would generate '.count($files).' file(s), nothing written:');
+            $this->info('Dry run: would generate '.count($files).' file(s); nothing written:');
 
             foreach ($files as $file) {
                 $this->line('  '.$file);
@@ -122,7 +122,7 @@ class MakeCrudCommand extends Command
             $steps = $generatorService->generationStepLabels($request);
             $bar = $this->output->createProgressBar(max: max(count($steps), 1));
             $bar->setFormat(format: ' %current%/%max% [%bar%] %percent:3s%% %message%');
-            $bar->setMessage(message: 'Preparing generation...');
+            $bar->setMessage(message: 'Generating...');
             $bar->start();
 
             $generatorService->generate($request, function (string $message) use ($bar): void {
@@ -130,10 +130,10 @@ class MakeCrudCommand extends Command
                 $bar->advance();
             });
 
-            $bar->setMessage(message: 'Complete!');
+            $bar->setMessage(message: 'Done');
             $bar->finish();
             $this->newLine();
-            $this->info("Module '{$model}' generated successfully!");
+            $this->info("Generated '{$model}'.");
 
             foreach ($generatorService->warnings as $warning) {
                 $this->warn($warning);
@@ -551,7 +551,7 @@ class MakeCrudCommand extends Command
 
     private function interactiveMode(GeneratorService $generatorService): int
     {
-        $model = $this->ask('What is the model name? (e.g. Product)');
+        $model = $this->ask('Model name (e.g. Product)');
 
         if (! $model) {
             $this->error('Model name is required.');
@@ -572,9 +572,9 @@ class MakeCrudCommand extends Command
         $variant = $this->choice('Generator variant', ['default', 'single-form', 'api'], 0);
 
         $fields = [];
-        $this->info('Define your fields. Leave name empty to finish.');
+        $this->info('Add fields one at a time. Leave the name empty when you are done.');
         do {
-            $name = $this->ask('Field name (or empty to finish)');
+            $name = $this->ask('Field name (empty to finish)');
             if (! $name) {
                 break;
             }

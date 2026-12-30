@@ -19,14 +19,14 @@ class PublishImageServiceV2Command extends Command
      *
      * @var string
      */
-    protected $description = 'Publish the improved Image Service (v2) with enhanced functionality';
+    protected $description = 'Publish Image Service v2 files';
 
     /**
      * Execute the console command.
      */
     public function handle(): int
     {
-        $this->info(string: 'Preparing to publish Image Service v2...');
+        $this->info(string: 'Publishing Image Service v2 files...');
 
         if ($this->executeWithProgress(
             command: 'vendor:publish --tag=image-service-v2',
@@ -35,8 +35,7 @@ class PublishImageServiceV2Command extends Command
             return Command::FAILURE;
         }
 
-        $this->info(string: 'Image Service v2 published successfully!');
-        $this->line(string: 'The enhanced image processing service is now ready for use.');
+        $this->info(string: 'Image Service v2 published.');
 
         return Command::SUCCESS;
     }

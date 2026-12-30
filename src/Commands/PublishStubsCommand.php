@@ -70,7 +70,7 @@ class PublishStubsCommand extends Command
                 $bar->advance();
             }
 
-            $bar->setMessage(message: 'Complete!');
+            $bar->setMessage(message: 'Done');
             $bar->finish();
             $this->newLine();
 

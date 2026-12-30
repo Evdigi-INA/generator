@@ -19,14 +19,14 @@ class PublishUtilsCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Publish essential utility classes for the generator package';
+    protected $description = 'Publish generator utility classes';
 
     /**
      * Execute the console command.
      */
     public function handle(): int
     {
-        $this->info(string: 'Preparing utility files...');
+        $this->info(string: 'Publishing utility classes...');
 
         if ($this->executeWithProgress(
             command: 'vendor:publish --tag=generator-utils',
@@ -35,8 +35,7 @@ class PublishUtilsCommand extends Command
             return Command::FAILURE;
         }
 
-        $this->info(string: 'Utility classes published successfully!');
-        $this->line(string: 'The generator utilities are now ready for use.');
+        $this->info(string: 'Utility classes published.');
 
         return Command::SUCCESS;
     }

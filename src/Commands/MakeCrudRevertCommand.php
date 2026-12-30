@@ -58,7 +58,7 @@ class MakeCrudRevertCommand extends Command
         }
 
         if ($changed !== [] && ! $this->option('force')) {
-            $this->warn('These files changed since generation and will be kept:');
+            $this->warn('Skipping files changed since generation:');
 
             foreach ($changed as $path) {
                 $this->line("  {$path}");
@@ -126,7 +126,7 @@ class MakeCrudRevertCommand extends Command
         $rollback->forgetGenerateManifest($model);
         $bar->advance();
 
-        $bar->setMessage(message: 'Complete!');
+        $bar->setMessage(message: 'Done');
         $bar->finish();
         $this->newLine();
 
@@ -242,7 +242,7 @@ class MakeCrudRevertCommand extends Command
             $snapshotLines = explode("\n", $content);
 
             if (array_diff($snapshotLines, $currentLines) !== []) {
-                $this->warn("Shared file changed since generation, kept as-is: {$file}");
+                $this->warn("Skipped shared file changed since generation: {$file}");
 
                 continue;
             }
@@ -254,7 +254,7 @@ class MakeCrudRevertCommand extends Command
             }
         }
 
-        $this->line("Restored {$restored} shared file(s) to their pre-generate state.");
+        $this->line("Restored {$restored} shared file(s).");
     }
 
     /**
@@ -298,7 +298,7 @@ class MakeCrudRevertCommand extends Command
         $names = is_array($before) ? array_values(array_diff($names, $before)) : array_values($names);
 
         if ($names === []) {
-            $this->line('All recorded permission names pre-existed generation; nothing to delete.');
+            $this->line('No permissions to delete: all recorded names existed before generation.');
 
             return;
         }
