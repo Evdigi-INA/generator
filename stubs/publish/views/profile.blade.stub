@@ -112,9 +112,16 @@
                                 @method('put')
                                 <div class="form-group">
                                     <label for="password">{{ __(key: 'Current Password') }}</label>
-                                    <input type="password" name="current_password"
-                                        class="form-control @error('current_password', 'updatePassword') is-invalid @enderror"
-                                        id="password" placeholder="Current Password" required>
+                                    <div class="position-relative">
+                                        <input type="password" name="current_password"
+                                            class="form-control pe-5 @error('current_password', 'updatePassword') is-invalid @enderror"
+                                            id="password" placeholder="Current Password" required>
+                                        <button type="button" class="btn btn-link text-secondary position-absolute top-50 end-0 translate-middle-y me-2 p-0"
+                                            aria-label="Show password"
+                                            onclick="const input=this.parentElement.querySelector('input');const show=input.type==='password';input.type=show?'text':'password';this.querySelector('i').className=show?'bi bi-eye-slash':'bi bi-eye';this.setAttribute('aria-label',show?'Hide password':'Show password')">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                    </div>
                                     @error('current_password', 'updatePassword')
                                         <span class="text-danger">
                                             {{ $message }}
@@ -124,9 +131,16 @@
 
                                 <div class="form-group">
                                     <label for="password">{{ __(key: 'New Password') }}</label>
-                                    <input type="password" name="password"
-                                        class="form-control @error('password', 'updatePassword') is-invalid @enderror"
-                                        id="password" placeholder="New Password" required>
+                                    <div class="position-relative">
+                                        <input type="password" name="password"
+                                            class="form-control pe-5 @error('password', 'updatePassword') is-invalid @enderror"
+                                            id="password" placeholder="New Password" required>
+                                        <button type="button" class="btn btn-link text-secondary position-absolute top-50 end-0 translate-middle-y me-2 p-0"
+                                            aria-label="Show password"
+                                            onclick="const input=this.parentElement.querySelector('input');const show=input.type==='password';input.type=show?'text':'password';this.querySelector('i').className=show?'bi bi-eye-slash':'bi bi-eye';this.setAttribute('aria-label',show?'Hide password':'Show password')">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                    </div>
                                     @error('password', 'updatePassword')
                                         <span class="text-danger">
                                             {{ $message }}
@@ -136,8 +150,15 @@
 
                                 <div class="form-group">
                                     <label for="password_confirmation">{{ __(key: 'Confirm Password') }}</label>
-                                    <input type="password" class="form-control" id="password_confirmation"
-                                        name="password_confirmation" placeholder="Confirm Password" required>
+                                    <div class="position-relative">
+                                        <input type="password" class="form-control pe-5" id="password_confirmation"
+                                            name="password_confirmation" placeholder="Confirm Password" required>
+                                        <button type="button" class="btn btn-link text-secondary position-absolute top-50 end-0 translate-middle-y me-2 p-0"
+                                            aria-label="Show password"
+                                            onclick="const input=this.parentElement.querySelector('input');const show=input.type==='password';input.type=show?'text':'password';this.querySelector('i').className=show?'bi bi-eye-slash':'bi bi-eye';this.setAttribute('aria-label',show?'Hide password':'Show password')">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <button type="submit" class="btn btn-primary">{{ __(key: 'Change Password') }}</button>

@@ -565,4 +565,38 @@ class FormViewRenderingTest extends TestCase
             @rmdir(resource_path("views/$plural"));
         }
     }
+
+    #[Test]
+    public function it_adds_a_show_hide_toggle_to_generated_password_inputs(): void
+    {
+        $name = 'PasswordToggle'.random_int(10000, 99999);
+        $plural = GeneratorUtils::pluralKebabCase(string: $name);
+        $formFile = resource_path("views/$plural/include/form.blade.php");
+
+        try {
+            (new FormViewGenerator)->generate([
+                'model' => str($name)->snake()->toString(),
+                'fields' => ['secret'],
+                'column_types' => ['string'],
+                'input_types' => ['password'],
+                'requireds' => ['yes'],
+                'select_options' => [null],
+                'min_lengths' => [],
+                'max_lengths' => [],
+                'default_values' => [null],
+            ]);
+
+            $contents = $this->readFile($formFile);
+
+            $this->assertSame(2, substr_count($contents, 'type="password"'));
+            $this->assertSame(2, substr_count($contents, 'aria-label="Show password"'));
+            $this->assertStringContainsString('bi bi-eye', $contents);
+            $this->assertStringContainsString("input.type=show?'text':'password'", $contents);
+            $this->assertStringContainsString('form-control pe-5', $contents);
+        } finally {
+            @unlink($formFile);
+            @rmdir(resource_path("views/$plural/include"));
+            @rmdir(resource_path("views/$plural"));
+        }
+    }
 }
