@@ -1,4 +1,10 @@
 <div id="sidebar" class="active">
+    <style>
+        .submenu .submenu-item a:hover {
+            margin-left: 0;
+            transform: translateX(.3rem);
+        }
+    </style>
     <div class="sidebar-wrapper active">
         <div class="sidebar-header position-relative">
             <div class="d-flex justify-content-between align-items-center">
