@@ -183,6 +183,20 @@ class PermissionGenerator
             return [];
         }
 
+        $tableNames = config('permission.table_names');
+
+        if (! is_array($tableNames)) {
+            return [];
+        }
+
+        foreach (['roles', 'permissions', 'role_has_permissions'] as $key) {
+            $table = $tableNames[$key] ?? null;
+
+            if (! is_string($table) || $table === '' || ! Schema::hasTable($table)) {
+                return [];
+            }
+        }
+
         $role = Role::where('name', 'admin')->first();
 
         if (! $role) {

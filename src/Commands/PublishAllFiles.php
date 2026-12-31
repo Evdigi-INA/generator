@@ -132,15 +132,26 @@ class PublishAllFiles extends Command
      */
     protected function verifyPackageRequirements(): bool
     {
-        // $composerContent = file_get_contents(filename: base_path(path: 'composer.json'));
-        $missing = [];
+        $composerPath = base_path(path: 'composer.json');
+        $composer = [];
 
-        if (! class_exists(class: "Laravel\Fortify\Fortify")) {
-            $missing[] = 'laravel/fortify';
+        if (is_file($composerPath)) {
+            $contents = file_get_contents(filename: $composerPath);
+            $decoded = is_string($contents) ? json_decode(json: $contents, associative: true) : null;
+            $composer = is_array($decoded) ? $decoded : [];
         }
 
-        if (! class_exists(class: "Spatie\Permission\PermissionServiceProvider")) {
-            $missing[] = 'spatie/laravel-permission';
+        $declared = array_merge(
+            is_array($composer['require'] ?? null) ? $composer['require'] : [],
+            is_array($composer['require-dev'] ?? null) ? $composer['require-dev'] : [],
+        );
+
+        $missing = [];
+
+        foreach (['laravel/fortify', 'spatie/laravel-permission'] as $package) {
+            if (! array_key_exists($package, $declared)) {
+                $missing[] = $package;
+            }
         }
 
         if (! empty($missing)) {
