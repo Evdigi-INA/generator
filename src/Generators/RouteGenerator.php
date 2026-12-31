@@ -21,11 +21,10 @@ class RouteGenerator
         $modelNameSingularPascalCase = GeneratorUtils::singularPascalCase($model);
         $modelNamePluralKebabCase = GeneratorUtils::pluralKebabCase($model);
 
-        $withAuth = (bool) ($request['with_auth'] ?? false);
-        $protectedByDefault = ! isset($request['is_simple_generator']) && GeneratorUtils::checkGeneratorVariant() != GeneratorVariant::SINGLE_FORM->value;
-        $middleware = GeneratorUtils::isGenerateApi() || (! $withAuth && ! $protectedByDefault)
-            ? ''
-            : "->middleware('auth')";
+        $usesAuth = ! GeneratorUtils::isGenerateApi()
+            && empty($request['is_simple_generator'])
+            && GeneratorUtils::checkGeneratorVariant() === GeneratorVariant::DEFAULT->value;
+        $middleware = $usesAuth ? "->middleware('auth')" : '';
 
         $routeFacade = GeneratorUtils::isGenerateApi() ? "Route::apiResource('" : "Route::resource('";
         $controllerPath = '';

@@ -39,6 +39,17 @@ class GeneratorPageAndValidationTest extends TestCase
     }
 
     #[Test]
+    public function it_does_not_render_the_protect_routes_with_auth_checkbox(): void
+    {
+        foreach (['/generators/create?for_test=1', '/simple-generators/create', '/api-generators/create'] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertDontSee('with_auth', false)
+                ->assertDontSee('Protect Routes with Auth', false);
+        }
+    }
+
+    #[Test]
     public function it_accepts_a_zero_for_an_unchecked_unique(): void
     {
         $modelName = 'UncheckedUnique'.$this->generateRandomString();

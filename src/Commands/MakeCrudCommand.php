@@ -19,7 +19,6 @@ class MakeCrudCommand extends Command
         {--soft-deletes : Add SoftDeletes trait to the model}
         {--tests : Generate Pest feature tests}
         {--seeders : Generate a seeder with one sample row}
-        {--auth : Protect generated web routes with auth middleware}
         {--export : Generate an Excel export action and route}
         {--export-format= : Export download extension: xlsx, xls, or csv (defaults to generator.export.extension)}
         {--import : Generate an Excel import action and route}
@@ -203,7 +202,6 @@ class MakeCrudCommand extends Command
                 'model' => $model,
                 'generate_type' => $preset['generate_type'] ?? GeneratorType::ALL->value,
                 'is_simple_generator' => $preset['is_simple_generator'] ?? true,
-                'with_auth' => (bool) $this->option('auth'),
             ]);
         }
 
@@ -219,7 +217,6 @@ class MakeCrudCommand extends Command
             'model' => $model,
             'generate_type' => GeneratorType::ALL->value,
             'is_simple_generator' => true,
-            'with_auth' => (bool) $this->option('auth'),
             'generate_variant' => $this->option('variant'),
             'soft_delete' => $this->option('soft-deletes') || $this->option('test-matrix'),
             'generate_tests' => $this->option('tests') || $this->option('test-matrix'),
@@ -618,7 +615,6 @@ class MakeCrudCommand extends Command
             'generate_type' => GeneratorType::ALL->value,
             'generate_variant' => $variant,
             'is_simple_generator' => true,
-            'with_auth' => (bool) $this->option('auth'),
             'soft_delete' => $this->option('soft-deletes'),
             'generate_tests' => $this->option('tests'),
             'generate_factory' => 'on',

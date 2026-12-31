@@ -271,6 +271,45 @@ class GeneratorRouteAndVariantTest extends TestCase
     }
 
     #[Test]
+    public function it_adds_auth_middleware_only_to_default_variant_web_routes(): void
+    {
+        $routeFile = base_path('routes/web.php');
+        $original = $this->readFile($routeFile);
+
+        try {
+            request()->merge(['generate_variant' => GeneratorVariant::DEFAULT->value]);
+            (new RouteGenerator)->generate(['model' => 'auth-default']);
+
+            $this->assertStringContainsString("Route::resource('auth-defaults', App\Http\Controllers\AuthDefaultController::class)->middleware('auth');", $this->readFile($routeFile));
+        } finally {
+            file_put_contents($routeFile, $original);
+        }
+
+        try {
+            request()->merge(['generate_variant' => GeneratorVariant::DEFAULT->value]);
+            (new RouteGenerator)->generate(['model' => 'auth-simple', 'is_simple_generator' => 1]);
+
+            $contents = $this->readFile($routeFile);
+            $this->assertStringContainsString("Route::resource('auth-simples',", $contents);
+            $this->assertStringNotContainsString("AuthSimpleController::class)->middleware('auth')", $contents);
+        } finally {
+            file_put_contents($routeFile, $original);
+        }
+
+        try {
+            request()->merge(['generate_variant' => GeneratorVariant::SINGLE_FORM->value]);
+            (new RouteGenerator)->generate(['model' => 'auth-single']);
+
+            $contents = $this->readFile($routeFile);
+            $this->assertStringContainsString("Route::resource('auth-singles',", $contents);
+            $this->assertStringNotContainsString("AuthSingleController::class)->middleware('auth')", $contents);
+        } finally {
+            file_put_contents($routeFile, $original);
+            request()->merge(['generate_variant' => GeneratorVariant::DEFAULT->value]);
+        }
+    }
+
+    #[Test]
     public function it_leaves_the_api_export_route_unprotected(): void
     {
         $routeFile = base_path('routes/api.php');

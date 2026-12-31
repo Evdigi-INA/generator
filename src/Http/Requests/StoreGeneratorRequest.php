@@ -143,7 +143,6 @@ class StoreGeneratorRequest extends FormRequest
             'generate_variant' => ['required', new Enum(GeneratorVariant::class)],
             'generate_export' => ['nullable'],
             'generate_import' => ['nullable'],
-            'with_auth' => ['nullable', 'in:0,1,on,true,false'],
             'generate_enum' => ['nullable', 'in:on,off'],
             'index_type' => ['nullable', 'in:datatables,pagination'],
             'indexes.*' => ['nullable', 'in:index,fulltext'],
